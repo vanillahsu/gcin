@@ -190,13 +190,13 @@ StoreIC(IC *rec, IMChangeICStruct *call_data)
 		}
 
 		else if (Is (XNClientWindow, ic_attr)) {
-                    rec->cs.client_win = *(Window*)ic_attr->value;
+                    rec->cs.client_win = *(CARD32*)ic_attr->value;
 #if DEBUG
 		    dbg("rec->client_win %x\n", cs->client_win);
 #endif
 		}
 		else if (Is (XNFocusWindow, ic_attr)) {
-                    rec->focus_win = *(Window*)ic_attr->value;
+                    rec->focus_win = *(CARD32*)ic_attr->value;
                 }
 		else
 		    fprintf(stderr, "Unknown attr: %s a\n", ic_attr->name);
@@ -217,10 +217,10 @@ StoreIC(IC *rec, IMChangeICStruct *call_data)
                     move_IC_in_win(cs);
                 }
 		else if (Is (XNColormap, pre_attr))
-		    rec->pre_attr.cmap = *(Colormap*)pre_attr->value;
+		    rec->pre_attr.cmap = *(CARD32*)pre_attr->value;
 
 		else if (Is (XNStdColormap, pre_attr))
-		    rec->pre_attr.cmap = *(Colormap*)pre_attr->value;
+		    rec->pre_attr.cmap = *(CARD32*)pre_attr->value;
 
 		else if (Is (XNForeground, pre_attr))
 		    rec->pre_attr.foreground = *(CARD32*)pre_attr->value;
@@ -229,7 +229,7 @@ StoreIC(IC *rec, IMChangeICStruct *call_data)
 		    rec->pre_attr.background = *(CARD32*)pre_attr->value;
 
 		else if (Is (XNBackgroundPixmap, pre_attr))
-		    rec->pre_attr.bg_pixmap = *(Pixmap*)pre_attr->value;
+		    rec->pre_attr.bg_pixmap = *(CARD32*)pre_attr->value;
 
 		else if (Is (XNFontSet, pre_attr)) {
 			int str_length = strlen((char *)pre_attr->value);
@@ -246,7 +246,7 @@ StoreIC(IC *rec, IMChangeICStruct *call_data)
 			    rec->pre_attr.line_space = *(CARD32*)pre_attr->value;
 
 		else if (Is (XNCursor, pre_attr))
-		    rec->pre_attr.cursor = *(Cursor*)pre_attr->value;
+		    rec->pre_attr.cursor = *(CARD32*)pre_attr->value;
 		else if (Is (XNPreeditState, pre_attr)) {						
 		} else
 		    fprintf(stderr, "Unknown attr: %s b\n", pre_attr->name);
@@ -261,10 +261,10 @@ StoreIC(IC *rec, IMChangeICStruct *call_data)
 		    rec->sts_attr.area_needed = *(XRectangle*)sts_attr->value;
                 }
                 else if (Is (XNColormap, sts_attr)) {
-		    rec->sts_attr.cmap = *(Colormap*)sts_attr->value;
+		    rec->sts_attr.cmap = *(CARD32*)sts_attr->value;
                 }
                 else if (Is (XNStdColormap, sts_attr)) {
-		    rec->sts_attr.cmap = *(Colormap*)sts_attr->value;
+		    rec->sts_attr.cmap = *(CARD32*)sts_attr->value;
 		}
                 else if (Is (XNForeground, sts_attr)) {
 		    rec->sts_attr.foreground = *(CARD32*)sts_attr->value;
@@ -273,7 +273,7 @@ StoreIC(IC *rec, IMChangeICStruct *call_data)
 		    rec->sts_attr.background = *(CARD32*)sts_attr->value;
 
 		else if (Is (XNBackgroundPixmap, sts_attr))
-		    rec->sts_attr.bg_pixmap = *(Pixmap*)sts_attr->value;
+		    rec->sts_attr.bg_pixmap = *(CARD32*)sts_attr->value;
 
                 else if (Is (XNFontSet, sts_attr)) {
 			int str_length = strlen((char *)sts_attr->value);
@@ -289,7 +289,7 @@ StoreIC(IC *rec, IMChangeICStruct *call_data)
 			    rec->sts_attr.line_space= *(CARD32*)sts_attr->value;
                 }
 		else if (Is (XNCursor, sts_attr))
-		    rec->sts_attr.cursor = *(Cursor*)sts_attr->value;
+		    rec->sts_attr.cursor = *(CARD32*)sts_attr->value;
 
 		else
 		    fprintf(stderr, "Unknown attr: %s c\n", ic_attr->name);

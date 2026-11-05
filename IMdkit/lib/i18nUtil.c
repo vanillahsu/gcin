@@ -43,7 +43,7 @@ _Xi18nNeedSwap (Xi18n i18n_core, CARD16 connect_id)
     CARD8 im_byteOrder = i18n_core->address.im_byteOrder;
     Xi18nClient *client = _Xi18nFindClient (i18n_core, connect_id);
 
-    return (client->byte_order != im_byteOrder);
+    return (client != NULL  &&  client->byte_order != im_byteOrder);
 }
 
 Xi18nClient *_Xi18nNewClient(Xi18n i18n_core)

@@ -20,6 +20,7 @@ gint64 key_press_time, key_press_time_ctrl;
 extern gboolean b_hsu_kbm;
 extern gboolean test_mode;
 extern char *pho_chars[];
+char *pho_char_of_typ(int i);
 extern char *wselkey;
 void set_wselkey();
 
@@ -306,7 +307,7 @@ static void disp_in_area_pho_tsin()
     for(i=0;i<4;i++) {
       if (poo.typ_pho[0]==BACK_QUOTE_NO && i==1)
         break;
-      disp_tsin_pho(i, &pho_chars[i][poo.typ_pho[i] * PHO_CHAR_LEN]);
+      disp_tsin_pho(i, pho_char_of_typ(i));
     }
   }
 }
@@ -323,7 +324,7 @@ int get_in_area_pho_tsin_str(char *out)
   } else {
     for(i=0;i<4;i++)
       if (poo.typ_pho[i]) {
-        outN+=u8cpy(out+outN, &pho_chars[i][poo.typ_pho[i] * PHO_CHAR_LEN]);
+        outN+=u8cpy(out+outN, pho_char_of_typ(i));
       }
   }
 
@@ -2534,6 +2535,16 @@ llll2:
      printf("aaaa vv:%d  idxnum_pho:%d   ttt:%x key:%x\n",vv, idxnum_pho, ttt, key);
 #endif
      if (!(pin_juyin||pho_no_tone) && (ttt > key || (poo.ityp3_pho && idx_pho[vv].key!=key))) {
+       // see feedkey_pho(): other readings must not touch back-quote mode
+       if (poo.typ_pho[0]==BACK_QUOTE_NO) {
+         bell();
+         bzero(poo.typ_pho, sizeof(poo.typ_pho));
+         bzero(poo.inph, sizeof(poo.inph));
+         poo.ityp3_pho=0;
+         disp_in_area_pho_tsin();
+         return 1;
+       }
+
        while (jj<4) {
          while(kk<3)
          if (phkbm.phokbm[(int)poo.inph[jj]][kk].num ) {

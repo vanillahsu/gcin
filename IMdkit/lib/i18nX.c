@@ -31,6 +31,7 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
+#include <setjmp.h>
 #include "FrameMgr.h"
 #include "IMdkit.h"
 #include "Xi18n.h"
@@ -67,7 +68,8 @@ static XClient *NewXClient (Xi18n i18n_core, Window new_client)
 
 static unsigned char *ReadXIMMessage (XIMS ims,
                                       XClientMessageEvent *ev,
-                                      int *connect_id)
+                                      int *connect_id,
+                                      long *packet_size)
 {
     Xi18n i18n_core = ims->protocol;
     Xi18nClient *client = i18n_core->address.clients;
@@ -85,6 +87,9 @@ static unsigned char *ReadXIMMessage (XIMS ims,
         }
         client = client->next;
     }
+
+    if (client == NULL)
+        return (unsigned char *) NULL;
 
     if (ev->format == 8) {
         /* ClientMessage only */
@@ -113,6 +118,11 @@ static unsigned char *ReadXIMMessage (XIMS ims,
         FrameMgrGetToken (fm, length);
         FrameMgrFree (fm);
 
+        /* the whole message must be inside this event */
+        if (total_size + length * 4 > (int) sizeof (ev->data.b))
+            return (unsigned char *) NULL;
+
+        *packet_size = total_size + length * 4;
         if ((p = (unsigned char *) malloc (total_size + length * 4)) == NULL)
             return (unsigned char *) NULL;
 
@@ -160,10 +170,47 @@ static unsigned char *ReadXIMMessage (XIMS ims,
 	else if (actual_format_ret == 32)
 	    length *= 4;
 
+        /* the property must hold the header and all the data it announces */
+        {
+            XimProtoHdr *hdr = (XimProtoHdr *) prop;
+            CARD16 announced;
+            extern int _Xi18nNeedSwap (Xi18n, CARD16);
+
+            if (length < sizeof (XimProtoHdr))
+            {
+                XFree (prop);
+                return (unsigned char *) NULL;
+            }
+
+            if (client->byte_order == '?')
+            {
+                if (hdr->major_opcode != XIM_CONNECT  ||  length < sizeof (XimProtoHdr) + 1)
+                {
+                    XFree (prop);
+                    return (unsigned char *) NULL;
+                }
+                client->byte_order = (CARD8) ((unsigned char *) (hdr + 1))[0];
+            }
+
+            announced = hdr->length;
+            if (_Xi18nNeedSwap (i18n_core, *connect_id))
+                announced = (CARD16) ((announced << 8) | (announced >> 8));
+
+            if (sizeof (XimProtoHdr) + (unsigned long) announced * 4 > length)
+            {
+                XFree (prop);
+                return (unsigned char *) NULL;
+            }
+        }
+
         /* if hit, it might be an error */
         if ((p = (unsigned char *) malloc (length)) == NULL)
+        {
+            XFree (prop);
             return (unsigned char *) NULL;
+        }
 
+        *packet_size = (long) length;
         memmove (p, prop, length);
         XFree (prop);
     }
@@ -373,6 +420,7 @@ static Bool Xi18nXWait (XIMS ims,
         unsigned char *packet;
         XimProtoHdr *hdr;
         int connect_id_ret;
+        long packet_size = 0;
 
         XIfEvent (i18n_core->address.dpy,
                   &event,
@@ -382,7 +430,8 @@ static Bool Xi18nXWait (XIMS ims,
         {
             if ((packet = ReadXIMMessage (ims,
                                           (XClientMessageEvent *) & event,
-                                          &connect_id_ret))
+                                          &connect_id_ret,
+                                          &packet_size))
                 == (unsigned char*) NULL)
             {
                 return False;
@@ -474,19 +523,30 @@ static Bool WaitXIMProtocol (Display *dpy,
     Bool delete = True;
     unsigned char *packet;
     int connect_id;
+    long packet_size = 0;
 
     if (((XClientMessageEvent *) ev)->message_type
         == spec->xim_request)
     {
+        jmp_buf bad_packet;
+        FrameMgrInput saved;
+
         if ((packet = ReadXIMMessage (ims,
                                       (XClientMessageEvent *) ev,
-                                      &connect_id))
+                                      &connect_id,
+                                      &packet_size))
             == (unsigned char *)  NULL)
         {
             return False;
         }
         /*endif*/
-        _Xi18nMessageHandler (ims, connect_id, packet, &delete);
+        FrameMgrPushInput (&saved, packet, packet + packet_size, &bad_packet);
+        if (setjmp (bad_packet) == 0)
+            _Xi18nMessageHandler (ims, connect_id, packet, &delete);
+        else
+            delete = True;
+        /*endif*/
+        FrameMgrPopInput (&saved);
         if (delete == True)
             XFree (packet);
         /*endif*/

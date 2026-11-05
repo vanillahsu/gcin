@@ -469,6 +469,13 @@ void clr_in_area_pho()
 
 void hide_show_pho_in(gboolean show);
 
+// typ_pho[1] holds a raw key in back-quote mode, not an index into pho_chars
+char *pho_char_of_typ(int i)
+{
+  int v = (u_char)poo.typ_pho[i];
+  return &pho_chars[i][v * 3 < (int)strlen(pho_chars[i]) ? v * 3 : 0];
+}
+
 static void disp_in_area_pho()
 {
   int i;
@@ -488,7 +495,7 @@ static void disp_in_area_pho()
         disp_pho(i, &poo.inph[1]);
       }
       else
-        disp_pho(i, &pho_chars[i][poo.typ_pho[i]*3]);
+        disp_pho(i, pho_char_of_typ(i));
     }
   }
 }
@@ -959,6 +966,17 @@ llll3:
   // vv==idxnum_pho: the typed syllable sorts after every entry in the table
   if (poo.vv >= idxnum_pho || ttt > poo.key || (poo.ityp3_pho && idx_pho[poo.vv].key != poo.key) ) {
 //    dbg("not found\n");
+    // Trying other readings of a key would clear typ_pho[0] and leave the raw
+    // key of back-quote mode in typ_pho[1], where it reads as a phonetic index.
+    if (poo.typ_pho[0]==BACK_QUOTE_NO) {
+      bell();
+      bzero(poo.typ_pho, sizeof(poo.typ_pho));
+      bzero(poo.inph, sizeof(poo.inph));
+      poo.ityp3_pho=0;
+      disp_in_area_pho();
+      return 1;
+    }
+
     while (jj<4) {
       while(kk<3)
         if (phkbm.phokbm[(int)poo.inph[jj]][kk].num ) {

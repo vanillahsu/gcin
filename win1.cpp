@@ -257,48 +257,51 @@ void clear_sele()
 #endif
 }
 
-char *htmlspecialchars(char *s, char out[]);
 
 void set_sele_text(int i, char *text, int len)
 {
   if (len < 0)
     len=strlen(text);
 
-  char tt[128];
-  char utf8[128];
-
-  memcpy(utf8, text, len);
-  utf8[len]=0;
-  char uu[32], selma[128];
+  // a phrase can be 256 bytes, and more once escaped
+  char *utf8 = g_strndup(text, len);
 
   char cc[2];
   cc[0]=wselkey[i];
   cc[1]=0;
-  char ul[128];
-  ul[0]=0;
 
+  char *ul;
   if (tss.sel_pho && i==tss.pho_menu_idx)
-    strcpy(ul, " foreground=\"yellow\" background=\"black\"");
+    ul = g_strdup(" foreground=\"yellow\" background=\"black\"");
   else
-    sprintf(ul, "foreground=\"%s\"",gcin_sel_key_color);
+    ul = g_strdup_printf("foreground=\"%s\"",gcin_sel_key_color);
 
-  sprintf(selma, "<span %s>%s</span>", ul, htmlspecialchars(cc, uu));
+  char *key_esc = g_markup_escape_text(cc, -1);
+  char *selma = g_strdup_printf("<span %s>%s</span>", ul, key_esc);
 
   int x = idx_to_x(i);
   char *sep= x?" ":"";
+  char *tt;
 
   if (tsin_tail_select_key) {
-    char vv[128];
-    snprintf(tt, sizeof(tt), "%s%s%s", sep, htmlspecialchars(utf8, vv), selma);
+    char *text_esc = g_markup_escape_text(utf8, -1);
+    tt = g_strdup_printf("%s%s%s", sep, text_esc, selma);
+    g_free(text_esc);
   } else {
     gtk_label_set_text(GTK_LABEL(labels_seleR[i]), utf8);
     gtk_widget_show(labels_seleR[i]);
-    snprintf(tt, sizeof(tt), "%s%s",sep, selma);
+    tt = g_strdup_printf("%s%s",sep, selma);
   }
 
   gtk_widget_show(labels_sele[i]);
 //  dbg("tt %s\n", tt);
   gtk_label_set_markup(GTK_LABEL(labels_sele[i]), tt);
+
+  g_free(tt);
+  g_free(selma);
+  g_free(key_esc);
+  g_free(ul);
+  g_free(utf8);
 }
 
 void raise_tsin_selection_win()

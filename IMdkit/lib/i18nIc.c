@@ -37,6 +37,8 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 #define IC_SIZE 64
 
+static Bool IsNestedList (Xi18n i18n_core, CARD16 icvalue_id);
+
 /* Set IC values */
 static void SetCardAttribute (XICAttribute *value_ret,
                               char *p,
@@ -47,6 +49,12 @@ static void SetCardAttribute (XICAttribute *value_ret,
 {
     FrameMgr fm;
 
+    /* the IM reads the value at the size of its type */
+    FrameMgrCheckInput (p, value_length);
+    if (value_length != (ic_attr->type == XimType_CARD8  ?  sizeof (CARD8)
+                         : ic_attr->type == XimType_CARD16  ?  sizeof (CARD16)
+                         : sizeof (CARD32)))
+        FrameMgrRejectInput ();
     /*endif*/
     if (value_length == sizeof (CARD8))
     {
@@ -101,7 +109,9 @@ static void SetFontAttribute (XICAttribute *value_ret,
     /* get data */
     FrameMgrGetToken (fm, base_length);
     FrameMgrSetSize (fm, base_length);
-
+    /* value_buf has room for the bytes announced by the attribute */
+    if ((int) base_length + (int) sizeof (CARD16) > value_length)
+        FrameMgrRejectInput ();
     /*endif*/
     FrameMgrGetToken (fm, base_name);
     FrameMgrFree(fm);
@@ -131,6 +141,9 @@ static void SetPointAttribute (XICAttribute *value_ret,
 
     buf = (XPoint *) (*value_buf);
 
+    if (value_length < (int) (sizeof (CARD16)*2))
+        FrameMgrRejectInput ();
+    /*endif*/
     fm = FrameMgrInit (xpoint_fr, (char *) p, need_swap);
     /* get data */
     FrameMgrGetToken (fm, buf->x);
@@ -159,7 +172,10 @@ static void SetRectAttribute (XICAttribute *value_ret,
     extern XimFrameRec xrectangle_fr[];
 
     buf = (XRectangle *) (*value_buf);
- 
+
+    if (value_length < (int) (sizeof (CARD16)*4))
+        FrameMgrRejectInput ();
+    /*endif*/
     fm = FrameMgrInit (xrectangle_fr, (char *) p, need_swap);
     /* get data */
     FrameMgrGetToken (fm, buf->x);
@@ -317,7 +333,8 @@ static int ReadICValue (Xi18n i18n_core,
                         XICAttribute *value_ret,
                         CARD16 *number_ret,
                         int need_swap,
-                        void **value_buf)
+                        void **value_buf,
+                        int room)
 {
     XICAttr *ic_attr = i18n_core->address.xic_attr;
     int i;
@@ -331,6 +348,12 @@ static int ReadICValue (Xi18n i18n_core,
         /*endif*/
     }
     /*endfor*/
+    if (i >= i18n_core->address.ic_attr_num)
+        return 0;
+    /*endif*/
+    if (room <= 0)
+        FrameMgrRejectInput ();
+    /*endif*/
     switch (ic_attr->type)
     {
     case XimType_NEST:
@@ -352,6 +375,11 @@ static int ReadICValue (Xi18n i18n_core,
                 FrameMgrGetToken (fm, attribute_length);
                 FrameMgrFree (fm);
                 p1 += sizeof (CARD16)*2;
+                /* negative values would walk backwards and never finish */
+                FrameMgrCheckInput (p1, attribute_length);
+                if (IsNestedList (i18n_core, attribute_ID))
+                    FrameMgrRejectInput ();
+                /*endif*/
                 ReadICValue (i18n_core,
                              attribute_ID,
                              attribute_length,
@@ -359,8 +387,9 @@ static int ReadICValue (Xi18n i18n_core,
                              (value_ret + ic_len),
                              &number,
                              need_swap,
-                             value_buf);
-                ic_len++;
+                             value_buf,
+                             room - ic_len);
+                ic_len += number;
                 *number_ret += number;
                 p1 += attribute_length;
                 p1 += IMPAD (attribute_length);
@@ -546,6 +575,9 @@ static int GetICValue (Xi18n i18n_core,
                 /*endif*/
             }
             /*endfor*/
+            if (j >= i18n_core->address.ic_attr_num)
+                FrameMgrRejectInput ();	/* unknown id: i would never advance */
+            /*endif*/
         }
         /*endwhile*/
     }
@@ -691,7 +723,12 @@ void _Xi18nChangeIC (XIMS ims,
     {
         void *value;
         int value_length;
-        
+
+        /* drop a message with more attributes than the list holds */
+        if (attrib_num >= IC_SIZE)
+            FrameMgrRejectInput ();
+        /*endif*/
+
         FrameMgrGetToken (fm, attrib_list[attrib_num].attribute_id);
         FrameMgrGetToken (fm, value_length);
         FrameMgrSetSize (fm, value_length);
@@ -721,8 +758,14 @@ void _Xi18nChangeIC (XIMS ims,
 
     for (i = 0;  i < attrib_num;  i++)
     {
-        CARD16 number;
-        
+        CARD16 number = 0;
+        FrameMgrInput saved;
+
+        /* these values are copies, with the length the message gave them */
+        FrameMgrPushInput (&saved,
+                           attrib_list[i].value,
+                           (char *) attrib_list[i].value + attrib_list[i].value_length,
+                           NULL);
         if (IsNestedList (i18n_core, attrib_list[i].attribute_id))
         {
             if (attrib_list[i].attribute_id
@@ -735,7 +778,8 @@ void _Xi18nChangeIC (XIMS ims,
                              &pre_attr[preedit_ic_num],
                              &number,
                              _Xi18nNeedSwap(i18n_core, connect_id),
-                             &value_buf_ptr);
+                             &value_buf_ptr,
+                             IC_SIZE - preedit_ic_num);
                 preedit_ic_num += number;
             }
             else if (attrib_list[i].attribute_id == i18n_core->address.statusAttr_id)
@@ -747,7 +791,8 @@ void _Xi18nChangeIC (XIMS ims,
                              &sts_attr[status_ic_num],
                              &number,
                              _Xi18nNeedSwap (i18n_core, connect_id),
-                             &value_buf_ptr);
+                             &value_buf_ptr,
+                             IC_SIZE - status_ic_num);
                 status_ic_num += number;
             }
             else
@@ -765,10 +810,12 @@ void _Xi18nChangeIC (XIMS ims,
                          &ic_attr[ic_num],
                          &number,
                          _Xi18nNeedSwap (i18n_core, connect_id),
-                         &value_buf_ptr);
+                         &value_buf_ptr,
+                         IC_SIZE - ic_num);
             ic_num += number;
         }
         /*endif*/
+        FrameMgrPopInput (&saved);
     }
     /*endfor*/
     for (i = 0;  i < attrib_num;  i++)
@@ -918,7 +965,12 @@ void _Xi18nGetIC (XIMS ims, IMProtocol *call_data, unsigned char *p)
 
     number = 0;
     while (FrameMgrIsIterLoopEnd (fm, &status) == False)
+    {
+        if (number >= IC_SIZE)
+            FrameMgrRejectInput ();
+        /*endif*/
         FrameMgrGetToken (fm, attrID_list[number++]);
+    }
     /*endwhile*/
     FrameMgrFree (fm);
 
@@ -934,7 +986,7 @@ void _Xi18nGetIC (XIMS ims, IMProtocol *call_data, unsigned char *p)
                 read_number = GetICValue (i18n_core,
                                           &pre_attr[pre_count],
                                           &attrID_list[i],
-                                          number);
+                                          number - i);
                 i += read_number + 1;
                 pre_count += read_number;
             }
@@ -943,7 +995,7 @@ void _Xi18nGetIC (XIMS ims, IMProtocol *call_data, unsigned char *p)
                 read_number = GetICValue (i18n_core,
                                           &sts_attr[sts_count],
                                           &attrID_list[i],
-                                          number);
+                                          number - i);
                 i += read_number + 1;
                 sts_count += read_number;
             }
@@ -958,7 +1010,10 @@ void _Xi18nGetIC (XIMS ims, IMProtocol *call_data, unsigned char *p)
             read_number = GetICValue (i18n_core,
                                       &ic_attr[ic_count],
                                       &attrID_list[i],
-                                      number);
+                                      number - i);
+            if (read_number == 0)
+                FrameMgrRejectInput ();	/* unknown id: i would never advance */
+            /*endif*/
             i += read_number;
             ic_count += read_number;
         }

@@ -631,12 +631,11 @@ static void page_no_str(char tstr[])
   }
 }
 
-char *htmlspecialchars(char *s, char out[])
+static void g_string_append_escaped(GString *out, char *s)
 {
   char *tstr=g_markup_escape_text(s, -1);
-  strcpy(out, tstr);
+  g_string_append(out, tstr);
   g_free(tstr);
-  return out;
 }
 
 
@@ -658,19 +657,16 @@ void disp_selection0(gboolean phrase_selected, gboolean force_disp)
       clear_page_label();
   }
 
-  char tt[4096];
-  tt[0]=0;
+  // a phrase can be 400 bytes, and several times that once escaped
+  GString *tt = g_string_new(NULL);
   char uu[MAX_CIN_PHR];
 
   dbg("wild %d %d\n", ggg.wild_mode, ggg.wild_mode);
 
   int ofs;
   if (!ggg.wild_mode && ggg.exa_match && (_gtab_space_auto_first & GTAB_space_auto_first_any)) {
-    strcat(tt, htmlspecialchars(seltab[0], uu));
-    if (gtab_vertical_select_on())
-      strcat(tt, "\n");
-    else
-      strcat(tt, " ");
+    g_string_append_escaped(tt, seltab[0]);
+    g_string_append(tt, gtab_vertical_select_on() ? "\n" : " ");
     ofs = 1;
   } else {
     ofs = 0;
@@ -684,61 +680,56 @@ void disp_selection0(gboolean phrase_selected, gboolean force_disp)
 
   for(i=ofs; i<= max_i; i++) {
     if (seltab[i][0]) {
-      char selback[MAX_CIN_PHR+16];
-      htmlspecialchars(seltab[i], selback);
+      char *selback = g_markup_escape_text(seltab[i], -1);
 
       utf8cpy(uu, &cur_inmd->selkey[i - ofs]);
-      char vvv[16];
-      char www[1024];
-      sprintf(www, "<span foreground=\"%s\">%s</span>", gcin_sel_key_color, htmlspecialchars(uu, vvv));
-      strcat(tt, www);
+      g_string_append_printf(tt, "<span foreground=\"%s\">", gcin_sel_key_color);
+      g_string_append_escaped(tt, uu);
+      g_string_append(tt, "</span>");
 
       if (gtab_vertical_select_on())
-        strcat(tt, " ");
+        g_string_append(tt, " ");
 
       if (phrase_selected && i==ggg.sel1st_i) {
-        strcat(tt, "<span foreground=\"red\">");
-        strcat(strcat(tt, selback), " ");
-        strcat(tt, "</span>");
+        g_string_append_printf(tt, "<span foreground=\"red\">%s </span>", selback);
       } else {
-        char uu[MAX_CIN_PHR];
-
         if (gtab_vertical_select_on()) {
-          utf8cpy_bytes(uu, selback, 120);
-          strcat(tt, uu);
+          // shorten the text, not the markup, which must stay well formed
+          utf8cpy_bytes(uu, seltab[i], 120);
+          g_string_append_escaped(tt, uu);
         } else {
-          strcat(strcat(tt, selback), " ");
+          g_string_append_printf(tt, "%s ", selback);
         }
       }
+      g_free(selback);
 
       if (gtab_vertical_select_on())
-        strcat(tt, "\n");
+        g_string_append(tt, "\n");
     } else {
       extern gboolean b_use_full_space;
 
       if (!gtab_vertical_select_on() && gtab_disp_partial_match_on()) {
          if (b_use_full_space)
-           strcat(tt, _(_L(" 　 ")));
+           g_string_append(tt, _(_L(" 　 ")));
          else {
-           strcat(tt, "   ");
+           g_string_append(tt, "   ");
          }
       }
     }
   }
 
   if (gtab_vertical_select_on() && pgstr[0]) {
-    char tstr2[16];
-    sprintf(tstr2, "(%s)", pgstr);
-    strcat(tt, tstr2);
+    g_string_append_printf(tt, "(%s)", pgstr);
   }
 
-  int len = strlen(tt);
-  if (len && tt[len-1] == '\n')
-    tt[len-1] = 0;
+  if (tt->len && tt->str[tt->len-1] == '\n')
+    g_string_truncate(tt, tt->len-1);
 
   if (gtab_pre_select_or_partial_on() || ggg.wild_mode || ggg.spc_pressed || ggg.last_full || force_disp) {
-    disp_gtab_sel(tt);
+    disp_gtab_sel(tt->str);
   }
+
+  g_string_free(tt, TRUE);
 }
 
 

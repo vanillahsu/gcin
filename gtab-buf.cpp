@@ -22,7 +22,6 @@ void add_cache(int start, int usecount, TSIN_PARSE *out, short match_phr_N, shor
 int ch_pos_find(char *ch, int pos);
 void inc_gtab_usecount(char *str), ClrSelArea();
 void lookup_gtabn(char *ch, char *out);
-char *htmlspecialchars(char *s, char out[]);
 void hide_gtab_pre_sel();
 gboolean gtab_vertical_select_on();
 
@@ -177,7 +176,6 @@ static char *gen_buf_str_disp()
 #endif
   for(i=0;i <= N;i++) {
     char addspc[MAX_CIN_PHR * 2 + 2];
-    char spec[MAX_CIN_PHR * 2 + 2];
     int len = i<N?strlen(gbuf[i].ch):0;
 //    dbg("i %d N:%d bufN:%d\n",i,N,ggg.gbufN);
 #if 0
@@ -200,15 +198,13 @@ static char *gen_buf_str_disp()
       strcpy(addspc, " ");
     }
 
-    htmlspecialchars(addspc, spec);
-//    dbg("addspc '%s'  spec:%s out:%s\n", addspc, spec, out);
-
-    char www[MAX_CIN_PHR * 2 + 2];
-    char *t = spec;
+    // escaping can make a phrase several times longer
+    char *t = g_markup_escape_text(addspc, -1);
 
     if (i==ggg.gbuf_cursor) {
-      sprintf(www, "<span background=\"%s\">%s</span>", tsin_pho_mode()?tsin_cursor_color:"green", spec);
-      t = www;
+      char *with_cursor = g_strdup_printf("<span background=\"%s\">%s</span>", tsin_pho_mode()?tsin_cursor_color:"green", t);
+      g_free(t);
+      t = with_cursor;
     }
 
     len = strlen(t);
@@ -216,6 +212,7 @@ static char *gen_buf_str_disp()
     memcpy(out + outN, t, len);
     outN+=len;
     out[outN] = 0;
+    g_free(t);
   }
 
   return out;
@@ -1193,23 +1190,21 @@ void gtab_scan_pre_select(gboolean b_incr)
     return;
   }
 
-  char tt[4096];
-  tt[0]=0;
+  GString *tt = g_string_new(NULL);
   int i;
 
   for(i=0;i<tss.pre_selN; i++) {
-    char ts[(MAX_PHRASE_LEN+3) * CH_SZ + 1];
     char *br= (i < tss.pre_selN-1 && gtab_vertical_select_on())?"\n":"";
 
-    sprintf(ts, "<span foreground=\"%s\">%c</span>%s%s", gcin_sel_key_color,
+    g_string_append_printf(tt, "<span foreground=\"%s\">%c</span>%s%s", gcin_sel_key_color,
       cur_inmd->selkey[i], tss.pre_sel[i].str, br);
-    strcat(tt, ts);
     if (!gtab_vertical_select_on() && i < tss.pre_selN-1)
-      strcat(tt, " ");
+      g_string_append(tt, " ");
   }
 
-//  dbg("tt %s\n", tt);
-  disp_gtab_pre_sel(tt);
+//  dbg("tt %s\n", tt->str);
+  disp_gtab_pre_sel(tt->str);
+  g_string_free(tt, TRUE);
 }
 
 
@@ -1359,23 +1354,21 @@ void disp_gtab_pre() {
     return;
   }
 
-  char tt[4096];
-  tt[0]=0;
+  GString *tt = g_string_new(NULL);
   int i;
 
   for(i=0;i<tss.pre_selN; i++) {
-    char ts[(MAX_PHRASE_LEN+3) * CH_SZ + 1];
     char *br= (i < tss.pre_selN-1 && gtab_vertical_select_on())?"\n":"";
 
-    sprintf(ts, "<span foreground=\"%s\">%c</span>%s%s", gcin_sel_key_color,
+    g_string_append_printf(tt, "<span foreground=\"%s\">%c</span>%s%s", gcin_sel_key_color,
       wselkey[i], tss.pre_sel[i].str, br);
-    strcat(tt, ts);
     if (!gtab_vertical_select_on() && i < tss.pre_selN-1)
-      strcat(tt, " ");
+      g_string_append(tt, " ");
   }
 
-  dbg("tt %s\n", tt);
-  disp_gtab_pre_sel(tt);
+  dbg("tt %s\n", tt->str);
+  disp_gtab_pre_sel(tt->str);
+  g_string_free(tt, TRUE);
 }
 
 void gtab_en_scan_pre_select()

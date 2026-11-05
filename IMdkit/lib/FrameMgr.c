@@ -28,6 +28,7 @@ SOFTWARE.
 
 #include <X11/Xlibint.h>
 #include <stdlib.h>
+#include <setjmp.h>
 #include "FrameMgr.h"
 
 /* Convenient macro */
@@ -212,6 +213,64 @@ NO_VALUE : (it)->max_count)
 #define ChainIterFree(ci)
 
 #define FrameInstIsEnd(fi) ((fi)->template[(fi)->cur_no].type == EOL)
+
+static FrameMgrInput fm_input;
+
+void FrameMgrPushInput (FrameMgrInput *saved, void *start, void *end, void *jmp_env)
+{
+    *saved = fm_input;
+    fm_input.start = (char *) start;
+    fm_input.end = (char *) end;
+    if (jmp_env != NULL)
+        fm_input.env = jmp_env;
+    /*endif*/
+}
+
+void FrameMgrPopInput (FrameMgrInput *saved)
+{
+    fm_input = *saved;
+}
+
+void FrameMgrRejectInput (void)
+{
+    if (fm_input.env == NULL)
+        abort ();
+    /*endif*/
+    longjmp (*(jmp_buf *) fm_input.env, 1);
+}
+
+void FrameMgrCheckInput (void *p, long size)
+{
+    char *c = (char *) p;
+
+    if (fm_input.env == NULL  ||  c < fm_input.start  ||  c > fm_input.end)
+        return;
+    /*endif*/
+    if (size < 0  ||  size > fm_input.end - c)
+        FrameMgrRejectInput ();
+    /*endif*/
+}
+
+static long _FrameMgrTypeSize (XimFrameType type, XimFrameTypeInfoRec *info)
+{
+    switch (type)
+    {
+    case BIT8:
+        return 1;
+    case BIT16:
+        return 2;
+    case BIT32:
+        return 4;
+    case BIT64:
+        return 8;
+    case BARRAY:
+    case PADDING:
+        return info->num == NO_VALUE  ?  0  :  info->num;
+    default:
+        return 0;
+    }
+    /*endswitch*/
+}
 
 FrameMgr FrameMgrInit (XimFrame frame, char* area, Bool byte_swap)
 {
@@ -499,6 +558,9 @@ FmStatus _FrameMgrGetToken (FrameMgr fm , void* data, int data_size)
     
     type = FrameInstGetNextType(fm->fi, &info);
 
+    FrameMgrCheckInput (fm->area + fm->idx,
+                        _FrameMgrTypeSize (type & ~COUNTER_MASK, &info));
+
     if (type & COUNTER_MASK)
     {
         int end=0;
@@ -762,6 +824,8 @@ FmStatus FrameMgrSkipToken (FrameMgr fm, int skip_count)
     {
         type = FrameInstGetNextType (fm->fi, &info);
         type &= ~COUNTER_MASK;
+
+        FrameMgrCheckInput (fm->area + fm->idx, _FrameMgrTypeSize (type, &info));
 
         switch (type)
         {

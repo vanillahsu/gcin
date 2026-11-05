@@ -109,6 +109,24 @@ typedef enum
 
 typedef struct _FrameMgr *FrameMgr;
 
+/*
+ * Bounds of the message being parsed. A message comes from another client and
+ * its fields say how much data follows, so reading past the end jumps to env
+ * and the message is dropped. Outgoing buffers lie outside the bounds. A NULL
+ * jmp_env keeps the current one, for parsing a copy of part of the message.
+ */
+typedef struct
+{
+    char *start;
+    char *end;
+    void *env;
+} FrameMgrInput;
+
+void FrameMgrPushInput(FrameMgrInput *saved, void *start, void *end, void *jmp_env);
+void FrameMgrPopInput(FrameMgrInput *saved);
+void FrameMgrCheckInput(void *p, long size);
+void FrameMgrRejectInput(void);
+
 FrameMgr FrameMgrInit(XimFrame frame, char* area, Bool byte_swap);
 void FrameMgrInitWithData(FrameMgr fm, XimFrame frame, void* area,
 			  Bool byte_swap);

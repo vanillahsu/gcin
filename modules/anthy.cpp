@@ -478,7 +478,7 @@ static int is_legal_char(int k)
 
 typedef u_short jp_t;
 
-static char keys[MAX_KEYS];
+static char keys[MAX_KEYS + 1]; // room for the terminator
 static short int keysN;
 static jp_t *jp;
 static short int jpN=0;
@@ -492,6 +492,9 @@ typedef struct {
 static SEG *seg;
 static short segN;
 #define MAX_SEG_N 100
+// Each kana takes one label and up to 9 bytes. With the keys being typed, this
+// has to fit the labels and the 512-byte strings the input is built in.
+#define MAX_JP_N 50
 
 typedef struct {
   u_char ofs, len;
@@ -526,6 +529,9 @@ static void auto_hide()
 
 static void insert_jp(jp_t rom_idx)
 {
+  if (jpN >= MAX_JP_N)
+    return;
+
   jp = trealloc(jp, jp_t, jpN);
   if (cursor < jpN)
     memmove(jp+cursor+1, jp+cursor, sizeof(jp[0]) * (jpN - cursor));
@@ -617,10 +623,10 @@ static void clear_seg_label()
 
 static void cursor_markup(int idx, char *s)
 {
-  char cur[256];
   GtkWidget *lab = seg[idx].label;
-  sprintf(cur, "<span background=\"%s\">%s</span>", *gmf.mf_tsin_cursor_color, s);
+  char *cur = g_markup_printf_escaped("<span background=\"%s\">%s</span>", *gmf.mf_tsin_cursor_color, s);
   gtk_label_set_markup(GTK_LABEL(lab), cur);
+  g_free(cur);
 }
 
 static void minimize_win_anthy()
@@ -712,16 +718,18 @@ static void clear_all()
 
 static void send_seg()
 {
-  char out[512];
+  // a candidate can be longer than its reading
+  GString *out = g_string_new(NULL);
   int i;
-  for(i=0, out[0]=0; i < segN; i++) {
-    strcat(out, gtk_label_get_text(GTK_LABEL(seg[i].label)));
+  for(i=0; i < segN; i++) {
+    g_string_append(out, gtk_label_get_text(GTK_LABEL(seg[i].label)));
     anthy_commit_segment(ac, i, seg[i].selidx);
     seg[i].selidx = 0;
   }
 
-//  printf("sent convert '%s'\n", out);
-  gmf.mf_send_text(out);
+//  printf("sent convert '%s'\n", out->str);
+  gmf.mf_send_text(out->str);
+  g_string_free(out, TRUE);
   clear_all();
 }
 
@@ -791,7 +799,7 @@ static void load_seg()
         int i;
 
 		int ofs = 0;
-        for(i=0; i < acs.nr_segment; i++) {
+        for(i=0; i < acs.nr_segment && i < MAX_SEG_N; i++) {
           struct anthy_segment_stat ss;			
           anthy_get_segment_stat(ac, i, &ss);			
 		  int len = ss.seg_len;
@@ -825,8 +833,8 @@ static void load_seg()
 
         state=STATE_CONVERT;
 //        cursor = 0;
-        if (cursor >= acs.nr_segment)
-          cursor = acs.nr_segment - 1;
+        if (cursor >= segN)
+          cursor = segN - 1;
         disp_convert();
       }
       keysN=0;
@@ -891,7 +899,9 @@ static gboolean select_idx(int c)
     seg[cursor].selidx = idx;
     
     int sidx = get_sel_seg_with_ofs(seg[cursor].ofs);
-	if (sidx==sel_segN) {		
+	if (sidx==sel_segN) {
+	   if (sidx >= MAX_SEG_N)
+	     return FALSE;
 	   sel_segN++;
 	}
 	
@@ -1418,6 +1428,8 @@ int module_get_preedit(char *str, GCIN_PREEDIT_ATTR attr[], int *pcursor, int *c
 
     for(i=0; i < segN; i++) {
       char *s = (char *)gtk_label_get_text(GTK_LABEL(seg[i].label));
+      if (strlen(str) + strlen(s) >= GCIN_PREEDIT_MAX_STR)
+        break;
       int N = gmf.mf_utf8_str_N(s);
       ch_N+=N;
       if (i < cursor)

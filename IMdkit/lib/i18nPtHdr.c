@@ -485,7 +485,10 @@ static void QueryExtensionMessageProc (XIMS ims,
     {
         char *name;
         int str_length;
-        
+
+        if (number >= 10)
+            FrameMgrRejectInput ();
+        /*endif*/
         FrameMgrGetToken (fm, str_length);
         FrameMgrSetSize (fm, str_length);
         query_ext->extension[number].length = str_length;
@@ -781,6 +784,9 @@ static void GetIMValuesMessageProc (XIMS ims,
     number = 0;
     while (FrameMgrIsIterLoopEnd (fm, &status) == False)
     {
+        if (number >= 20)
+            FrameMgrRejectInput ();
+        /*endif*/
         FrameMgrGetToken (fm, im_attrID_list[number]);
         number++;
     }
@@ -1190,6 +1196,7 @@ static void ForwardEventMessageProc (XIMS ims,
     FrameMgrGetToken (fm, forward->sync_bit);
     FrameMgrGetToken (fm, forward->serial_number);
     p += sizeof (CARD16)*4;
+    FrameMgrCheckInput (p, sizeof (xEvent));
     memmove (&wire_event, p, sizeof (xEvent));
 
     FrameMgrFree (fm);
@@ -1482,7 +1489,10 @@ static void EncodingNegotiatonMessageProc (XIMS ims,
         {
             char *name;
             int str_length;
-            
+
+            if (i >= 10)
+                FrameMgrRejectInput ();
+            /*endif*/
             FrameMgrGetToken (fm, str_length);
             FrameMgrSetSize (fm, str_length);
             enc_nego->encoding[i].length = str_length;
@@ -1501,13 +1511,16 @@ static void EncodingNegotiatonMessageProc (XIMS ims,
     if (byte_length > 0)
     {
         enc_nego->encodinginfo = (XIMStr *) malloc (sizeof (XIMStr)*10);
-        memset (enc_nego->encoding, 0, sizeof (XIMStr)*10);
+        memset (enc_nego->encodinginfo, 0, sizeof (XIMStr)*10);
         i = 0;
         while (FrameMgrIsIterLoopEnd (fm, &status) == False)
         {
             char *name;
             int str_length;
-            
+
+            if (i >= 10)
+                FrameMgrRejectInput ();
+            /*endif*/
             FrameMgrGetToken (fm, str_length);
             FrameMgrSetSize (fm, str_length);
             enc_nego->encodinginfo[i].length = str_length;
@@ -1837,6 +1850,8 @@ void _Xi18nMessageHandler (XIMS ims,
 #endif
         if (client->sync == True)
         {
+            /* a queued event is parsed later, outside these bounds */
+            FrameMgrCheckInput (p1, sizeof (CARD16)*4 + sizeof (xEvent));
             AddQueue (client, p);
             *delete = False;
         }
