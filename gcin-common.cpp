@@ -11,7 +11,7 @@ int text_pho_N=3;
 
 gboolean b_use_full_space = TRUE;
 
-static char text_pho[6][CH_SZ];
+static char text_pho[7][CH_SZ];
 
 void case_inverse(KeySym *xkey, int shift_m)
 {

@@ -51,15 +51,143 @@ void free_tsin_ex(TSIN_HANDLE *th)
 #endif  
 }
 
+// Every lookup trusts these fields and offsets, so check them once when loading.
+// A crash or a full disk can leave the two files of a database out of step.
+static gboolean tsin_db_valid(TSIN_HANDLE *th, long tsin_size, long idx_size)
+{
+  if (th->phcount < 0 || (long)PHIDX_SKIP + (long)th->phcount * (long)sizeof(int) > idx_size)
+    return FALSE;
+
+  int i, prev = 0;
+  for(i=0; i < TSIN_HASH_N; i++) {
+    if (th->hashidx[i] < prev || th->hashidx[i] > th->phcount)
+      return FALSE;
+    prev = th->hashidx[i];
+  }
+
+  long base = (th->tsin_is_gtab || th->ph_key_sz==1) ? sizeof(TSIN_GTAB_HEAD):0;
+
+  for(i=0; i < th->phcount; i++) {
+    int ofs0;
+    memcpy(&ofs0, th->mem_phidx + PHIDX_SKIP + i*sizeof(int), sizeof(ofs0));
+
+    long ofs = base + ofs0;
+    if (ofs0 < 0 || ofs + 1 + (long)sizeof(usecount_t) > tsin_size)
+      return FALSE;
+
+    int len = (signed char)th->mem_tsin[ofs];
+    gboolean has_text = th->ph_key_sz != 1 || len < 0;
+    if (len < 0)
+      len = -len;
+    if (len > MAX_PHRASE_LEN)
+      return FALSE;
+
+    long p = ofs + 1 + sizeof(usecount_t) + (long)len * th->ph_key_sz;
+    if (p > tsin_size)
+      return FALSE;
+
+    if (!has_text)
+      continue;
+
+    int j;
+    for(j=0; j < len; j++) {
+      if (p >= tsin_size)
+        return FALSE;
+
+      u_char c = th->mem_tsin[p];
+      int sz = c < 0x80 ? 1 : (c & 0xe0)==0xc0 ? 2 : (c & 0xf0)==0xe0 ? 3 : (c & 0xf8)==0xf0 ? 4 : 0;
+      if (!sz || p + sz > tsin_size)
+        return FALSE;
+      p += sz;
+    }
+  }
+
+  return TRUE;
+}
+
+static gboolean copy_file(char *from, char *to)
+{
+  FILE *fr, *fw;
+  gboolean ok = FALSE;
+
+  if (!(fr = fopen(from, "rb")))
+    return FALSE;
+
+  if ((fw = fopen(to, "wb"))) {
+    char buf[16384];
+    size_t n;
+    ok = TRUE;
+    while ((n = fread(buf, 1, sizeof(buf), fr)) > 0)
+      if (fwrite(buf, 1, n, fw) != n)
+        ok = FALSE;
+    if (fclose(fw))
+      ok = FALSE;
+  }
+
+  fclose(fr);
+  return ok;
+}
+
+// Keep the bad files for the user, then put the system's copy in their place if
+// there is one (a per-table .tsin-db has none; it is rebuilt on the next start).
+static gboolean restore_corrupt_db(char *infname, char *tsidxfname)
+{
+  char bad[600];
+
+  fprintf(stderr, "gcin: phrase database %s is corrupt, moving it to %s.corrupt\n", infname, infname);
+  snprintf(bad, sizeof(bad), "%s.corrupt", infname);
+  rename(infname, bad);
+  snprintf(bad, sizeof(bad), "%s.corrupt", tsidxfname);
+  rename(tsidxfname, bad);
+
+  if (!TableDir)
+    return FALSE;
+
+  char *base = strrchr(infname, '/');
+  base = base ? base + 1 : infname;
+
+  char sys[600], sys_idx[640];
+  snprintf(sys, sizeof(sys), "%s/%s", TableDir, base);
+  snprintf(sys_idx, sizeof(sys_idx), "%s.idx", sys);
+
+  return copy_file(sys, infname) && copy_file(sys_idx, tsidxfname);
+}
+
+// No usable database: keep working with an empty one instead of crashing on lookups.
+static gboolean open_empty_db(TSIN_HANDLE *th, char *infname)
+{
+  free_tsin_ex(th);
+  th->tsin_fname = strdup(infname);
+  th->fph = tmpfile();
+  th->fp_phidx = tmpfile();
+  th->phcount = 0;
+  th->a_phcount = 0;
+  bzero(th->hashidx, sizeof(th->hashidx));
+  th->db_broken = TRUE;
+#if MEM_PHIDX
+  th->mem_phidx = (char *)malloc(1);
+#endif
+#if MEM_TSIN
+  th->mem_tsin = (char *)malloc(1);
+#endif
+  return FALSE;
+}
+
 gboolean load_tsin_db_ex(TSIN_HANDLE *ptsin_hand, char *infname, gboolean read_only, gboolean use_idx)
 {
   char tsidxfname[512];
   char *fmod = read_only?"rb":"rb+";
 //  dbg("cur %s %s\n", infname, current_tsin_fname);
 
+  strcpy(tsidxfname, infname);
+  strcat(tsidxfname, ".idx");
+
   if (ptsin_hand->fph) {
-    if (!strcmp(ptsin_hand->tsin_fname, infname))
-      return TRUE;
+    if (!strcmp(ptsin_hand->tsin_fname, infname)) {
+      // an empty stand-in is replaced as soon as the real files exist
+      if (!ptsin_hand->db_broken || access(infname, R_OK) || access(tsidxfname, R_OK))
+        return TRUE;
+    }
     free_tsin_ex(ptsin_hand);
   }
 
@@ -68,8 +196,7 @@ gboolean load_tsin_db_ex(TSIN_HANDLE *ptsin_hand, char *infname, gboolean read_o
 
   ptsin_hand->tsin_fname = strdup(infname);
 
-  strcpy(tsidxfname, infname);
-  strcat(tsidxfname, ".idx");
+  ptsin_hand->db_broken = FALSE;
 
 //  dbg("tsidxfname %s\n", tsidxfname);
 #define BF_SZ (16 * 1024)
@@ -79,6 +206,9 @@ gboolean load_tsin_db_ex(TSIN_HANDLE *ptsin_hand, char *infname, gboolean read_o
   if (use_idx) {
     if ((fp_phidx=fopen(tsidxfname, fmod))==NULL) {
        dbg("load_tsin_db_ex A Cannot open '%s'\n", tsidxfname);
+       // lookups must not run on whatever this handle held before
+       if (!read_only)
+         open_empty_db(ptsin_hand, infname);
        return FALSE;
     }
     ptsin_hand->fp_phidx = fp_phidx;
@@ -86,6 +216,8 @@ gboolean load_tsin_db_ex(TSIN_HANDLE *ptsin_hand, char *infname, gboolean read_o
 	setvbuf (fp_phidx, NULL , _IOFBF, BF_SZ);
 #endif
     int rn;
+    ptsin_hand->phcount = -1;
+    bzero(ptsin_hand->hashidx, sizeof(ptsin_hand->hashidx));
     rn=fread(&ptsin_hand->phcount,4,1, fp_phidx);
     rn=fread(&ptsin_hand->hashidx,1,sizeof(ptsin_hand->hashidx), fp_phidx);
 #if     0
@@ -100,8 +232,12 @@ gboolean load_tsin_db_ex(TSIN_HANDLE *ptsin_hand, char *infname, gboolean read_o
 
 //  dbg("tsfname: %s\n", infname);
 
-  if ((fph=fopen(infname, fmod))==NULL)
-    p_err("load_tsin_db0 B Cannot open '%s'", infname);
+  if ((fph=fopen(infname, fmod))==NULL) {
+    if (read_only)
+      p_err("load_tsin_db0 B Cannot open '%s'", infname);
+    open_empty_db(ptsin_hand, infname);
+    return FALSE;
+  }
 #if 0
   setvbuf (fph, NULL , _IOFBF, BF_SZ);
 #endif
@@ -117,6 +253,7 @@ gboolean load_tsin_db_ex(TSIN_HANDLE *ptsin_hand, char *infname, gboolean read_o
 
   TSIN_GTAB_HEAD head;
   int rn;
+  bzero(&head, sizeof(head));
   rn = fread(&head, sizeof(head), 1, fph);
 
   if (!strcmp(head.signature, TSIN_GTAB_KEY)) {
@@ -156,6 +293,34 @@ gboolean load_tsin_db_ex(TSIN_HANDLE *ptsin_hand, char *infname, gboolean read_o
   rewind(fph);
   n = fread(ptsin_hand->mem_tsin, 1, st.st_size, fph);
 #endif  
+
+#if MEM_PHIDX && MEM_TSIN
+  if (use_idx) {
+    struct stat st_idx;
+    stat(tsidxfname, &st_idx);
+
+    if (!tsin_db_valid(ptsin_hand, st.st_size, st_idx.st_size)) {
+      if (read_only)
+        p_err("phrase database %s is corrupt", infname);
+
+      static gboolean restoring;
+      char *fname = strdup(infname);
+      gboolean ret = FALSE;
+
+      free_tsin_ex(ptsin_hand);
+
+      if (!restoring && restore_corrupt_db(fname, tsidxfname)) {
+        restoring = TRUE;
+        ret = load_tsin_db_ex(ptsin_hand, fname, read_only, use_idx);
+        restoring = FALSE;
+      } else
+        open_empty_db(ptsin_hand, fname);
+
+      free(fname);
+      return ret;
+    }
+  }
+#endif
 
   return TRUE;
 }
@@ -351,6 +516,9 @@ static void reload_if_modified(TSIN_HANDLE *th)
 
 gboolean save_phrase_to_db(TSIN_HANDLE *th, void *phkeys, char *utf8str, int len, usecount_t usecount)
 {
+  if (th->db_broken)
+    return FALSE;
+
   reload_if_modified(th);
 
   int mid, ord = 0, ph_ofs, hashno;

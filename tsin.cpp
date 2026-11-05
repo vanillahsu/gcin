@@ -2563,6 +2563,13 @@ llll2:
        return 1;
      }
 
+     // the pinyin path above skips the not-found check
+     if (vv >= idxnum_pho) {
+       bell(); poo.ityp3_pho=poo.typ_pho[3]=0;
+       disp_in_area_pho_tsin();
+       return 1;
+     }
+
      ii=idx_pho[vv].start;
      poo.start_idx=ii;
      poo.stop_idx = idx_pho[vv+1].start;

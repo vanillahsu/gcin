@@ -8,13 +8,35 @@
 static FILE *out_fp;
 #endif
 
+#if !CLIENT_LIB
+static char *p_err_dialog_exec;
+
+// Applications wait for the daemon's reply with no timeout, so it must exit
+// rather than sit in a modal dialog. Show the error from a separate process.
+void p_err_use_dialog_process(char *exec)
+{
+  p_err_dialog_exec = exec;
+}
+
+void p_err_dialog(char *msg)
+{
+  GtkWidget *dialog = gtk_message_dialog_new (NULL, GTK_DIALOG_MODAL,
+                                   GTK_MESSAGE_ERROR,
+                                   GTK_BUTTONS_CLOSE,
+                                   "%s", msg);
+
+  gtk_dialog_run (GTK_DIALOG (dialog));
+  gtk_widget_destroy (dialog);
+}
+#endif
+
 void p_err(char *fmt,...)
 {
   va_list args;
   char out[4096];
 
   va_start(args, fmt);
-  vsprintf(out, fmt, args);
+  vsnprintf(out, sizeof(out), fmt, args);
   va_end(args);
 
 #if CLIENT_LIB
@@ -22,15 +44,13 @@ void p_err(char *fmt,...)
 #else
   if (getenv("NO_GTK_INIT"))
     fprintf(stderr, "%s\n", out);
-  else {
-    GtkWidget *dialog = gtk_message_dialog_new (NULL, GTK_DIALOG_MODAL,
-                                     GTK_MESSAGE_ERROR,
-                                     GTK_BUTTONS_CLOSE,
-                                     "%s", out);
+  else if (p_err_dialog_exec) {
+    char *argv[] = {p_err_dialog_exec, "--error-dialog", out, NULL};
 
-    gtk_dialog_run (GTK_DIALOG (dialog));
-    gtk_widget_destroy (dialog);
-  }
+    fprintf(stderr, "%s\n", out);
+    g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+  } else
+    p_err_dialog(out);
 #endif
 
 #if DEBUG && 1
@@ -48,7 +68,7 @@ void p_err_no_alert(char *fmt,...)
   char out[4096];
 
   va_start(args, fmt);
-  vsprintf(out, fmt, args);
+  vsnprintf(out, sizeof(out), fmt, args);
   va_end(args);
 
   fprintf(stderr, "%s\n", out);

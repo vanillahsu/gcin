@@ -278,8 +278,6 @@ void disp_page()
 
   int li;
   for(li=0;li<PAGE_LEN;li++) {
-    char line[256];
-    line[0];
     int ts_row = page_ofs + li;
     if (ts_row >= tsN) {
       gtk_label_set_text(GTK_LABEL(labels[li]), "-");
@@ -297,28 +295,31 @@ void disp_page()
 	bzero(phbuf, sizeof(phbuf));
     load_tsin_at_ts_idx(ts_row, &clen, &usecount, phbuf, (u_char *)chbuf);
 
+    // a long phrase with its phonetic keys does not fit any small fixed buffer
+    GString *line = g_string_new(NULL);
     char *t;
-    strcpy(line, t=g_markup_escape_text(chbuf, -1));
+    g_string_append(line, t=g_markup_escape_text(chbuf, -1));
     g_free(t);
-    strcat(line, " <span foreground=\"blue\">");
+    g_string_append(line, " <span foreground=\"blue\">");
 
 	char tt[512];
 	if (!b_en) {
     for(i=0; i < clen; i++) {
       get_key_str(phbuf, i, tt);
 //      dbg("tt %s\n", tt);
-      strcat(line, t=g_markup_escape_text(tt, -1));
+      g_string_append(line, t=g_markup_escape_text(tt, -1));
       g_free(t);
-      strcat(line, " ");
+      g_string_append(line, " ");
     }
 	}
 
     sprintf(tt, " %d", usecount);
-    strcat(line, tt);
-    strcat(line, "</span>");
+    g_string_append(line, tt);
+    g_string_append(line, "</span>");
 
-//    dbg("%s\n", line);
-    gtk_label_set_markup(GTK_LABEL(labels[li]), line);
+//    dbg("%s\n", line->str);
+    gtk_label_set_markup(GTK_LABEL(labels[li]), line->str);
+    g_string_free(line, TRUE);
     gtk_widget_show(button_check[li]);
   }
 

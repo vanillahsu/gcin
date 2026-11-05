@@ -951,7 +951,8 @@ llll3:
 
 //  dbg("vv %d %d\n", vv, idxnum_pho);
 
-  if (ttt > poo.key || (poo.ityp3_pho && idx_pho[poo.vv].key != poo.key) ) {
+  // vv==idxnum_pho: the typed syllable sorts after every entry in the table
+  if (poo.vv >= idxnum_pho || ttt > poo.key || (poo.ityp3_pho && idx_pho[poo.vv].key != poo.key) ) {
 //    dbg("not found\n");
     while (jj<4) {
       while(kk<3)

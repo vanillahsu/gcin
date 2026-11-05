@@ -1,5 +1,7 @@
 void p_err(char *fmt,...);
 void p_err_no_alert(char *fmt,...);
+void p_err_use_dialog_process(char *exec);
+void p_err_dialog(char *msg);
 void box_warn(char *fmt,...);
 char *sys_err_strA();
 

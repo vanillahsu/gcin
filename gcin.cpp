@@ -552,6 +552,13 @@ int main(int argc, char **argv)
 
   gtk_init (&argc, &argv);
 
+#if UNIX
+  if (argc == 3 && !strcmp(argv[1], "--error-dialog")) {
+    p_err_dialog(argv[2]);
+    return 1;
+  }
+#endif
+
 #if GTK_CHECK_VERSION(2,91,6)
 #if 1
   static char css[]=
@@ -644,6 +651,10 @@ static char button_rc[]="style \"button\"\n"
   if (argc == 2 && (!strcmp(argv[1], "-v") || !strcmp(argv[1], "--version") || !strcmp(argv[1], "-h")) ) {
     p_err(" version %s\n", GCIN_VERSION);
   }
+
+#if UNIX
+  p_err_use_dialog_process(argv[0]);
+#endif
 
   init_TableDir();
   load_setttings();

@@ -35,6 +35,7 @@ time_t modify_time;
 char *tsin_fname;
 int ph_key_sz; // bytes
 gboolean tsin_is_gtab;
+gboolean db_broken; // the database could not be used; this handle is empty and read-only
 #if MEM_PHIDX
 char *mem_phidx;
 #endif
