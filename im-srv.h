@@ -3,6 +3,8 @@ typedef enum {
   Connection_type_tcp = 2
 } Connection_type;
 
+#define GCIN_MAX_MESSAGE (512)
+
 typedef struct {
   ClientState *cs;
   int tag;
@@ -11,6 +13,11 @@ typedef struct {
 #if	UNIX
   GIOChannel *channel;
   int fd;
+  // the request being received: GCIN_req, then the length and text of a message
+  u_char rx[sizeof(GCIN_req) + sizeof(short) + GCIN_MAX_MESSAGE];
+  int rx_n;
+  gboolean rx_decrypted;
+  gboolean write_failed;
 #else
 #if SHARED_MEMORY
   GCIN_SHM fd;

@@ -1,4 +1,5 @@
 #if UNIX
+#include <errno.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -16,63 +17,15 @@
 
 #define DBG 0
 
-#if UNIX
-#define MYREAD_TIMEOUT_USEC (1 * G_USEC_PER_SEC)
-static int myread(int fd, void *buf, int bufN)
-#else
+#if !UNIX
 #if SHARED_MEMORY
 static int myread(GCIN_SHM fd, void *buf, int bufN)
 #else
 static int myread(HANDLE fd, void *buf, int bufN)
 #endif
-#endif
 {
   int ofs=0, toN = bufN;
 
-#if UNIX
-  // This runs on the main loop, so a slow client stalls input for every
-  // application. Bound the whole read, not just the wait for each byte.
-  gint64 deadline = g_get_monotonic_time() + MYREAD_TIMEOUT_USEC;
-
-  while (toN) {
-    fd_set rfds;
-    struct timeval tv;
-    int retval;
-
-    gint64 remain = deadline - g_get_monotonic_time();
-    if (remain <= 0) {
-      dbg("read timeout\n");
-      return -1;
-    }
-
-    FD_ZERO(&rfds);
-    FD_SET(fd, &rfds);
-
-    tv.tv_sec = remain / G_USEC_PER_SEC;
-    tv.tv_usec = remain % G_USEC_PER_SEC;
-
-    retval = select(fd+1, &rfds, NULL, NULL, &tv);
-
-    if (retval <= 0) {
-      dbg("select error\n");
-      return -1;
-    }
-
-    int rn;
-    if ((rn=read(fd, ((char *)buf) + ofs, toN)) < 0) {
-      dbg("read error");
-      return -1;
-    }
-
-    // EOF. Callers must never see a partly filled buffer as a success.
-    if (rn==0)
-      return ofs ? -1:0;
-
-    ofs+=rn;
-    toN-=rn;
-  };
-  return ofs;
-#else
 #if SHARED_MEMORY
   return gcin_shm_read(fd, buf, bufN);
 #else
@@ -108,12 +61,94 @@ static int myread(HANDLE fd, void *buf, int bufN)
   };
   return bufN;
 #endif
-#endif
 }
+#endif
 
 
 GCIN_ENT *gcin_clients;
 int gcin_clientsN;
+
+#if UNIX
+// Reads run on the main loop, where waiting for one client stalls input for
+// every application, so never wait: keep what has arrived and return. The
+// watch fires again when more does.
+
+// returns 1:have need bytes  0:wait for more  -1:client is gone
+static int rx_fill(int fd, int need)
+{
+  GCIN_ENT *ent = &gcin_clients[fd];
+
+  while (ent->rx_n < need) {
+    int rn = read(fd, ent->rx + ent->rx_n, need - ent->rx_n);
+
+    if (rn > 0) {
+      ent->rx_n += rn;
+      continue;
+    }
+
+    if (rn < 0 && errno == EINTR)
+      continue;
+
+    if (rn < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
+      return 0;
+
+    return -1;
+  }
+
+  return 1;
+}
+
+// Only reads up to the end of one request. Anything queued after it keeps the
+// socket readable, so the watch delivers it next.
+// returns 1:req (and msg, for a message) is complete  0:wait  -1:drop the client
+static int client_req_ready(int fd, GCIN_req *req, char *msg)
+{
+  GCIN_ENT *ent = &gcin_clients[fd];
+  const int hdrN = sizeof(GCIN_req);
+  short len;
+  int r;
+
+  if ((r = rx_fill(fd, hdrN)) <= 0)
+    return r;
+
+  // The cipher is a stream, so the header must be decrypted exactly once.
+  if (!ent->rx_decrypted) {
+    if (ent->type == Connection_type_tcp)
+      __gcin_enc_mem(ent->rx, hdrN, &srv_ip_port.passwd, &ent->seed);
+    ent->rx_decrypted = TRUE;
+  }
+
+  memcpy(req, ent->rx, hdrN);
+
+  u_int req_no = req->req_no;
+  to_gcin_endian_4(&req_no);
+
+  if (req_no == GCIN_req_message) {
+    // only unix socket, no decrypt
+    if (ent->type != Connection_type_unix)
+      return -1;
+
+    if ((r = rx_fill(fd, hdrN + sizeof(len))) <= 0)
+      return r;
+
+    memcpy(&len, ent->rx + hdrN, sizeof(len));
+
+    // message should include '\0'
+    if (len <= 0 || len >= GCIN_MAX_MESSAGE)
+      return -1;
+
+    if ((r = rx_fill(fd, hdrN + sizeof(len) + len)) <= 0)
+      return r;
+
+    memcpy(msg, ent->rx + hdrN + sizeof(len), len);
+    msg[len] = 0;
+  }
+
+  ent->rx_n = 0;
+  ent->rx_decrypted = FALSE;
+  return 1;
+}
+#endif
 
 #if WIN32
 // need to use Enter/Leave CriticalSection in the future
@@ -212,22 +247,29 @@ int write_enc(HANDLE fd, void *p, int n)
   if (!fd)
     return 0;
 
+  if (gcin_clients[fd].write_failed)
+    return -1;
+
   unsigned char *tmp = (unsigned char *)malloc(n);
   memcpy(tmp, p, n);
   if (gcin_clients[fd].type == Connection_type_tcp) {
     __gcin_enc_mem(tmp, n, &srv_ip_port.passwd, &gcin_clients[fd].seed);
   }
 
-  int r = 0;
-  for(int i=0;i<10;i++) {
-	  r =  write(fd, tmp, n);
-	  if (r>=0)
-		  break;
-	  else
-		  usleep(100000);
-  }
+  int r;
+  do {
+    r = write(fd, tmp, n);
+  } while (r < 0 && errno == EINTR);
 
   free(tmp);
+
+  // Replies are small and clients read them before sending more, so a full
+  // socket means the client stopped reading. Waiting for it would stall the
+  // main loop, and a short write would corrupt its stream.
+  if (r != n) {
+    gcin_clients[fd].write_failed = TRUE;
+    return -1;
+  }
 
   return r;
 #endif
@@ -256,6 +298,7 @@ static void shutdown_client(HANDLE fd)
   dbg("client shutdown fd %d\n", fd);
 #if UNIX
   g_source_remove(gcin_clients[fd].tag);
+  gcin_clients[fd].write_failed = FALSE;
   int idx = fd;
 #else
   int idx = find_im_client(fd);
@@ -319,20 +362,23 @@ void process_client_req(HANDLE fd)
   dbg("svr--> process_client_req %d\n", fd);
 #endif
 
+#if UNIX
+  char rx_msg[GCIN_MAX_MESSAGE];
+  int rn = client_req_ready(fd, &req, rx_msg);
+
+  if (!rn)
+    return;
+#else
 #if SHARED_MEMORY
   gcin_start_shm_read(fd);
 #endif
   int rn = myread(fd, &req, sizeof(req));
+#endif
 
   if (rn <= 0) {
     shutdown_client(fd);
     return;
   }
-#if UNIX
-  if (gcin_clients[fd].type == Connection_type_tcp) {
-    __gcin_enc_mem((u_char *)&req, sizeof(req), &srv_ip_port.passwd, &gcin_clients[fd].seed);
-  }
-#endif
   to_gcin_endian_4(&req.req_no);
   to_gcin_endian_4(&req.client_win);
   to_gcin_endian_4(&req.flag);
@@ -629,6 +675,9 @@ void process_client_req(HANDLE fd)
     case GCIN_req_message:
       {
 //        dbg("GCIN_req_message\n");
+#if UNIX
+        message_cb(rx_msg);
+#else
         short len=0;
         int rn = myread(fd, &len, sizeof(len));
         if (rn <= 0) {
@@ -637,11 +686,6 @@ cli_down:
           return;
         }
 
-        // only unix socket, no decrypt
-#if UNIX
-        if (gcin_clients[fd].type != Connection_type_unix)
-          goto cli_down;
-#endif
         char buf[512];
         // message should include '\0'
         if (len <= 0 || len >= (int)sizeof(buf))
@@ -651,6 +695,7 @@ cli_down:
           goto cli_down;
         buf[len] = 0;
         message_cb(buf);
+#endif
       }
       break;
 #if WIN32
@@ -674,4 +719,9 @@ cli_down:
       shutdown_client(fd);
       break;
   }
+
+#if UNIX
+  if (gcin_clients[fd].write_failed)
+    shutdown_client(fd);
+#endif
 }
