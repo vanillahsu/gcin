@@ -60,7 +60,8 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
-set(CMAKE_INSTALL_RPATH "${GCIN_LIB_DIR}")
+# Debian's CMake defaults this to ON; keep the mode the Makefiles install with
+set(CMAKE_INSTALL_SO_NO_EXE OFF)
 
 # The phrase tables store a negative length in a plain char.
 add_compile_options(-fsigned-char)
@@ -69,6 +70,11 @@ if(APPLE)
 else()
   add_link_options(LINKER:--as-needed)
 endif()
+
+# Only targets that load gcin's own libraries need to find them at run time.
+function(gcin_uses_private_libs target)
+  set_target_properties(${target} PROPERTIES INSTALL_RPATH "${GCIN_LIB_DIR}")
+endfunction()
 
 macro(gcin_c_sources)
   set_source_files_properties(${ARGN} PROPERTIES LANGUAGE C)
@@ -210,6 +216,7 @@ gcin_c_sources(${GCIN_SOURCES})
 
 add_executable(gcin ${GCIN_SOURCES} gtk_bug_fix.c)
 target_link_libraries(gcin PRIVATE gcin_settings gcin1 gcin2 PkgConfig::XTST)
+gcin_uses_private_libs(gcin)
 if(GCIN_USE_XIM)
   target_link_libraries(gcin PRIVATE Ximd)
 endif()
@@ -237,6 +244,7 @@ function(gcin_tool name)
   target_link_libraries(${name} PRIVATE gcin_tool_common ${ARG_LIBS})
   if(ARG_CLIENT)
     target_link_libraries(${name} PRIVATE gcin-im-client)
+    gcin_uses_private_libs(${name})
   endif()
   if(ARG_INSTALL)
     install(TARGETS ${name} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -248,6 +256,7 @@ gcin_tool(ts-edit CLIENT INSTALL LIBS CURL::libcurl)
 gcin_tool(juyin-learn INSTALL)
 # gcin2.so needs symbols from these objects, which a static library would not supply
 gcin_tool(sim2trad INSTALL LIBS gcin2 SOURCES sim2trad.cpp util.cpp locale.cpp gcin-conf.cpp gcin-icon.cpp)
+gcin_uses_private_libs(sim2trad)
 gcin_tool(gcin-tools CLIENT INSTALL)
 gcin_tool(phoa2d CLIENT INSTALL)
 gcin_tool(phod2a INSTALL)
@@ -312,6 +321,7 @@ function(gcin_gtk_im name gtk_target dest)
   target_compile_definitions(${name} PRIVATE
     UNIX=1 CLIENT_LIB=1 DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS})
   target_link_libraries(${name} PRIVATE gcin-im-client ${gtk_target} PkgConfig::X11)
+  gcin_uses_private_libs(${name})
   install(TARGETS ${name} LIBRARY DESTINATION ${dest})
 endfunction()
 
@@ -353,6 +363,7 @@ function(gcin_qt_im name dir qt_core qt_gui private_includes dest)
   target_compile_definitions(${name} PRIVATE
     UNIX=1 DEBUG=${GCIN_DEBUG_VALUE} QT_SHARED QT_IMMODULE _REENTRANT)
   target_link_libraries(${name} PRIVATE gcin-im-client ${qt_core} ${qt_gui})
+  gcin_uses_private_libs(${name})
   install(TARGETS ${name} LIBRARY DESTINATION ${dest})
 endfunction()
 
