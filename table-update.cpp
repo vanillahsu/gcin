@@ -1,7 +1,7 @@
 #include "gcin.h"
 #include <sys/stat.h>
 #if UNIX
-#include <linux/limits.h>
+#include <limits.h>
 #endif
 
 void update_table_file(char *name, int version)

@@ -57,7 +57,7 @@ void load_pin_juyin();
 gboolean is_pinyin_kbm()
 {
 #if 0	
-  char kbm_str[32];
+  char kbm_str[MAX_GCIN_STR];
   get_gcin_conf_fstr(PHONETIC_KEYBOARD, kbm_str, "zo-asdf");
 #endif
   

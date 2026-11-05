@@ -1,5 +1,8 @@
 #define TS_SHARE_SERVER "hyperrate.com"
 #define TS_SHARE_SERVER_PORT 443
+#ifndef TS_SHARE_URL
+#define TS_SHARE_URL "https://hyperrate.com/ts-share"
+#endif
 
 
 enum {

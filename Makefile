@@ -135,7 +135,7 @@ ts-edit:        $(OBJS_TS_EDIT)
 	$(CCLD) $(gcc_ld_run_path) -o $@ $(OBJS_TS_EDIT) -L./im-client -lgcin-im-client -lcurl $(LDFLAGS)
 
 ts-contribute:	ts-edit
-	ln -s $< $@
+	ln -sf $< $@
 
 juyin-learn:        $(OBJS_JUYIN_LEARN)
 	$(CCLD) -o $@ $(OBJS_JUYIN_LEARN) $(LDFLAGS)

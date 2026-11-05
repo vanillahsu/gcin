@@ -302,7 +302,7 @@ void ts_upload()
   headerlist = curl_slist_append(headerlist, buf);
   if(curl) {
     /* what URL that receives this POST */
-    curl_easy_setopt(curl, CURLOPT_URL, "http://hyperrate.com/ts-share/u.php");
+    curl_easy_setopt(curl, CURLOPT_URL, TS_SHARE_URL "/u.php");
 #if 0
     if((argc == 2) && (!strcmp(argv[1], "noexpectheader")))
       /* only disable 100-continue header if explicitly requested */

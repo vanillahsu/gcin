@@ -1445,9 +1445,9 @@ void gtab_en_scan_pre_select()
 
 		dbg("i %d\n", i);
 
-		if (ggg.gbufN - i > 2) {
+		char en[128];
+		if (ggg.gbufN - i > 2 && ggg.gbufN - i < (int)sizeof(en)) {
 			int len = ggg.gbufN-i;
-			char en[128];
 			for(int j=0;j<len;j++)
 				en[j]=gbuf[i+j].ch[0];
 			en[len]=0;

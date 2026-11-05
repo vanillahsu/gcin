@@ -94,8 +94,12 @@ void load_phrase(char *fname, time_t *modtime, struct keystruc *tr, int trN)
     myfgets(ttt, sizeof(ttt), fp);
     if (ttt[0]=='#')
       continue;
-    for(i=0; ttt[i]!=' ' && ttt[i]!=9 && ttt[i]; i++)
+    for(i=0; ttt[i]!=' ' && ttt[i]!=9 && ttt[i] && i < (int)sizeof(kname)-1; i++)
       kname[i]=ttt[i];
+
+    // too long to be a key name
+    if (ttt[i] && ttt[i]!=' ' && ttt[i]!=9)
+      continue;
 
     kname[i]=0;
     gboolean is_upper = FALSE;

@@ -402,10 +402,14 @@ static char DL_CONF_EN[]="ts-share-download-time-en";
   int key_sz =  get_key_sz();
 
 #if USE_HTTP
-  char url[128];
-  sprintf(url, "http://hyperrate.com/ts-share/d.php?ti=%d&tag=%s&key_sz=%d",last_dl_time, get_tag(), key_sz);
+  char url[256];
+  snprintf(url, sizeof(url), TS_SHARE_URL "/d.php?ti=%d&tag=%s&key_sz=%d",last_dl_time, get_tag(), key_sz);
   URL_FILE *handle = url_fopen(url, "r");
-  int this_dl_time;
+  if (!handle) {
+    box_warn("cannot connect to %s", TS_SHARE_URL);
+    return;
+  }
+  int this_dl_time = 0;
   rn = url_fread(&this_dl_time, 1, sizeof(this_dl_time), handle);
   dbg("this_dl_time %d\n", this_dl_time);
 #endif
@@ -426,11 +430,14 @@ static char DL_CONF_EN[]="ts-share-download-time-en";
 #else
     rn = read(sock, &len, sizeof(len));
 #endif
-    if (len<=0)
+    // the reply is data from the network: stop at the first thing that does not fit
+    if (len<=0 || len>MAX_PHRASE_LEN)
       break;
     phokey_t pho[128];
 #if USE_HTTP
 	rn = url_fread((char*)pho, 1, len * key_sz, handle);
+	if (rn != len * key_sz)
+	  break;
 #else
     rn = read(sock, (char*)pho, len * key_sz);
 #endif
@@ -452,6 +459,8 @@ static char DL_CONF_EN[]="ts-share-download-time-en";
 	  if (slen < 0)
 	    break;
 	  rn = url_fread(s, 1, slen, handle);
+	  if (rn != slen)
+	    break;
 #else
       rn = read(sock, &slen, sizeof(slen));
       rn = read(sock, s, slen);
@@ -466,6 +475,10 @@ static char DL_CONF_EN[]="ts-share-download-time-en";
       if ((u_char)s[ii] < ' ')
 		 break;
 	if (ii < len)
+		continue;
+
+	// save_phrase_to_db() expects exactly len valid UTF-8 characters
+	if (!g_utf8_validate(s, slen, NULL) || g_utf8_strlen(s, slen) != len)
 		continue;
 #endif		
 	  	  

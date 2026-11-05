@@ -145,10 +145,60 @@ time_t find_tab_file(char *fname, char *out_file)
   return mtime;
 }
 
+static gboolean utf8_lead_ok(u_char c)
+{
+  return c < 0x80 || (c & 0xe0)==0xc0 || (c & 0xf0)==0xe0 || (c & 0xf8)==0xf0;
+}
+
+// The rest of the code indexes with these values without checking them.
+static gboolean gtab_head_ok(struct TableHead *th, gint64 file_size)
+{
+  // WILD_QUES and WILD_STAR, KeyS+1 and KeyS+2, must fit a signed char
+  if (th->KeyS < 1 || th->KeyS > 125 || th->KeyS > (1 << th->keybits))
+    return FALSE;
+  if (th->MaxPress < 1 || th->MaxPress > MAX_TAB_KEY_NUM64_6 || th->DefC < 0)
+    return FALSE;
+
+  gint64 item_sz = th->MaxPress * th->keybits > 32 ? sizeof(ITEM64):sizeof(ITEM);
+  gint64 need = (gint64)sizeof(*th) + th->KeyS + (gint64)th->KeyS * CH_SZ +
+    (gint64)(th->KeyS + 1) * sizeof(gtab_idx1_t) + th->DefC * item_sz + sizeof(int);
+  return need <= file_size;
+}
+
+static gboolean gtab_tables_ok(INMD *inp, struct TableHead *th)
+{
+  int i;
+  gtab_idx1_t prev = 0;
+
+  for(i=0; i <= th->KeyS; i++) {
+    if (inp->idx1[i] < prev || inp->idx1[i] > (gtab_idx1_t)th->DefC)
+      return FALSE;
+    prev = inp->idx1[i];
+  }
+
+  for(i=1; i < inp->phrnum; i++)
+    if (inp->phridx[i] < inp->phridx[i-1])
+      return FALSE;
+
+  for(i=0; i < th->DefC; i++) {
+    u_char *ch = tblch2(inp, i);
+
+    if (ch[0] < 0x80) { // a phrase number
+      int phrno = ((int)ch[0]<<16)|((int)ch[1]<<8)|ch[2];
+      if (phrno + 1 >= inp->phrnum)
+        return FALSE;
+    } else
+    if (!utf8_lead_ok(ch[0]))
+      return FALSE;
+  }
+
+  return TRUE;
+}
+
 void init_gtab(int inmdno)
 {
   FILE *fp;
-  char ttt[128],uuu[128];
+  char ttt[MAX_GCIN_STR],uuu[MAX_GCIN_STR];
   int i;
   INMD *inp=&inmd[inmdno];
   struct TableHead th;
@@ -168,19 +218,19 @@ void init_gtab(int inmdno)
     return;
 
 
-  char append[64], append_user[128];
+  char append[64], append_user[MAX_GCIN_STR];
   strcat(strcpy(append, inp->filename), ".append");
   get_gcin_user_fname(append, append_user);
   time_t mtime_append = file_mtime(append_user);
 
   if (mtime_append) {
-    char append_user_gtab[128];
+    char append_user_gtab[MAX_GCIN_STR+8];
 
     strcat(strcpy(append_user_gtab, append_user), ".gtab");
     time_t mtime_append_gtab = file_mtime(append_user_gtab);
 
     if (mtime_append_gtab < mtime || mtime_append_gtab < mtime_append) {
-      char exe[256];
+      char exe[1024];
 
 #if WIN32
       sprintf(exe, "\"%s\" \"%s\" \"%s\"", ttt, append_user, append_user_gtab);
@@ -229,10 +279,28 @@ void init_gtab(int inmdno)
 
   strcpy(uuu,ttt);
 
-  fread(&th,1,sizeof(th),fp);
+  // The table may come from anywhere. Refuse a bad one, as if it had no characters,
+  // so that selecting it cannot take down the input method for every application.
+  gint64 file_size = 0;
+  int nbuf = 0;
+  long rest;
+
+  if (fread(&th,1,sizeof(th),fp) != sizeof(th))
+    goto bad_table;
+
+  fseek(fp, 0, SEEK_END);
+  file_size = ftell(fp);
+  fseek(fp, sizeof(th), SEEK_SET);
 
   if (th.keybits<6 || th.keybits>7)
     th.keybits = 6;
+
+  if (!gtab_head_ok(&th, file_size))
+    goto bad_table;
+
+  th.cname[sizeof(th.cname)-1] = 0;
+  th.endkey[sizeof(th.endkey)-1] = 0;
+  th.selkey2[sizeof(th.selkey2)-1] = 0;
 
   inp->keybits = th.keybits;
   dbg("keybits:%d\n", th.keybits);
@@ -271,6 +339,11 @@ void init_gtab(int inmdno)
     free(inp->keyname);
   inp->keyname = tmalloc(char, (th.KeyS + 3) * CH_SZ);
   fread(inp->keyname, CH_SZ, th.KeyS, fp);
+
+  for(i=0; i < th.KeyS; i++)
+    if (ttt[i] < 0 || !utf8_lead_ok(inp->keyname[i*CH_SZ]))
+      goto bad_table;
+
   inp->WILD_QUES=th.KeyS+1;
   inp->WILD_STAR=th.KeyS+2;
   utf8cpy(&inp->keyname[inp->WILD_QUES*CH_SZ], "?");  /* for wild card */
@@ -421,7 +494,14 @@ void init_gtab(int inmdno)
     memcpy(inp->qkeys, &th.qkeys, sizeof(th.qkeys));
   }
 
-  fread(&inp->phrnum, sizeof(int), 1, fp);
+  if (fread(&inp->phrnum, sizeof(int), 1, fp) != 1)
+    goto bad_table;
+
+  rest = file_size - ftell(fp);
+  if (inp->phrnum < 0 || inp->phrnum > rest / (long)sizeof(int)) {
+    inp->phrnum = 0;
+    goto bad_table;
+  }
 #if NEED_SWAP
     swap_byte_4(&inp->phrnum);
     for(i=0; i < inp->phrnum; i++) {
@@ -430,7 +510,7 @@ void init_gtab(int inmdno)
 #endif
   dbg("inp->phrnum: %d\n", inp->phrnum);
   free(inp->phridx);
-  inp->phridx = tmalloc(int, inp->phrnum);
+  inp->phridx = tmalloc(int, inp->phrnum + 1);
   fread(inp->phridx, sizeof(int), inp->phrnum, fp);
 #if NEED_SWAP
     for(i=0; i < inp->phrnum; i++) {
@@ -443,13 +523,19 @@ void init_gtab(int inmdno)
     dbg("inp->phridx %d %d\n", i, inp->phridx[i]);
 #endif
 
-  int nbuf = 0;
   if (inp->phrnum)
     nbuf = inp->phridx[inp->phrnum-1];
 
+  rest = file_size - ftell(fp);
+  if (nbuf < 0 || nbuf > rest || (inp->phrnum && inp->phridx[0] < 0))
+    goto bad_table;
+
   free(inp->phrbuf);
-  inp->phrbuf = (char *)malloc(nbuf);
+  inp->phrbuf = (char *)malloc(nbuf + 1);
   fread(inp->phrbuf, 1, nbuf, fp);
+
+  if (!gtab_tables_ok(inp, &th))
+    goto bad_table;
 
   fclose(fp);
 
@@ -481,4 +567,11 @@ void init_gtab(int inmdno)
     dbg("%d] %x %c%c%c\n", i, *((int *)inp->tbl[i].key), ch[0], ch[1], ch[2]);
   }
 #endif
+  return;
+
+bad_table:
+  fprintf(stderr, "gcin: ignoring bad table %s\n", uuu);
+  fclose(fp);
+  inp->DefChars = 0;
+  inp->file_modify_time = 0;
 }

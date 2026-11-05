@@ -49,6 +49,9 @@ void free_tsin_ex(TSIN_HANDLE *th)
 #if MEM_PHIDX
 	free(th->mem_phidx);  th->mem_phidx=NULL;
 #endif  
+  // lookups can still arrive on a closed handle; they must find nothing
+  th->phcount = 0;
+  bzero(th->hashidx, sizeof(th->hashidx));
 }
 
 // Every lookup trusts these fields and offsets, so check them once when loading.

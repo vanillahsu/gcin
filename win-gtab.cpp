@@ -248,7 +248,7 @@ void set_key_codes_label(char *s, int better)
   dbg("set_key_codes_label %s %p\n", s, label_key_codes);
   gboolean has_s = s && s[0];
   
-  if (has_s){
+  if (has_s && s != str_key_codes){
 	strcpy(str_key_codes, s);
   }
   

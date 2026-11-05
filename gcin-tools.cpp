@@ -67,12 +67,20 @@ static void cb_ret(GtkWidget *widget, gpointer user_data)
 
 #include <string.h>
 
+#if UNIX
+// File names reach the program as arguments, so a shell never interprets them.
+static void spawn_wait(char **argv)
+{
+  g_spawn_sync(NULL, argv, NULL, (GSpawnFlags)0, NULL, NULL, NULL, NULL, NULL, NULL);
+}
+#endif
+
 static void create_result_win(int res, char *cmd)
 {
   char tt[512];
 
   if (res) {
-    sprintf(tt, "%s code:%d '%s'\n%s", _(_L("結果失敗")), res, strerror(res), cmd);
+    snprintf(tt, sizeof(tt), "%s code:%d '%s'\n%s", _(_L("結果失敗")), res, strerror(res), cmd);
   }
   else
     strcpy(tt, _(_L("結果成功")));
@@ -150,8 +158,9 @@ static void cb_ts_export()
 #if UNIX
        snprintf(cmd, sizeof(cmd), GCIN_BIN_DIR"/tsd2a32 %s -o \"%s\"", fname, selected_filename);
        dbg("exec %s\n", cmd);
-       int res = system(cmd);
-       res = 0; // some problem in system(), the exit code is not reliable
+       char *argv[] = {GCIN_BIN_DIR"/tsd2a32", fname, "-o", (char *)selected_filename, NULL};
+       spawn_wait(argv);
+       int res = 0; // some problem in system(), the exit code is not reliable
        create_result_win(res, cmd);
 #else
 	   char para[256];
@@ -167,17 +176,19 @@ static void ts_import(const gchar *selected_filename)
    char cmd[256];
 #if UNIX
    if (inmd[default_input_method].method_type==method_type_TSIN) {
-     snprintf(cmd, sizeof(cmd),
-        "cd %s/.gcin && "GCIN_BIN_DIR"/tsd2a32 %s > tmpfile && cat \"%s\" >> tmpfile && "GCIN_BIN_DIR"/tsa2d32 tmpfile %s",
-        getenv("HOME"), tsin32_f, selected_filename, tsin32_f);
-     int res = system(cmd);
-     res = 0;
+     char gcin_dir[512];
+     get_gcin_dir(gcin_dir);
+     snprintf(cmd, sizeof(cmd), "import %s", selected_filename);
+     char *argv[] = {"/bin/sh", "-c",
+        "cd \"$1\" && \"$2\"/tsd2a32 \"$3\" > tmpfile && cat \"$4\" >> tmpfile && \"$2\"/tsa2d32 tmpfile \"$3\"",
+        "sh", gcin_dir, GCIN_BIN_DIR, tsin32_f, (char *)selected_filename, NULL};
+     spawn_wait(argv);
+     int res = 0;
      create_result_win(res, cmd);
    } else {
-     char tt[512];
-     sprintf(tt, GCIN_SCRIPT_DIR"/tsin-gtab-import %s '%s'", inmd[default_input_method].filename,
-     selected_filename);
-     system(tt);
+     char *argv[] = {GCIN_SCRIPT_DIR"/tsin-gtab-import", inmd[default_input_method].filename,
+        (char *)selected_filename, NULL};
+     spawn_wait(argv);
    }
 #else
    if (inmd[default_input_method].method_type==method_type_TSIN)

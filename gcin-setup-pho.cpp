@@ -123,7 +123,7 @@ static gboolean cb_ok( GtkWidget *widget,
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(check_button_pho_no_tone), FALSE);
   }
 
-  char phokbm_name[128];
+  char phokbm_name[MAX_GCIN_STR];
   get_gcin_conf_fstr(PHONETIC_KEYBOARD, phokbm_name, "");
 
   if (strcmp(phokbm_name, tt)) {

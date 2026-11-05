@@ -1236,8 +1236,10 @@ void set_chpho_ch(CHPHO *pchpho, char *utf8, int len, gboolean is_pho_phrase)
   for(i=0; i < len; i++) {
     int u8len;
     if (is_pho_phrase) {
+      // the whole string belongs to this one cell, see put_u8_char()
       pchpho[i].ch = utf8;
 	  pchpho[i].flag |= FLAG_CHPHO_PHO_PHRASE;
+	  return;
 	} else {
       u8len = utf8cpy(pchpho[i].cha, utf8);
       pchpho[i].ch = pchpho[i].cha;
@@ -1720,6 +1722,8 @@ int tsin_pho_sel(int c)
   char *sel_text;
   int is_pho_phrase;
   int len = fetch_user_selection(c, &sel_text, &is_pho_phrase);
+  if (is_pho_phrase && len)
+    len = 1; // one syllable, one cell, however many characters it shows
   int sel_idx = tss.c_idx;
   
   if (is_pho_phrase) {

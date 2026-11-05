@@ -118,7 +118,7 @@ void load_gtab_list(gboolean skip_disabled)
       continue;
 
 
-    sscanf(line, "%s %s %s %s %s", name, key, file, icon, phrase_txt);
+    sscanf(line, "%31s %31s %31s %127s %127s", name, key, file, icon, phrase_txt);
 //    dbg("%s %c\n", line, key[0]);
 
     if (strlen(name) < 1)
@@ -164,8 +164,13 @@ void load_gtab_list(gboolean skip_disabled)
       } else
       if (strstr(file,".gtab"))
         pinmd->method_type = method_type_GTAB;
-      else
-        p_err("unknown file type %s", file);
+      else {
+        // one bad line must not stop the input method for every application
+        fprintf(stderr, "gcin: gtab.list: unknown file type %s\n", file);
+        free(pinmd->filename);
+        inmdN--;
+        continue;
+      }
     }
 
     pinmd->in_cycle =

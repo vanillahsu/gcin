@@ -7,7 +7,7 @@
 #endif
 
 
-char phofname[128]="";
+char phofname[MAX_GCIN_STR]="";
 extern char *TableDir;
 u_short idxnum_pho;
 PHO_IDX *idx_pho;
@@ -23,6 +23,66 @@ static char s_pho_huge_tab[]="s-pho-huge.tab2";
 void update_table_file(char *name, int version);
 extern gboolean is_chs;
 
+// Lookups index these tables without further checks.
+static gboolean pho_file_ok(char *fname)
+{
+  gchar *buf = NULL;
+  gsize size = 0;
+  gboolean ok = FALSE;
+
+  if (!g_file_get_contents(fname, &buf, &size, NULL))
+    return FALSE;
+
+  u_short idxN;
+  int itemN, areaN;
+  const gsize head = 2 * sizeof(u_short) + 2 * sizeof(int);
+
+  if (size < head)
+    goto done;
+
+  memcpy(&idxN, buf + sizeof(u_short), sizeof(idxN));
+  memcpy(&itemN, buf + 2 * sizeof(u_short), sizeof(itemN));
+  memcpy(&areaN, buf + 2 * sizeof(u_short) + sizeof(int), sizeof(areaN));
+
+  if (!idxN || itemN < 0 || areaN < 0)
+    goto done;
+  if ((gint64)size < (gint64)head + (gint64)idxN * sizeof(PHO_IDX) + (gint64)itemN * sizeof(PHO_ITEM) + areaN)
+    goto done;
+
+  {
+    char *area = buf + head + idxN * sizeof(PHO_IDX) + itemN * sizeof(PHO_ITEM);
+    if (areaN && area[areaN-1])
+      goto done;
+
+    int i;
+    for(i=0; i < idxN; i++) {
+      PHO_IDX idx;
+      memcpy(&idx, buf + head + i * sizeof(PHO_IDX), sizeof(idx));
+      if (idx.start > itemN)
+        goto done;
+    }
+
+    for(i=0; i < itemN; i++) {
+      PHO_ITEM item;
+      memcpy(&item, buf + head + idxN * sizeof(PHO_IDX) + i * sizeof(PHO_ITEM), sizeof(item));
+      u_char *p = (u_char *)item.ch;
+
+      if (*p == PHO_PHRASE_ESCAPE) {
+        if ((p[1] | p[2]<<8 | p[3]<<16) >= areaN)
+          goto done;
+      } else
+      if (*p >= 0x80 && (*p & 0xe0)!=0xc0 && (*p & 0xf0)!=0xe0 && (*p & 0xf8)!=0xf0)
+        goto done;
+    }
+  }
+
+  ok = TRUE;
+
+done:
+  g_free(buf);
+  return ok;
+}
+
 void pho_load()
 {
   char *pho_tab;
@@ -34,6 +94,16 @@ void pho_load()
 
   if (!getenv("GCIN_TABLE_DIR") && phonetic_char_dynamic_sequence) {
     get_gcin_user_fname(pho_tab, phofname);
+
+    // A bad copy would stop every use of phonetic input until it is removed.
+    // Keep it for the user; the system's table is copied in below.
+    if (!access(phofname, R_OK) && !pho_file_ok(phofname)) {
+      char bad[sizeof(phofname)+16];
+      snprintf(bad, sizeof(bad), "%s.corrupt", phofname);
+      fprintf(stderr, "gcin: %s is corrupt, moving it to %s\n", phofname, bad);
+      rename(phofname, bad);
+    }
+
 #if UNIX
     if (access(phofname, W_OK) < 0){
 #else
@@ -55,6 +125,9 @@ void pho_load()
   }
 
   update_table_file(pho_tab, 4);
+
+  if (!pho_file_ok(phofname))
+    p_err("phonetic table %s is missing or corrupt", phofname);
 
   FILE *fr;
 

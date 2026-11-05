@@ -33,7 +33,7 @@ typedef struct {
 
 #define Min(a,b) ((a) < (b) ? (a):(b))
 
-extern char phofname[128];
+extern char phofname[];
 extern u_short idxnum_pho;
 extern PHO_IDX *idx_pho;
 extern int ch_pho_ofs;

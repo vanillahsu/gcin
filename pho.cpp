@@ -512,7 +512,7 @@ static void ClrPhoSelArea()
 
 
 extern char *TableDir;
-extern char phofname[128];
+extern char phofname[];
 
 gboolean get_start_stop_idx(phokey_t key, int *start_i, int *stop_i)
 {
@@ -704,7 +704,7 @@ void load_tab_pho_file()
       ttt++;
   }
 
-  for(i=MAX_HASH_PHO; !hash_pho[i];  i--)
+  for(i=MAX_HASH_PHO; i >= 0 && !hash_pho[i];  i--)
     hash_pho[i]=idxnum_pho;
 
   char kbmfname[MAX_GCIN_STR];
@@ -731,8 +731,13 @@ void load_tab_pho_file()
 
   get_sys_table_file_name(pho_kbm_name_kbm, kbmfname);
 
-  if ((fr=fopen(kbmfname,"rb"))==NULL)
-     p_err("Cannot open %s", kbmfname);
+  if ((fr=fopen(kbmfname,"rb"))==NULL) {
+     // a bad setting must not stop input until the user can edit it
+     fprintf(stderr, "gcin: cannot open %s, using zo.kbm\n", kbmfname);
+     get_sys_table_file_name("zo.kbm", kbmfname);
+     if ((fr=fopen(kbmfname,"rb"))==NULL)
+       p_err("Cannot open %s", kbmfname);
+  }
 
   dbg("kbmfname %s\n", kbmfname);
 

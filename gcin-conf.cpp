@@ -1,6 +1,9 @@
 #include "os-dep.h"
 #include "gcin.h"
 #if UNIX
+#include <pwd.h>
+#endif
+#if UNIX
 #include <dirent.h>
 #include <X11/Xatom.h>
 #else
@@ -42,7 +45,18 @@ void get_gcin_dir(char *tt)
   SHGetFolderPathA(NULL,CSIDL_APPDATA, NULL, SHGFP_TYPE_CURRENT, tt);
   strcat(tt,"\\gcin");
 #else
-    strcpy(tt,(char *)getenv("HOME"));
+    // callers pass path buffers of 128 bytes or more for "<home>/.gcin/<name>"
+#define GCIN_MAX_HOME_LEN 80
+    char *home = getenv("HOME");
+    if (!home || !home[0]) {
+      struct passwd *pw = getpwuid(getuid());
+      home = pw ? pw->pw_dir : NULL;
+    }
+
+    if (!home || strlen(home) > GCIN_MAX_HOME_LEN)
+      p_err("HOME is unset or longer than %d characters", GCIN_MAX_HOME_LEN);
+
+    strcpy(tt, home);
     strcat(tt,"/.gcin");
 #endif
 }
@@ -118,7 +132,7 @@ void get_gcin_conf_fstr(char *name, char rstr[], char *default_str)
 
 int get_gcin_conf_int(char *name, int default_value)
 {
-  char tt[32];
+  char tt[MAX_GCIN_STR];
   char default_value_str[MAX_GCIN_STR];
 
   sprintf(default_value_str, "%d", default_value);

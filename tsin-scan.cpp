@@ -698,7 +698,8 @@ void tsin_en_scan_pre_select()
 				break;
 		}
 
-		if (tss.c_len - i > 2) {
+		// get_en_miss_cand() compares up to 127 characters
+		if (tss.c_len - i > 2 && tss.c_len - i < 128) {
 			u_int64_t pp64[MAX_PHRASE_LEN + 1];
 			phokey_t *pp = (phokey_t*)pp64;
 			char *pp8 = (char *)pp64;

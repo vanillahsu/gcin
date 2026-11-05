@@ -351,11 +351,15 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
 
   Server_sock_path srv_sock_path;
   srv_sock_path.sock_path[0] = 0;
-  if (message_sock) {
+  if (message_sock && nitems >= sizeof(srv_sock_path)) {
     memcpy(&srv_sock_path, message_sock, sizeof(srv_sock_path));
+    srv_sock_path.sock_path[sizeof(srv_sock_path.sock_path)-1] = 0;
     XFree(message_sock);
-  } else
+  } else {
+    if (message_sock)
+      XFree(message_sock);
     goto next;
+  }
 
   struct sockaddr_un serv_addr;
   bzero((char *) &serv_addr,sizeof(serv_addr));
@@ -406,11 +410,14 @@ tcp:
     goto next;
   }
 
-  if (message) {
+  if (message && nitems >= sizeof(srv_ip_port)) {
     memcpy(&srv_ip_port, message, sizeof(srv_ip_port));
     XFree(message);
-  } else
+  } else {
+    if (message)
+      XFree(message);
     goto next;
+  }
 
 
 //  dbg("im server tcp port %d\n", ntohs(srv_ip_port.port));
@@ -616,6 +623,8 @@ static void error_proc(GCIN_client_handle *handle, char *msg)
 }
 
 
+#define GCIN_MAX_REPLY_LEN (1024 * 1024)
+
 #if WIN32
 static int handle_read(GCIN_client_handle *handle, void *ptr, int N)
 {
@@ -696,7 +705,19 @@ static int handle_read(GCIN_client_handle *handle, void *ptr, int n)
 
   SAVE_ACT save_act;
   save_old_sigaction(&save_act);
-  int r = read(fd, ptr, n);
+
+  // A reply can arrive in pieces, and the cipher assumes all n bytes are here.
+  int r = 0;
+  while (r < n) {
+    int rn = read(fd, (char *)ptr + r, n - r);
+    if (rn < 0 && errno == EINTR)
+      continue;
+    if (rn <= 0) {
+      r = rn;
+      break;
+    }
+    r += rn;
+  }
 
 #if (DBG || 1)
   if (r < 0)
@@ -855,6 +876,11 @@ void gcin_im_client_focus_out2(GCIN_client_handle *handle, char **rstr)
   to_gcin_endian_4(&reply.datalen);
   to_gcin_endian_4(&reply.flag);
 
+  if (reply.datalen > GCIN_MAX_REPLY_LEN) {
+    error_proc(handle, "bad reply length from gcin server");
+    return;
+  }
+
   if (reply.datalen > 0) {
     *rstr = (char *)malloc(reply.datalen);
     if (handle_read(handle, *rstr, reply.datalen) <= 0) {
@@ -862,6 +888,7 @@ void gcin_im_client_focus_out2(GCIN_client_handle *handle, char **rstr)
       error_proc(handle, "cannot read reply str from gcin server");
       return;
     }
+    (*rstr)[reply.datalen-1] = 0;
   }
 
 //  dbg("gcin_im_client_forward_key_event %x\n", reply.flag);
@@ -912,6 +939,11 @@ static int gcin_im_client_forward_key_event(GCIN_client_handle *handle,
   to_gcin_endian_4(&reply.datalen);
   to_gcin_endian_4(&reply.flag);
 
+  if (reply.datalen > GCIN_MAX_REPLY_LEN) {
+    error_proc(handle, "bad reply length from gcin server");
+    return FALSE;
+  }
+
   if (reply.datalen > 0) {
     *rstr = (char *)malloc(reply.datalen);
     if (handle_read(handle, *rstr, reply.datalen) <= 0) {
@@ -919,6 +951,7 @@ static int gcin_im_client_forward_key_event(GCIN_client_handle *handle,
       error_proc(handle, "cannot read reply str from gcin server");
       return FALSE;
     }
+    (*rstr)[reply.datalen-1] = 0;
   }
 
 //  dbg("gcin_im_client_forward_key_event %x\n", reply.flag);
@@ -1134,26 +1167,44 @@ err_ret:
   if (handle_read(handle, &str_len, sizeof(str_len))<=0)
     goto err_ret; // including \0
 
+  // the caller's att[] has room for GCIN_PREEDIT_ATTR_MAX_N entries
+  if (str_len <= 0 || str_len > GCIN_PREEDIT_MAX_STR) {
+    error_proc(handle, "bad preedit length from gcin server");
+    goto err_ret;
+  }
+
   *str = (char *)malloc(str_len);
 
-  if (handle_read(handle, *str, str_len)<=0)
+  if (handle_read(handle, *str, str_len)<=0) {
+    free(*str);
     goto err_ret;
+  }
+  (*str)[str_len-1] = 0;
 #if DBG
   dbg("gcin_im_client_get_preedit len:%d '%s' \n", str_len, *str);
 #endif
   attN = -1;
   if (handle_read(handle, &attN, sizeof(attN))<=0) {
+    free(*str);
+    goto err_ret;
+  }
+
+  if (attN > GCIN_PREEDIT_ATTR_MAX_N) {
+    error_proc(handle, "bad preedit attribute count from gcin server");
+    free(*str);
     goto err_ret;
   }
 
   dbg("preedit str:%s attrN:%d\n", *str, attN);
 
   if (attN>0 && handle_read(handle, att, sizeof(GCIN_PREEDIT_ATTR)*attN)<=0) {
+    free(*str);
     goto err_ret;
   }
 
   tcursor=0;
   if (handle_read(handle, &tcursor, sizeof(tcursor))<=0) {
+    free(*str);
     goto err_ret;
   }
 
@@ -1165,6 +1216,7 @@ err_ret:
   int tsub_comp_len;
   tsub_comp_len=0;
   if (handle_read(handle, &tsub_comp_len, sizeof(tsub_comp_len))<=0) {
+    free(*str);
     goto err_ret;
   }
   if (sub_comp_len)

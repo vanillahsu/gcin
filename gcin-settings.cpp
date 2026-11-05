@@ -248,7 +248,11 @@ void load_setttings()
 
   char phokbm_name[32], selkey[32];
   pho_candicate_col_N=0; pho_candicate_R2L=0;
-  sscanf(phokbm, "%s %s %d %d",phokbm_name, selkey, &pho_candicate_col_N, &pho_candicate_R2L);
+  sscanf(phokbm, "%31s %31s %d %d",phokbm_name, selkey, &pho_candicate_col_N, &pho_candicate_R2L);
+
+  // the candidate tables hold 10 entries (MAX_PHRASE_SEL_N in tsin.cpp)
+  if (strlen(selkey) > 10)
+    selkey[10] = 0;
 
   if (pho_candicate_col_N <= 0)
     pho_candicate_col_N = 1;
