@@ -471,7 +471,7 @@ void init_gcin_im_serv(Window win);
 #else
 void init_gcin_im_serv();
 #endif
-void gcb_main(), init_tray_win32();
+void gcb_main(), init_tray_win32(), init_tray_indicator();
 
 #if WIN32
 void init_gcin_program_files();
