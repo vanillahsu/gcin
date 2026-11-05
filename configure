@@ -378,7 +378,8 @@ if [ $USE_ANTHY = 'Y' ] || [ $USE_CHEWING = 'Y' ]; then
   BUILD_MODULE='Y'
 fi
 
-OPTFLAGS="-g -O"
+# The phrase tables store a negative length in a plain char.
+OPTFLAGS="-g -O -fsigned-char"
 
 if [ -z $CC ]; then
   CC=gcc
