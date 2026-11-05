@@ -15,7 +15,7 @@
 #else
 // confliction of qt & x11
 typedef unsigned int KeySym;
-struct Display;
+typedef struct _XDisplay Display;
 typedef unsigned int Window;
 typedef struct {
     short x, y;
@@ -50,7 +50,7 @@ void __gcin_dbg_(const char *fmt,...)
 }
 #endif
 
-QGcinPlatformInputContext::QGcinPlatformInputContext() 
+QGcinPlatformInputContext::QGcinPlatformInputContext() : gcin_ch(NULL)
 {
 	dbg("QGcinPlatformInputContext::QGcinPlatformInputContext() \n");
    QPlatformNativeInterface *native = QGuiApplication::platformNativeInterface();
@@ -230,10 +230,12 @@ void QGcinPlatformInputContext::update_preedit()
   int sub_comp_len;
   char *str=NULL;
   GCIN_PREEDIT_ATTR att[GCIN_PREEDIT_ATTR_MAX_N];
-  int attN = gcin_im_client_get_preedit(gcin_ch, &str, att, &preedit_cursor_position, &sub_comp_len);
 
+  // must come first, or the server returns no preedit for the first key
   int ret;
   gcin_im_client_set_flags(gcin_ch, FLAG_GCIN_client_handle_use_preedit, &ret);
+
+  int attN = gcin_im_client_get_preedit(gcin_ch, &str, att, &preedit_cursor_position, &sub_comp_len);
 
   QObject *input = qApp->focusObject();  
   
@@ -278,7 +280,7 @@ void QGcinPlatformInputContext::update_preedit()
   free(str);
 }
 
-void QGcinPlatformInputContext::send_event(QInputMethodEvent e) {
+void QGcinPlatformInputContext::send_event(QInputMethodEvent &e) {
     QObject *input = qApp->focusObject();
     if (!input)
         return;		

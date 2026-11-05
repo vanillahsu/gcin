@@ -22,7 +22,7 @@ public:
 
 private:
 	GCIN_client_handle_S *gcin_ch;
-	void send_event(QInputMethodEvent e);
+	void send_event(QInputMethodEvent &e);
 	void update_preedit();
 	void cursorMoved();
 	bool send_key_press(quint32 keysym, quint32 state);
