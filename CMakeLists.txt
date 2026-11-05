@@ -1,0 +1,437 @@
+# Build:   cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/usr && cmake --build build -j
+# Install: DESTDIR=/tmp/stage cmake --install build
+#
+# GTK immodules go to <libdir>/gtk-N.0/immodules unless overridden. GTK only loads
+# them from its own directory, so packagers usually set GCIN_GTK2_IM_DIR and
+# GCIN_GTK3_IM_DIR. The Qt3 and Qt4 immodules are only available from ./configure.
+
+# 3.20: the LANGUAGE property makes the compiler treat a .cpp file as C (CMP0119)
+cmake_minimum_required(VERSION 3.20)
+
+file(READ VERSION.gcin GCIN_VERSION)
+string(STRIP "${GCIN_VERSION}" GCIN_VERSION)
+project(gcin VERSION ${GCIN_VERSION} LANGUAGES C)
+
+file(READ gcin-version.h GCIN_VERSION_HEADER)
+if(NOT GCIN_VERSION_HEADER MATCHES "\"${GCIN_VERSION}\"")
+  message(FATAL_ERROR "gcin-version.h does not match VERSION.gcin ${GCIN_VERSION}")
+endif()
+
+include(GNUInstallDirs)
+include(CheckLanguage)
+find_package(PkgConfig REQUIRED)
+
+option(GCIN_USE_XIM "Support the XIM protocol" ON)
+option(GCIN_USE_TRAY "System tray support" ON)
+option(GCIN_USE_I18N "Translated messages" OFF)
+option(GCIN_USE_TSIN "Tsin input method" ON)
+option(GCIN_USE_GCB "gcb, the copy-paste buffer" ON)
+option(GCIN_USE_ANTHY "Anthy input method, if found" ON)
+option(GCIN_USE_INDICATOR "App indicator tray, if found" ON)
+option(GCIN_USE_GTK2_IM "GTK+ 2 immodule, if found" ON)
+option(GCIN_USE_GTK3_IM "GTK+ 3 immodule, if found" ON)
+option(GCIN_USE_QT5 "Qt5 immodule, if found" ON)
+option(GCIN_USE_QT6 "Qt6 immodule, if found" ON)
+option(GCIN_DOC_VERSION_DIR "Put docs in doc/gcin-<version>, not doc/gcin" ON)
+option(GCIN_DEBUG "Debug messages and abort on fatal errors" OFF)
+
+set(GCIN_LIB_DIR "${CMAKE_INSTALL_FULL_LIBDIR}/gcin" CACHE PATH "Runtime directory of gcin's shared libraries")
+set(GCIN_GTK2_IM_DIR "${CMAKE_INSTALL_FULL_LIBDIR}/gtk-2.0/immodules" CACHE PATH "Install directory of the GTK+ 2 immodule")
+set(GCIN_GTK3_IM_DIR "${CMAKE_INSTALL_FULL_LIBDIR}/gtk-3.0/immodules" CACHE PATH "Install directory of the GTK+ 3 immodule")
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
+endif()
+
+set(GCIN_DATA_DIR "${CMAKE_INSTALL_FULL_DATADIR}/gcin")
+set(GCIN_TABLE_DIR "${GCIN_DATA_DIR}/table")
+set(GCIN_SCRIPT_DIR "${GCIN_DATA_DIR}/script")
+set(GCIN_ICON_DIR "${CMAKE_INSTALL_FULL_DATADIR}/icons/gcin")
+if(GCIN_DOC_VERSION_DIR)
+  set(GCIN_DOC_DIR "${CMAKE_INSTALL_FULL_DATADIR}/doc/gcin-${GCIN_VERSION}")
+else()
+  set(GCIN_DOC_DIR "${CMAKE_INSTALL_FULL_DATADIR}/doc/gcin")
+endif()
+
+# Most .cpp files here are C: Unix builds compile them as gnu99.
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_EXTENSIONS ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+set(CMAKE_INSTALL_RPATH "${GCIN_LIB_DIR}")
+
+# The phrase tables store a negative length in a plain char.
+add_compile_options(-fsigned-char)
+if(APPLE)
+  add_link_options(LINKER:-undefined,dynamic_lookup)
+else()
+  add_link_options(LINKER:--as-needed)
+endif()
+
+macro(gcin_c_sources)
+  set_source_files_properties(${ARGN} PROPERTIES LANGUAGE C)
+endmacro()
+
+set(GCIN_FREEBSD 0)
+set(GCIN_MAC_OS 0)
+if(CMAKE_SYSTEM_NAME MATCHES "BSD|Darwin")
+  set(GCIN_FREEBSD 1)
+endif()
+if(APPLE)
+  set(GCIN_MAC_OS 1)
+endif()
+if(GCIN_DEBUG)
+  set(GCIN_DEBUG_VALUE 1)
+else()
+  set(GCIN_DEBUG_VALUE 0)
+endif()
+
+pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
+pkg_check_modules(X11 REQUIRED IMPORTED_TARGET x11)
+pkg_check_modules(XTST REQUIRED IMPORTED_TARGET xtst)
+find_package(CURL REQUIRED)
+
+# ---- settings shared by the daemon, its modules and the tools
+add_library(gcin_settings INTERFACE)
+target_include_directories(gcin_settings INTERFACE
+  ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/IMdkit/include ${CMAKE_SOURCE_DIR}/im-client)
+target_compile_definitions(gcin_settings INTERFACE
+  UNIX=1 DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS}
+  GCIN_TABLE_DIR="${GCIN_TABLE_DIR}"
+  GCIN_OGG_DIR="${GCIN_DATA_DIR}/ogg"
+  DOC_DIR="${GCIN_DOC_DIR}"
+  GCIN_ICON_DIR="${GCIN_ICON_DIR}"
+  GCIN_SCRIPT_DIR="${GCIN_SCRIPT_DIR}"
+  GCIN_BIN_DIR="${CMAKE_INSTALL_FULL_BINDIR}"
+  SYS_ICON_DIR="${CMAKE_INSTALL_FULL_DATADIR}/icons")
+target_link_libraries(gcin_settings INTERFACE PkgConfig::GTK PkgConfig::X11 ${CMAKE_DL_LIBS} m)
+
+if(GCIN_USE_XIM)
+  target_compile_definitions(gcin_settings INTERFACE USE_XIM=1)
+endif()
+if(GCIN_USE_TRAY)
+  target_compile_definitions(gcin_settings INTERFACE TRAY_ENABLED=1)
+endif()
+if(GCIN_USE_I18N)
+  target_compile_definitions(gcin_settings INTERFACE GCIN_i18n_message=1)
+endif()
+if(GCIN_USE_TSIN)
+  target_compile_definitions(gcin_settings INTERFACE USE_TSIN=1)
+endif()
+if(GCIN_USE_GCB)
+  target_compile_definitions(gcin_settings INTERFACE USE_GCB=1)
+endif()
+
+# The indicator libraries are opened at run time, so only their headers are needed.
+set(GCIN_HAVE_INDICATOR OFF)
+if(GCIN_USE_INDICATOR)
+  pkg_check_modules(APPINDICATOR QUIET appindicator3-0.1)
+  pkg_check_modules(AYATANA_INDICATOR QUIET ayatana-appindicator3-0.1)
+  if(AYATANA_INDICATOR_FOUND)
+    target_compile_definitions(gcin_settings INTERFACE USE_AY_INDICATOR=1)
+    target_include_directories(gcin_settings INTERFACE ${AYATANA_INDICATOR_INCLUDE_DIRS})
+    set(GCIN_HAVE_INDICATOR ON)
+  endif()
+  if(APPINDICATOR_FOUND)
+    target_compile_definitions(gcin_settings INTERFACE USE_INDICATOR=1)
+    target_include_directories(gcin_settings INTERFACE ${APPINDICATOR_INCLUDE_DIRS})
+    set(GCIN_HAVE_INDICATOR ON)
+  endif()
+endif()
+
+# ---- client library, linked into every application through an immodule
+set(CLIENT_SOURCES im-client/gcin-im-client.cpp im-addr.cpp gcin-conf.cpp util.cpp gcin-crypt.cpp)
+gcin_c_sources(${CLIENT_SOURCES})
+add_library(gcin-im-client SHARED ${CLIENT_SOURCES})
+set_target_properties(gcin-im-client PROPERTIES
+  VERSION 1.2.5 SOVERSION 1 LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/im-client)
+target_include_directories(gcin-im-client PRIVATE
+  im-client ${CMAKE_SOURCE_DIR} IMdkit/include)
+target_compile_definitions(gcin-im-client PRIVATE
+  UNIX=1 CLIENT_LIB=1 DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS}
+  GCIN_BIN_DIR="${CMAKE_INSTALL_FULL_BINDIR}" GCIN_TABLE_DIR="${GCIN_TABLE_DIR}")
+target_link_libraries(gcin-im-client PRIVATE PkgConfig::GTK PkgConfig::X11)
+install(TARGETS gcin-im-client LIBRARY DESTINATION ${GCIN_LIB_DIR} NAMELINK_COMPONENT Unspecified)
+
+# ---- XIM protocol library
+if(GCIN_USE_XIM)
+  add_library(Ximd STATIC
+    IMdkit/lib/IMConn.c IMdkit/lib/IMMethod.c IMdkit/lib/FrameMgr.c IMdkit/lib/i18nIMProto.c
+    IMdkit/lib/i18nAttr.c IMdkit/lib/i18nMethod.c IMdkit/lib/i18nUtil.c IMdkit/lib/i18nPtHdr.c
+    IMdkit/lib/i18nIc.c IMdkit/lib/i18nClbk.c IMdkit/lib/i18nX.c)
+  target_include_directories(Ximd PRIVATE IMdkit/include)
+  target_compile_definitions(Ximd PRIVATE XIM_t TRANS_SERVER)
+  target_compile_options(Ximd PRIVATE -fno-strength-reduce)
+  target_link_libraries(Ximd PUBLIC PkgConfig::X11)
+endif()
+
+# ---- libraries of the daemon. Their undefined symbols come from the gcin executable.
+function(gcin_daemon_library name)
+  gcin_c_sources(${ARGN})
+  add_library(${name} SHARED ${ARGN})
+  set_target_properties(${name} PROPERTIES PREFIX "")
+  target_link_libraries(${name} PRIVATE gcin_settings)
+  install(TARGETS ${name} LIBRARY DESTINATION ${GCIN_LIB_DIR})
+endfunction()
+
+gcin_daemon_library(gcin1 win-message.cpp win-sym.cpp win-inmd-switch.cpp pinyin.cpp
+  win-pho-near.cpp win-kbm.cpp gcin-module.cpp pho2pinyin.cpp)
+gcin_daemon_library(gcin2 t2s-lookup.cpp)
+
+# ---- the daemon
+set(GCIN_SOURCES
+  gcin.cpp eve.cpp util.cpp gcin-conf.cpp gcin-settings.cpp locale.cpp gcin-icon.cpp about.cpp
+  html-browser.cpp gcin-exec-script.cpp pho-play.cpp cache.cpp phrase-save-menu.cpp
+  win-pho.cpp pho.cpp pho-util.cpp pho-sym.cpp table-update.cpp pho-dbg.cpp
+  gtab.cpp win-gtab.cpp gtab-util.cpp gtab-list.cpp gtab-buf.cpp
+  gcin-common.cpp phrase.cpp t2s-lookup.cpp gtab-use-count.cpp win-save-phrase.cpp unix-exec.cpp
+  pho-kbm-name.cpp statistic.cpp tsin-scan.cpp gcin-module.cpp lang.cpp gcin-module-cb.cpp
+  gtab-init.cpp fullchar.cpp gtab-tsin-fname.cpp win-screen-status.cpp en-miss-cand.cpp
+  im-addr.cpp im-dispatch.cpp im-srv.cpp gcin-crypt.cpp)
+list(REMOVE_ITEM GCIN_SOURCES t2s-lookup.cpp) # lives in gcin2
+if(GCIN_USE_XIM)
+  list(APPEND GCIN_SOURCES IC.cpp)
+endif()
+if(GCIN_USE_TRAY)
+  list(APPEND GCIN_SOURCES tray.cpp eggtrayicon.cpp tray-win32.cpp)
+endif()
+if(GCIN_USE_TSIN)
+  list(APPEND GCIN_SOURCES tsin.cpp tsin-util.cpp win0.cpp win1.cpp tsin-parse.cpp)
+endif()
+if(GCIN_USE_GCB)
+  list(APPEND GCIN_SOURCES gcb.cpp)
+endif()
+if(GCIN_HAVE_INDICATOR)
+  list(APPEND GCIN_SOURCES tray-indicator.cpp)
+endif()
+gcin_c_sources(${GCIN_SOURCES})
+
+add_executable(gcin ${GCIN_SOURCES} gtk_bug_fix.c)
+target_link_libraries(gcin PRIVATE gcin_settings gcin1 gcin2 PkgConfig::XTST)
+if(GCIN_USE_XIM)
+  target_link_libraries(gcin PRIVATE Ximd)
+endif()
+
+# ---- tools. They share objects through a static library, so each links only what it uses.
+set(TOOL_COMMON_SOURCES
+  util.cpp gcin-conf.cpp gcin-settings.cpp locale.cpp gcin-icon.cpp pho-util.cpp pho-sym.cpp
+  tsin-util.cpp gcin-send.cpp table-update.cpp gcin-common.cpp pho-dbg.cpp pho2pinyin.cpp
+  pinyin.cpp lang.cpp gtab-list.cpp gtab-init.cpp fullchar.cpp gtab-tsin-fname.cpp unix-exec.cpp
+  gtab-util.cpp pho-lookup.cpp gtab-dbg.cpp html-browser.cpp gcin-setup-list.cpp
+  gcin-setup-pho.cpp about.cpp gcin-tools-appearance.cpp gcin-setup-gtab.cpp
+  gcin-exec-script.cpp pho-kbm-name.cpp gcin-module-cb.cpp pho-kbd-util.cpp
+  ts-upload.cpp ts-download.cpp)
+gcin_c_sources(${TOOL_COMMON_SOURCES})
+add_library(gcin_tool_common STATIC ${TOOL_COMMON_SOURCES})
+target_link_libraries(gcin_tool_common PUBLIC gcin_settings)
+
+function(gcin_tool name)
+  cmake_parse_arguments(ARG "CLIENT;INSTALL" "" "SOURCES;LIBS" ${ARGN})
+  if(NOT ARG_SOURCES)
+    set(ARG_SOURCES ${name}.cpp)
+  endif()
+  gcin_c_sources(${ARG_SOURCES})
+  add_executable(${name} ${ARG_SOURCES})
+  target_link_libraries(${name} PRIVATE gcin_tool_common ${ARG_LIBS})
+  if(ARG_CLIENT)
+    target_link_libraries(${name} PRIVATE gcin-im-client)
+  endif()
+  if(ARG_INSTALL)
+    install(TARGETS ${name} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  endif()
+endfunction()
+
+gcin_tool(tslearn CLIENT INSTALL)
+gcin_tool(ts-edit CLIENT INSTALL LIBS CURL::libcurl)
+gcin_tool(juyin-learn INSTALL)
+# gcin2.so needs symbols from these objects, which a static library would not supply
+gcin_tool(sim2trad INSTALL LIBS gcin2 SOURCES sim2trad.cpp util.cpp locale.cpp gcin-conf.cpp gcin-icon.cpp)
+gcin_tool(gcin-tools CLIENT INSTALL)
+gcin_tool(phoa2d CLIENT INSTALL)
+gcin_tool(phod2a INSTALL)
+gcin_tool(tsa2d32 CLIENT INSTALL)
+gcin_tool(gtab-db-gen CLIENT INSTALL)
+gcin_tool(tsd2a32 INSTALL)
+gcin_tool(gcin2tab INSTALL)
+gcin_tool(gtab-merge INSTALL)
+gcin_tool(gcin-gb-toggle CLIENT INSTALL)
+gcin_tool(gcin-kbm-toggle CLIENT INSTALL)
+gcin_tool(gcin-exit CLIENT INSTALL)
+gcin_tool(gcin-message CLIENT INSTALL)
+gcin_tool(tsin2gtab-phrase INSTALL)
+gcin_tool(txt2gtab-phrase INSTALL)
+gcin_tool(kbmcv)
+gcin_tool(pin-juyin)
+gcin_tool(t2s-file SOURCES data/t2s-file.c)
+gcin_tool(extr1 SOURCES data/extr1.c)
+
+install(TARGETS gcin RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# The tools choose their behavior from the name they are called by.
+foreach(pair "trad2sim:sim2trad" "ts-contribute:ts-edit" "ts-contribute-en:ts-edit" "ts-edit-en:ts-edit")
+  string(REPLACE ":" ";" pair "${pair}")
+  list(GET pair 0 link)
+  list(GET pair 1 target)
+  add_custom_command(TARGET ${target} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E create_symlink ${target} ${CMAKE_BINARY_DIR}/${link})
+  install(CODE "file(CREATE_LINK ${target} \"\$ENV{DESTDIR}${CMAKE_INSTALL_FULL_BINDIR}/${link}\" SYMBOLIC)")
+endforeach()
+
+# ---- modules loaded by the daemon
+function(gcin_module name)
+  gcin_c_sources(${ARGN})
+  add_library(${name} MODULE ${ARGN})
+  set_target_properties(${name} PROPERTIES
+    PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/modules)
+  target_link_libraries(${name} PRIVATE gcin_settings)
+  install(TARGETS ${name} LIBRARY DESTINATION ${GCIN_LIB_DIR})
+endfunction()
+
+gcin_module(intcode-module modules/intcode.cpp modules/win-int.cpp)
+set(GCIN_HAVE_ANTHY OFF)
+if(GCIN_USE_ANTHY)
+  pkg_check_modules(ANTHY QUIET IMPORTED_TARGET anthy)
+  if(ANTHY_FOUND)
+    gcin_module(anthy-module modules/anthy.cpp)
+    target_link_libraries(anthy-module PRIVATE PkgConfig::ANTHY)
+    target_compile_definitions(anthy-module PRIVATE GCIN_MODULE=1)
+    target_compile_definitions(intcode-module PRIVATE GCIN_MODULE=1)
+    set(GCIN_HAVE_ANTHY ON)
+  endif()
+endif()
+
+# ---- GTK immodules, one source tree built against each GTK
+function(gcin_gtk_im name gtk_target dest)
+  add_library(${name} MODULE gtk-im/imgcin.c gtk-im/gtkimcontextgcin.c)
+  set_target_properties(${name} PROPERTIES
+    PREFIX "" OUTPUT_NAME im-gcin LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${name})
+  target_include_directories(${name} PRIVATE
+    gtk-im im-client ${CMAKE_SOURCE_DIR} IMdkit/include)
+  target_compile_definitions(${name} PRIVATE
+    UNIX=1 CLIENT_LIB=1 DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS})
+  target_link_libraries(${name} PRIVATE gcin-im-client ${gtk_target} PkgConfig::X11)
+  install(TARGETS ${name} LIBRARY DESTINATION ${dest})
+endfunction()
+
+set(GCIN_HAVE_GTK2_IM OFF)
+if(GCIN_USE_GTK2_IM)
+  pkg_check_modules(GTK2 QUIET IMPORTED_TARGET gtk+-2.0)
+  if(GTK2_FOUND)
+    gcin_gtk_im(gtk-im PkgConfig::GTK2 ${GCIN_GTK2_IM_DIR})
+    set(GCIN_HAVE_GTK2_IM ON)
+  endif()
+endif()
+if(GCIN_USE_GTK3_IM)
+  gcin_gtk_im(gtk3-im PkgConfig::GTK ${GCIN_GTK3_IM_DIR})
+endif()
+
+# ---- Qt immodules. They are real C++ and use private Qt headers.
+set(GCIN_HAVE_QT5_IM OFF)
+set(GCIN_HAVE_QT6_IM OFF)
+
+function(gcin_qt_private_includes qt_gui_target version result)
+  get_target_property(dirs ${qt_gui_target} INTERFACE_INCLUDE_DIRECTORIES)
+  foreach(dir ${dirs})
+    if(EXISTS "${dir}/${version}/QtGui/qpa/qplatforminputcontext.h")
+      get_filename_component(parent "${dir}" DIRECTORY)
+      set(${result} "${dir}/${version}" "${dir}/${version}/QtGui"
+        "${parent}/QtCore/${version}" "${parent}/QtCore/${version}/QtCore" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  set(${result} "" PARENT_SCOPE)
+endfunction()
+
+function(gcin_qt_im name dir qt_core qt_gui private_includes dest)
+  add_library(${name} MODULE ${ARGN})
+  set_target_properties(${name} PROPERTIES
+    OUTPUT_NAME gcinplatforminputcontextplugin AUTOMOC ON
+    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${dir})
+  target_include_directories(${name} PRIVATE ${dir} im-client ${CMAKE_SOURCE_DIR} ${private_includes})
+  target_compile_definitions(${name} PRIVATE
+    UNIX=1 DEBUG=${GCIN_DEBUG_VALUE} QT_SHARED QT_IMMODULE _REENTRANT)
+  target_link_libraries(${name} PRIVATE gcin-im-client ${qt_core} ${qt_gui})
+  install(TARGETS ${name} LIBRARY DESTINATION ${dest})
+endfunction()
+
+if(GCIN_USE_QT5 OR GCIN_USE_QT6)
+  check_language(CXX)
+  if(CMAKE_CXX_COMPILER)
+    enable_language(CXX)
+  endif()
+endif()
+
+if(GCIN_USE_QT5 AND CMAKE_CXX_COMPILER)
+  find_package(Qt5 5.5 QUIET COMPONENTS Core Gui)
+  if(Qt5_FOUND)
+    gcin_qt_private_includes(Qt5::Gui ${Qt5Gui_VERSION} QT5_PRIVATE)
+    if(QT5_PRIVATE)
+      get_target_property(QT5_QMAKE Qt5::qmake IMPORTED_LOCATION)
+      execute_process(COMMAND ${QT5_QMAKE} -query QT_INSTALL_PLUGINS
+        OUTPUT_VARIABLE QT5_PLUGINS OUTPUT_STRIP_TRAILING_WHITESPACE)
+      set(GCIN_QT5_IM_DIR "${QT5_PLUGINS}/platforminputcontexts" CACHE PATH "Install directory of the Qt5 immodule")
+      gcin_qt_im(qt5-im qt5-im Qt5::Core Qt5::Gui "${QT5_PRIVATE}" ${GCIN_QT5_IM_DIR}
+        qt5-im/gcin-qt5.h qt5-im/gcin-qt5.cpp qt5-im/qgcinplatforminputcontext.h qt5-im/gcin-imcontext-qt5.cpp)
+      target_compile_definitions(qt5-im PRIVATE QT5)
+      set(GCIN_HAVE_QT5_IM ON)
+    else()
+      message(STATUS "Qt5 private headers not found, skipping the Qt5 immodule")
+    endif()
+  endif()
+endif()
+
+if(GCIN_USE_QT6 AND CMAKE_CXX_COMPILER)
+  find_package(Qt6 QUIET COMPONENTS Core Gui)
+  if(Qt6_FOUND)
+    gcin_qt_private_includes(Qt6::Gui ${Qt6Gui_VERSION} QT6_PRIVATE)
+    if(QT6_PRIVATE)
+      set(GCIN_QT6_IM_DIR "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_PLUGINS}/platforminputcontexts"
+        CACHE PATH "Install directory of the Qt6 immodule")
+      gcin_qt_im(qt6-im qt6-im Qt6::Core Qt6::Gui "${QT6_PRIVATE}" ${GCIN_QT6_IM_DIR}
+        qt6-im/gcin-qt6.h qt6-im/gcin-qt6.cpp qt6-im/qgcinplatforminputcontext.h qt6-im/gcin-imcontext.cpp)
+      target_compile_definitions(qt6-im PRIVATE QT6)
+      target_compile_features(qt6-im PRIVATE cxx_std_17)
+      set(GCIN_HAVE_QT6_IM ON)
+    else()
+      message(STATUS "Qt6 private headers not found, skipping the Qt6 immodule")
+    endif()
+  endif()
+endif()
+
+# ---- data tables, generated by the tools above
+add_subdirectory(data)
+
+# ---- translations
+set(GCIN_HAVE_I18N OFF)
+if(GCIN_USE_I18N)
+  find_program(MSGFMT msgfmt REQUIRED)
+  foreach(locale en_US zh_CN)
+    set(gmo ${CMAKE_BINARY_DIR}/po/${locale}/gcin.gmo)
+    add_custom_command(OUTPUT ${gmo}
+      COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/po/${locale}
+      COMMAND ${MSGFMT} -o ${gmo} ${CMAKE_SOURCE_DIR}/po/${locale}/gcin.po
+      DEPENDS po/${locale}/gcin.po)
+    list(APPEND GMO_FILES ${gmo})
+    install(FILES ${gmo} DESTINATION ${CMAKE_INSTALL_LOCALEDIR}/${locale}/LC_MESSAGES RENAME gcin.mo)
+  endforeach()
+  add_custom_target(translations ALL DEPENDS ${GMO_FILES})
+  set(GCIN_HAVE_I18N ON)
+endif()
+
+# ---- other files
+install(PROGRAMS
+  scripts/gcin-user-setup scripts/modify-XIM scripts/utf8-edit scripts/gtab.append_prepare
+  scripts/html-browser scripts/tsin-gtab-import scripts/tsin-gtab-edit
+  DESTINATION ${GCIN_SCRIPT_DIR})
+
+file(GLOB ICON_FILES CONFIGURE_DEPENDS icons/*.png icons/30x30/*.png)
+install(FILES ${ICON_FILES} DESTINATION ${GCIN_ICON_DIR})
+install(FILES gcin.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/64x64/apps)
+install(FILES README.html Changelog.html DESTINATION ${GCIN_DOC_DIR})
+install(FILES menu/gcin-tools.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+
+message(STATUS "gcin ${GCIN_VERSION}: XIM=${GCIN_USE_XIM} tray=${GCIN_USE_TRAY} indicator=${GCIN_HAVE_INDICATOR} "
+  "anthy=${GCIN_HAVE_ANTHY} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} "
+  "qt5-im=${GCIN_HAVE_QT5_IM} qt6-im=${GCIN_HAVE_QT6_IM} i18n=${GCIN_HAVE_I18N}")

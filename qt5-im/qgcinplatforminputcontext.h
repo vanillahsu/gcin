@@ -1,4 +1,5 @@
-// #pragma once
+#ifndef QGCINPLATFORMINPUTCONTEXT_H
+#define QGCINPLATFORMINPUTCONTEXT_H
 
 #include <qpa/qplatforminputcontext.h>
 
@@ -29,3 +30,5 @@ private:
 	void commitPreedit();
 	void send_str(char *s);
 };
+
+#endif
