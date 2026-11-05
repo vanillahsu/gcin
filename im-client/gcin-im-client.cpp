@@ -279,6 +279,9 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
 			if ((pid=fork())==0) {
 				putenv("GCIN_DAEMON=");
 				execl(execbin, "gcin", NULL);
+				// still the application's process, which must not carry on as a copy
+				perror(execbin);
+				_exit(127);
 			} else {
 				int status;
 				// gcin will daemon()
@@ -320,6 +323,9 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
       if ((pid=fork())==0) {
         putenv("GCIN_DAEMON=");
         execl(execbin, "gcin", NULL);
+        // still the application's process, which must not carry on as a copy
+        perror(execbin);
+        _exit(127);
       } else {
         int status;
         // gcin will daemon()

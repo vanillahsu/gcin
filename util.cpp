@@ -340,7 +340,7 @@ char *myfgets(char *buf, int bufN, FILE *fp)
 {
 	char *out = buf;
 //	int rN = 0;
-	while (!feof(fp) && out - buf < bufN) {
+	while (!feof(fp) && out - buf < bufN - 1) {
 		char a, b;
 		a = 0;
 		if (fread(&a, 1, 1, fp) != 1)
@@ -406,7 +406,11 @@ void box_warn(char *fmt,...)
 
 #if UNIX
 u_char isX11() {
+#if CLIENT_LIB
 	char *s = getenv("XDG_SESSION_TYPE");
 	return s==NULL || strcmp(s, "wayland");
+#else
+	return 1; // see gtk_init in gcin-gtk-compatible.h
+#endif
 }
 #endif

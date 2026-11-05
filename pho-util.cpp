@@ -341,10 +341,8 @@ char *phokey_to_str(phokey_t kk)
   return phokey_to_str2(kk, 0);
 }
 
-void str_to_all_phokey_chars(char *u8_str, char *out)
+void str_to_all_phokey_chars(char *u8_str, GString *out)
 {
-  out[0]=0;
-
   while (*u8_str) {
     phokey_t phos[32];
 
@@ -355,15 +353,14 @@ void str_to_all_phokey_chars(char *u8_str, char *out)
 #endif
     int i;
     for(i=0; i < n; i++) {
-      char *pstr = phokey_to_str(phos[i]);
-      strcat(out, pstr);
+      g_string_append(out, phokey_to_str(phos[i]));
       if (i < n -1)
-        strcat(out, " ");
+        g_string_append(out, " ");
     }
 
     u8_str+=utf8_sz(u8_str);
 
     if (*u8_str)
-      strcat(out, " | ");
+      g_string_append(out, " | ");
   }
 }

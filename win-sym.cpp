@@ -131,6 +131,10 @@ static gboolean read_syms()
     if (tt[0]=='#')
       continue;
 
+    // the symbols are walked as UTF-8 and shown as labels
+    if (!g_utf8_validate(tt, -1, NULL))
+      continue;
+
     char *p=tt;
 
     syms=trealloc(syms, SYM_ROW, symsN+1);
@@ -144,10 +148,13 @@ static gboolean read_syms()
       while (*n && *n!='\t')
         n++;
 
+      gboolean last = !*n;
       *n = 0;
 
 		psym->sym=trealloc(psym->sym, char *, psym->symN+1);
 		psym->sym[psym->symN++] = strdup(p);	 
+      if (last)
+        break;
       p = n + 1;
     }
 
@@ -309,25 +316,23 @@ void show_win_sym()
 
 
 void lookup_gtab_out(char *ch, char *out);
-void str_to_all_phokey_chars(char *b5_str, char *out);
+void str_to_all_phokey_chars(char *b5_str, GString *out);
 
-static void sym_lookup_key(char *instr, char *outstr)
+static void sym_lookup_key(char *instr, GString *outstr)
 {
   if (current_method_type() == method_type_PHO || current_method_type() == method_type_TSIN) {
     str_to_all_phokey_chars(instr, outstr);
   } else {
-    outstr[0]=0;
-
     while (*instr) {
       char tt[512];
       tt[0]=0;
       lookup_gtab_out(instr, tt);
-      strcat(outstr, tt);
+      g_string_append(outstr, tt);
 
       instr+= utf8_sz(instr);
 
       if (*instr)
-          strcat(outstr, " | ");
+          g_string_append(outstr, " | ");
     }
   }
 }
@@ -469,20 +474,20 @@ void create_win_sym()
       gtk_box_pack_start (GTK_BOX (hbox_row), button, FALSE, FALSE, 0);
 
       if (utf8_str_N(str) > 0) {
-        char phos[512];
+        GString *phos = g_string_new(NULL);
 
         sym_lookup_key(str, phos);
 
-        int phos_len = strlen(phos);
-
-        if (phos_len) {
+        if (phos->len) {
 #if GTK_CHECK_VERSION(2,12,0)
-          gtk_widget_set_tooltip_text (button, phos);
+          gtk_widget_set_tooltip_text (button, phos->str);
 #else
           GtkTooltips *button_pho_tips = gtk_tooltips_new ();
-          gtk_tooltips_set_tip (GTK_TOOLTIPS (button_pho_tips), button, phos, NULL);
+          gtk_tooltips_set_tip (GTK_TOOLTIPS (button_pho_tips), button, phos->str, NULL);
 #endif
         }
+
+        g_string_free(phos, TRUE);
       }
 
       g_signal_connect (G_OBJECT (button), "clicked",  G_CALLBACK (cb_button_sym), label);

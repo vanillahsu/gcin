@@ -803,8 +803,7 @@ int feedkey_pho(KeySym xkey, int kbstate)
   char *pp=NULL;
   char kno;
   int i,j,jj=0,kk=0;
-  char out_buffer[512];
-  int out_bufferN;
+  GString *out_buffer;
   int shift_m=kbstate&ShiftMask;
   int ctrl_m=kbstate&ControlMask;
 
@@ -1028,51 +1027,30 @@ disp:
 	  return 1;
 
   i=0;
-  out_bufferN=0;
-  out_buffer[0]=0;
+  out_buffer = g_string_new(NULL);
 
   if (poo.ityp3_pho) {
 //    dbg("poo.cpg %d\n", poo.cpg);
 
     while(i< phkbm.selkeyN  && poo.ii < poo.stop_idx) {
-      char tt[512];
-      sprintf(tt, "<span foreground=\"%s\">%c</span>",
+      g_string_append_printf(out_buffer, "<span foreground=\"%s\">%c</span>",
          gcin_sel_key_color, pho_selkey[i]);
-      int ttlen = strlen(tt);
-      memcpy(out_buffer+out_bufferN, tt, ttlen);
-      out_bufferN+=ttlen;
-//      strcat(out_buffer, tt);
-      char *pho_str = pho_idx_str_markup(poo.ii);
-      int len = strlen(pho_str);
-      memcpy(&out_buffer[out_bufferN], pho_str, len);
-      out_bufferN+=len;
-#if 0
-      out_buffer[out_bufferN++] = ' ';
-#endif
+      g_string_append(out_buffer, pho_idx_str_markup(poo.ii));
       poo.ii++;
       i++;
     }
 
-    char *tt = poo.cpg ? "&lt;" : " ";
-    int ttlen = strlen(tt);
-    memcpy(out_buffer+out_bufferN, tt, ttlen);
-    out_bufferN+=ttlen;
+    g_string_append(out_buffer, poo.cpg ? "&lt;" : " ");
 
     if (poo.ii < poo.stop_idx) {
-      out_buffer[out_bufferN++] = poo.cpg ? '\\' : ' ';
-      tt = "&gt;";
-      ttlen = strlen(tt);
-      memcpy(out_buffer+out_bufferN, tt, ttlen);
-      out_bufferN+=strlen(tt);
+      g_string_append_c(out_buffer, poo.cpg ? '\\' : ' ');
+      g_string_append(out_buffer, "&gt;");
     }
 
     poo.maxi=i;
   } else {
     while(i<phkbm.selkeyN  && poo.ii < poo.stop_idx) {
-      char *pho_str = pho_idx_str_markup(poo.ii);
-      int len = strlen(pho_str);
-      memcpy(&out_buffer[out_bufferN], pho_str, len);
-      out_bufferN+=len;
+      g_string_append(out_buffer, pho_idx_str_markup(poo.ii));
 
       poo.ii++;
       i++;
@@ -1080,8 +1058,8 @@ disp:
     poo.maxi=i;
   }
 
-  out_buffer[out_bufferN]=0;
-  disp_pho_sel(out_buffer);
+  disp_pho_sel(out_buffer->str);
+  g_string_free(out_buffer, TRUE);
 
   return 1;
 }

@@ -1,5 +1,6 @@
 #include "gcin.h"
 #include "gtab.h"
+#include "pho.h"
 
 extern gboolean is_chs;
 
@@ -71,6 +72,19 @@ int pho_candicate_col_N, pho_candicate_R2L;
 int gcin_buffer_select_char_auto_right;
 
 int get_gcin_conf_int(char *name, int default_value);
+
+// these go into Pango markup and GDK color calls
+static void get_gcin_conf_color(char *name, char **rstr, char *default_str)
+{
+  GdkColor color;
+
+  get_gcin_conf_str(name, rstr, default_str);
+
+  if (!gdk_color_parse(*rstr, &color)) {
+    free(*rstr);
+    *rstr = strdup(default_str);
+  }
+}
 
 void load_setttings()
 {
@@ -167,6 +181,11 @@ void load_setttings()
 
   tsin_space_opt = get_gcin_conf_int(TSIN_SPACE_OPT, TSIN_SPACE_OPT_SELECT_CHAR);
   tsin_buffer_size = get_gcin_conf_int(TSIN_BUFFER_SIZE, 40);
+  // the range offered by gcin-setup-pho.cpp
+  if (tsin_buffer_size < 10)
+    tsin_buffer_size = 10;
+  if (tsin_buffer_size > MAX_PH_BF)
+    tsin_buffer_size = MAX_PH_BF;
   tsin_tab_phrase_end = get_gcin_conf_int(TSIN_TAB_PHRASE_END, 1);
   tsin_tail_select_key = get_gcin_conf_int(TSIN_TAIL_SELECT_KEY, 0);
   tsin_buffer_editing_mode = get_gcin_conf_int(TSIN_BUFFER_EDITING_MODE, 1);
@@ -186,9 +205,9 @@ void load_setttings()
   pho_in_row1 = get_gcin_conf_int(PHO_IN_ROW1, 1);
   pho_no_tone = get_gcin_conf_int(PHO_NO_TONE, 0);
 
-  get_gcin_conf_str(TSIN_PHRASE_LINE_COLOR, &tsin_phrase_line_color, "blue");
-  get_gcin_conf_str(TSIN_CURSOR_COLOR, &tsin_cursor_color, "blue");
-  get_gcin_conf_str(GCIN_SEL_KEY_COLOR, &gcin_sel_key_color, "blue");
+  get_gcin_conf_color(TSIN_PHRASE_LINE_COLOR, &tsin_phrase_line_color, "blue");
+  get_gcin_conf_color(TSIN_CURSOR_COLOR, &tsin_cursor_color, "blue");
+  get_gcin_conf_color(GCIN_SEL_KEY_COLOR, &gcin_sel_key_color, "blue");
 
   if (eng_color_full_str) {
     g_free(eng_color_full_str);
@@ -198,8 +217,8 @@ void load_setttings()
   eng_color_full_str = g_strdup_printf("<span foreground=\"%s\">%s</span>", gcin_sel_key_color, eng_full_str);
   cht_color_full_str = g_strdup_printf("<span foreground=\"%s\">%s</span>", gcin_sel_key_color, cht_full_str);
 
-  get_gcin_conf_str(GCIN_WIN_COLOR_FG, &gcin_win_color_fg, "white");
-  get_gcin_conf_str(GCIN_WIN_COLOR_BG, &gcin_win_color_bg, "#005BFF");
+  get_gcin_conf_color(GCIN_WIN_COLOR_FG, &gcin_win_color_fg, "white");
+  get_gcin_conf_color(GCIN_WIN_COLOR_BG, &gcin_win_color_bg, "#005BFF");
   gcin_win_color_use = get_gcin_conf_int(GCIN_WIN_COLOR_USE, 0);
   gcin_bell_off = get_gcin_conf_int(GCIN_BELL_OFF, 0);
   gcin_buffer_select_char_auto_right = get_gcin_conf_int(GCIN_BUFFER_SELECT_CHAR_AUTO_RIGHT, 1);
@@ -247,8 +266,14 @@ void load_setttings()
   dbg("phokbm %s\n", phokbm);
 
   char phokbm_name[32], selkey[32];
+  phokbm_name[0]=selkey[0]=0;
   pho_candicate_col_N=0; pho_candicate_R2L=0;
   sscanf(phokbm, "%31s %31s %d %d",phokbm_name, selkey, &pho_candicate_col_N, &pho_candicate_R2L);
+
+  if (!phokbm_name[0])
+    strcpy(phokbm_name, is_chs?"pinyin":"zo");
+  if (!selkey[0])
+    strcpy(selkey, N1234);
 
   // the candidate tables hold 10 entries (MAX_PHRASE_SEL_N in tsin.cpp)
   if (strlen(selkey) > 10)

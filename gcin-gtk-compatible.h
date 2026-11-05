@@ -41,6 +41,12 @@
 #define GDK_DISPLAY() GDK_DISPLAY_XDISPLAY(gdk_display_get_default())
 #endif
 
+// The daemon and tools use Xlib throughout, so on Wayland they run through XWayland.
+#if UNIX && GTK_CHECK_VERSION(3,10,0)
+#define gdk_init(argc, argv) (gdk_set_allowed_backends("x11"), gdk_init(argc, argv))
+#define gtk_init(argc, argv) (gdk_set_allowed_backends("x11"), gtk_init(argc, argv))
+#endif
+
 
 #if GTK_CHECK_VERSION(2,90,0)
 #define gtk_hseparator_new() gtk_separator_new(GTK_ORIENTATION_HORIZONTAL)

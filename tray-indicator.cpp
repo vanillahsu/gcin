@@ -124,11 +124,12 @@ static MITEM mitems_state[] = {
 
 
 
-static void strip_png(char *s, char *t)
+static void strip_png(char *s, char *t, int tN)
 {
-	strcpy(t, s);
+	g_strlcpy(t, s, tN);
 	char *p = strchr(t, '.');
-	*p=0;
+	if (p)
+		*p=0;
 }
 
 static void create_indicator_menu(char *icon, char *icon_state)
@@ -277,9 +278,9 @@ void load_tray_icon_indicator()
 
   char icon_[32];
   char icon_state_[32];
-  strip_png(iconame, icon_);
+  strip_png(iconame, icon_, sizeof(icon_));
 //  dbg("ggg %s %s\n", iconame, icon_);
-  strip_png(icon_st, icon_state_);
+  strip_png(icon_st, icon_state_, sizeof(icon_state_));
 
 
   if (!indicator_main) {

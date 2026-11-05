@@ -15,12 +15,14 @@ int pho_play(phokey_t key)
   static char ogg123[]="/usr/bin/ogg123";
   if (access(ogg123, R_OK)) {
     box_warn("gcin speech needs 'ogg123' in 'vorbis-tools'");
-    exit(1);
+    phonetic_speak = 0;
+    return 0;
   }
 
   if (access(GCIN_OGG_DIR, R_OK)) {
 	box_warn("You have to install the speech data:'ogg.tgz'");
-    exit(1);
+    phonetic_speak = 0;
+    return 0;
   }
 
   static int pid;
