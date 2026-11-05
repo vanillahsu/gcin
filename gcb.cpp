@@ -6,6 +6,8 @@
 #include "gcin.h"
 #include "gcin-conf.h"
 
+void free_gcb();
+
 static GtkWidget *mainwin;
 static GtkClipboard *pclipboard_clipboard, *pclipboard_primary;
 static GtkWidget **buttonArr;

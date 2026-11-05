@@ -25,6 +25,8 @@ void exec_gcin_setup();
 
 void toggle_gb_output();
 extern gboolean gb_output;
+gboolean tsin_pho_mode();
+void inmd_popup_tray();
 
 static void get_text_w_h(char *s, int *w, int *h)
 {

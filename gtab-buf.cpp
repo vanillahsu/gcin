@@ -1452,7 +1452,7 @@ void gtab_en_scan_pre_select()
 				en[j]=gbuf[i+j].ch[0];
 			en[len]=0;
 			dbg("pp8 '%s'\n", en);
-			char best[10][MAX_PHRASE_LEN];
+			char best[10][MAX_PHRASE_LEN+1];
 			get_en_miss_cand(en_hand.fph, en, len, best);
 			int n=0;
 			for(int i=0;i<10;i++) {

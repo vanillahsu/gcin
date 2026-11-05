@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
@@ -7,8 +8,10 @@
 T2S t2s[3000],s2t[3000];
 int t2sn;
 
-int qcmp(T2S *aa, T2S *bb)
+int qcmp(const void *pa, const void *pb)
 {
+  const T2S *aa = pa, *bb = pb;
+
 #if 0
   int64_t a = aa->a;
   int64_t b = bb->a;

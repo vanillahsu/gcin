@@ -2,6 +2,13 @@
 #include "pho.h"
 #include "win-sym.h"
 #include "gst.h"
+#if UNIX && GTK_CHECK_VERSION(3,24,0)
+#include <gdk/gdk.h>
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#define GCIN_GDK_WAYLAND 1
+#endif
+#endif
 
 GtkWidget *gwin0 = NULL;
 extern GtkWidget *gwin1;
@@ -473,7 +480,7 @@ static void mouse_button_callback( GtkWidget *widget,GdkEventButton *event, gpoi
 void tsin_toggle_eng_ch();
 void set_no_focus();
 
-#if GTK_CHECK_VERSION(3,24,0)
+#if GCIN_GDK_WAYLAND
 static void widget_realize_cb (GtkWidget *widget)
 {
 	dbg("widget_realize_cb %d\n", gtk_widget_get_realized(widget));
@@ -501,7 +508,9 @@ GtkWidget *create_no_focus_win()
   {
 	  dbg("Wayland create_no_focus_win!\n");
 	  gtk_widget_realize (win);
+#if GCIN_GDK_WAYLAND
 	  widget_realize_cb(win);
+#endif
 	  gtk_container_set_border_width (GTK_CONTAINER (win), 0);
 	  gtk_window_set_accept_focus(GTK_WINDOW(win), FALSE);	 
 //	  g_signal_connect (win, "realize", G_CALLBACK (widget_realize_cb), NULL);	  	 
