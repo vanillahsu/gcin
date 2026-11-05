@@ -20,6 +20,7 @@ static GtkTooltips *button_bar_tips;
 static GtkWidget *hist_window;
 static gchar **hist_strArr;
 static GtkWidget **hist_buttonArr;
+void free_gcb();
 static void del_nl(char *tmpstr)
 {
    int i;

@@ -640,7 +640,7 @@ void create_win_gtab_gui_simple()
   }
 
   label_key_codes  = gtk_label_new(NULL);    
-  gtk_label_set_text(label_key_codes, str_key_codes);
+  gtk_label_set_text(GTK_LABEL(label_key_codes), str_key_codes);
   
 #if 0
   gtk_label_set_selectable(GTK_LABEL(label_key_codes), TRUE);

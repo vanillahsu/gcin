@@ -22,6 +22,8 @@ static EggTrayIcon *egg_tray_icon;
 #define GCIN_TRAY_PNG "gcin_tray.png"
 static char *pixbuf_ch_fname;
 void exec_gcin_setup();
+gboolean tsin_pho_mode();
+void inmd_popup_tray();
 
 void toggle_gb_output();
 extern gboolean gb_output;

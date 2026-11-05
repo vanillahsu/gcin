@@ -2,6 +2,9 @@
 #include "pho.h"
 #include "win-sym.h"
 #include "gst.h"
+#if GTK_CHECK_VERSION(3,24,0) && defined(GDK_WINDOWING_WAYLAND)
+#include <gdk/gdkwayland.h>
+#endif
 
 GtkWidget *gwin0 = NULL;
 extern GtkWidget *gwin1;
@@ -477,6 +480,7 @@ void set_no_focus();
 static void widget_realize_cb (GtkWidget *widget)
 {
 	dbg("widget_realize_cb %d\n", gtk_widget_get_realized(widget));
+#ifdef GDK_WINDOWING_WAYLAND
   GdkWindow *window;
   struct wl_surface *surface;
   struct input_panel_surface *ip_surface;
@@ -487,6 +491,7 @@ static void widget_realize_cb (GtkWidget *widget)
   surface = gdk_wayland_window_get_wl_surface (window);
 //  ip_surface = input_panel_get_input_panel_surface (input_panel, surface);
 //  input_panel_surface_set_panel (ip_surface);
+#endif
 }
 #endif
 
