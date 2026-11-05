@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <arpa/inet.h>
 #include <ifaddrs.h>
+#include <errno.h>
 
 #include "gcin.h"
 #include "gcin-protocol.h"
@@ -45,9 +46,20 @@ static gboolean cb_read_gcin_client_data(GIOChannel *source, GIOCondition condit
 
 Atom get_gcin_addr_atom(Display *dpy);
 
+// The password and seed must not be predictable from the server's start time.
+static void fill_random(void *buf, int bufN)
+{
+  FILE *fp = fopen("/dev/urandom", "rb");
+
+  if (!fp || fread(buf, 1, bufN, fp) != (size_t)bufN)
+    p_err("cannot read /dev/urandom for the remote client password");
+
+  fclose(fp);
+}
+
 static void gen_passwd_idx()
 {
-  srv_ip_port.passwd.seed = (rand() >> 1) % __GCIN_PASSWD_N_;
+  fill_random(&srv_ip_port.passwd.seed, sizeof(srv_ip_port.passwd.seed));
 
   Server_IP_port tsrv_ip_port = srv_ip_port;
 
@@ -60,13 +72,24 @@ static void gen_passwd_idx()
 
 
 
+static gboolean cb_new_gcin_client(GIOChannel *source, GIOCondition condition, gpointer data);
+
+static gboolean cb_rearm_listener(gpointer data)
+{
+  Connection_type type=(Connection_type) GPOINTER_TO_INT(data);
+
+  g_io_add_watch(g_io_channel_unix_new(type==Connection_type_unix ? im_sockfd:im_tcp_sockfd),
+                 G_IO_IN, cb_new_gcin_client, data);
+  return FALSE;
+}
+
 static gboolean cb_new_gcin_client(GIOChannel *source, GIOCondition condition, gpointer data)
 {
   Connection_type type=(Connection_type) GPOINTER_TO_INT(data);
 #if 0
   dbg("im-srv: cb_new_gcin_client %s\n", type==Connection_type_unix ? "unix":"tcp");
 #endif
-  unsigned int newsockfd;
+  int newsockfd;
   socklen_t clilen;
 
   if (type==Connection_type_unix) {
@@ -86,7 +109,13 @@ static gboolean cb_new_gcin_client(GIOChannel *source, GIOCondition condition, g
 
   if (newsockfd < 0) {
     perror("accept");
-    return FALSE;
+    // The pending connection keeps the listener readable, so pause it instead
+    // of spinning until a descriptor is free.
+    if (errno == EMFILE || errno == ENFILE) {
+      g_timeout_add(1000, cb_rearm_listener, data);
+      return FALSE;
+    }
+    return TRUE;
   }
 
 #if 1
@@ -155,7 +184,7 @@ static int get_ip_address(u_int *ip)
         if (!strcmp(ipaddr, "127.0.0.1"))
           continue;
         dbg("ip addr %s\n", ipaddr);
-        memcpy(ip, &padd->sin_addr.s_addr, INET_ADDRSTRLEN);
+        memcpy(ip, &padd->sin_addr.s_addr, sizeof(*ip));
         break;
       }
   }
@@ -183,7 +212,7 @@ void init_gcin_im_serv(Window win)
   serv_addr.sun_family = AF_UNIX;
   char sock_path[128];
   get_gcin_im_srv_sock_path(sock_path, sizeof(sock_path));
-  strcpy(serv_addr.sun_path, sock_path);
+  snprintf(serv_addr.sun_path, sizeof(serv_addr.sun_path), "%s", sock_path);
 
 #ifdef SUN_LEN
   servlen = SUN_LEN (&serv_addr);
@@ -223,7 +252,7 @@ void init_gcin_im_serv(Window win)
   Display *dpy = GDK_DISPLAY();
 
   Server_sock_path srv_sockpath;
-  strcpy(srv_sockpath.sock_path, sock_path);
+  snprintf(srv_sockpath.sock_path, sizeof(srv_sockpath.sock_path), "%s", sock_path);
   Atom sockpath_atom = get_gcin_sockpath_atom(dpy);
   XChangeProperty(dpy, prop_win , sockpath_atom, XA_STRING, 8,
      PropModeReplace, (unsigned char *)&srv_sockpath, sizeof(srv_sockpath));
@@ -264,13 +293,7 @@ void init_gcin_im_serv(Window win)
 
   srv_ip_port.port = serv_addr_tcp.sin_port;
   dbg("server port bind to %s:%d\n", inet_ntoa(serv_addr_tcp.sin_addr), port);
-  time_t t;
-  srand(time(&t));
-
-  int i;
-  for(i=0; i < __GCIN_PASSWD_N_; i++) {
-    srv_ip_port.passwd.passwd[i] = (rand()>>2) & 0xff;
-  }
+  fill_random(srv_ip_port.passwd.passwd, __GCIN_PASSWD_N_);
 
   if (listen(im_tcp_sockfd, 5) < 0) {
     perror("cannot listen: ");

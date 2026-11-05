@@ -15,12 +15,12 @@ void get_gcin_im_srv_sock_path(char *outstr, int outstrN)
     disp = ":0.0";
 
   char tdisp[64];
-  strcpy(tdisp, disp);
+  snprintf(tdisp, sizeof(tdisp), "%s", disp);
 
   if (!strchr(disp, ':'))
-      strcat(tdisp, ":0");
+      strncat(tdisp, ":0", sizeof(tdisp) - strlen(tdisp) - 1);
   if (!strchr(disp, '.'))
-      strcat(tdisp, ".0");
+      strncat(tdisp, ".0", sizeof(tdisp) - strlen(tdisp) - 1);
 
   char my_dir[128];
 
@@ -33,6 +33,7 @@ void get_gcin_im_srv_sock_path(char *outstr, int outstrN)
   else {
     if (st.st_uid != my_uid) {
       fprintf(stderr, "please check the permision of dir %s\n", my_dir);
+      outstr[0] = 0;
       return;
     }
   }

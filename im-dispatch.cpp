@@ -17,6 +17,7 @@
 #define DBG 0
 
 #if UNIX
+#define MYREAD_TIMEOUT_USEC (1 * G_USEC_PER_SEC)
 static int myread(int fd, void *buf, int bufN)
 #else
 #if SHARED_MEMORY
@@ -29,16 +30,26 @@ static int myread(HANDLE fd, void *buf, int bufN)
   int ofs=0, toN = bufN;
 
 #if UNIX
+  // This runs on the main loop, so a slow client stalls input for every
+  // application. Bound the whole read, not just the wait for each byte.
+  gint64 deadline = g_get_monotonic_time() + MYREAD_TIMEOUT_USEC;
+
   while (toN) {
     fd_set rfds;
     struct timeval tv;
     int retval;
 
+    gint64 remain = deadline - g_get_monotonic_time();
+    if (remain <= 0) {
+      dbg("read timeout\n");
+      return -1;
+    }
+
     FD_ZERO(&rfds);
     FD_SET(fd, &rfds);
 
-    tv.tv_sec = 5;
-    tv.tv_usec = 0;
+    tv.tv_sec = remain / G_USEC_PER_SEC;
+    tv.tv_usec = remain % G_USEC_PER_SEC;
 
     retval = select(fd+1, &rfds, NULL, NULL, &tv);
 
@@ -53,8 +64,9 @@ static int myread(HANDLE fd, void *buf, int bufN)
       return -1;
     }
 
+    // EOF. Callers must never see a partly filled buffer as a success.
     if (rn==0)
-      break;
+      return ofs ? -1:0;
 
     ofs+=rn;
     toN-=rn;
@@ -626,13 +638,19 @@ cli_down:
         }
 
         // only unix socket, no decrypt
+#if UNIX
+        if (gcin_clients[fd].type != Connection_type_unix)
+          goto cli_down;
+#endif
         char buf[512];
         // message should include '\0'
-        if (len > 0 && len < sizeof(buf)) {
-          if (myread(fd, buf, len)<=0)
-            goto cli_down;
-          message_cb(buf);
-        }
+        if (len <= 0 || len >= (int)sizeof(buf))
+          goto cli_down;
+
+        if (myread(fd, buf, len)<=0)
+          goto cli_down;
+        buf[len] = 0;
+        message_cb(buf);
       }
       break;
 #if WIN32

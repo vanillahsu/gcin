@@ -258,7 +258,7 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
 
     get_gcin_im_srv_sock_path(sock_path, sizeof(sock_path));	     
     dbg("sock %s\n", sock_path);
-	strcpy(serv_addr.sun_path, sock_path);
+	snprintf(serv_addr.sun_path, sizeof(serv_addr.sun_path), "%s", sock_path);
 #ifdef SUN_LEN
 	servlen = SUN_LEN(&serv_addr);
 #else
@@ -370,7 +370,7 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
   }
 
   addr = sock_path;
-  strcpy(serv_addr.sun_path, sock_path);
+  snprintf(serv_addr.sun_path, sizeof(serv_addr.sun_path), "%s", sock_path);
 #ifdef SUN_LEN
   servlen = SUN_LEN(&serv_addr);
 #else

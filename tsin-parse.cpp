@@ -88,7 +88,8 @@ int tsin_parse_recur(int start, TSIN_PARSE *out, short *r_match_phr_N, short *r_
     void *ppp = pp64;
 
 	if ((tsin_hand.tsin_is_gtab && (!(gbuf[start].ch[0] & 0x80)	)) ||  (!tsin_hand.tsin_is_gtab && ( !(tss.chpho[start].ch[0] & 0x80) || (tss.chpho[start].flag & FLAG_CHPHO_STR_ONLY)))) {
-		 if ((tsin_hand.tsin_is_gtab && (gbuf[start+plen-1].ch[0] & 0x80) ) ||  (!tsin_hand.tsin_is_gtab && (tss.chpho[start+plen-1].ch[0] & 0x80) )) {
+		 // plen==1 may be a multi-byte FLAG_CHPHO_STR_ONLY char, which stands alone.
+		 if (plen > 1 && ((tsin_hand.tsin_is_gtab && (gbuf[start+plen-1].ch[0] & 0x80) ) ||  (!tsin_hand.tsin_is_gtab && (tss.chpho[start+plen-1].ch[0] & 0x80) ))) {
 		   dbg("break\n");
 		   break;
 		 }
@@ -96,14 +97,14 @@ int tsin_parse_recur(int start, TSIN_PARSE *out, short *r_match_phr_N, short *r_
 		 maxusecount = 0;
 		 no_match_ch_N = 0;
 		 match_phr_N = 1;
-		 int i;
+		 int i, str_ofs = 0;
 		 if (tsin_hand.tsin_is_gtab) {
 			 for(i=0;i<plen;i++) {
-				 utf8cpy((char *)&pbest[0].str[i], gbuf[start+i].ch);
+				 str_ofs += utf8cpy((char *)pbest[0].str + str_ofs, gbuf[start+i].ch);
 			 }
 		 } else {
 			 for(i=0;i<plen;i++) {
-				 utf8cpy((char *)&pbest[0].str[i], tss.chpho[start+i].cha);
+				 str_ofs += utf8cpy((char *)pbest[0].str + str_ofs, tss.chpho[start+i].cha);
 			 }
 		 }
 		 goto next;
@@ -137,6 +138,9 @@ int tsin_parse_recur(int start, TSIN_PARSE *out, short *r_match_phr_N, short *r_
 	dbg("\n");
 #endif
 	int m_remlen = tsin_parse_len - start;
+	// pp64 holds one phrase; no candidate can compare more keys than that.
+	if (m_remlen > MAX_PHRASE_LEN)
+		m_remlen = MAX_PHRASE_LEN;
 
 
     if (tsin_hand.tsin_is_gtab)

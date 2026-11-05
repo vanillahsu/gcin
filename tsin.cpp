@@ -1270,7 +1270,8 @@ gboolean add_to_tsin_buf(char *str, phokey_t *pho, int len, gboolean str_only)
       }
     }
 
-    ch_pho_cpy(&tss.chpho[tss.c_idx], str, pho, len);
+    int ins_idx = tss.c_idx;
+    ch_pho_cpy(&tss.chpho[ins_idx], str, pho, len);
 
 //    if (tss.c_idx == tss.c_len)
       tss.c_idx +=len;
@@ -1282,10 +1283,10 @@ gboolean add_to_tsin_buf(char *str, phokey_t *pho, int len, gboolean str_only)
 
     prbuf();
 
-    set_fixed_(tss.c_idx, len, str_only);
+    set_fixed_(ins_idx, len, str_only);
 #if 1
     for(i=1;i < len; i++) {
-      tss.chpho[tss.c_idx+i].psta= tss.c_idx;
+      tss.chpho[ins_idx+i].psta= ins_idx;
     }
 #endif
 #if 0

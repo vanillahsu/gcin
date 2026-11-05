@@ -41,7 +41,7 @@ void pho_load()
 #endif
       char sys_file[256], vv[256];
 
-      get_sys_table_file_name(sys_file, pho_tab);
+      get_sys_table_file_name(pho_tab, sys_file);
 #if UNIX
       sprintf(vv,"cp %s %s\n", sys_file, phofname);
       system(vv);

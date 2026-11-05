@@ -484,9 +484,14 @@ void gtab_parse()
 
   init_tsin_table();
 
-  init_cache(ggg.gbufN);
+  // gbuf can outgrow the fixed result arrays used by the parser.
+  int parse_len = ggg.gbufN;
+  if (parse_len > MAX_PH_BF)
+    parse_len = MAX_PH_BF;
 
-  set_tsin_parse_len(ggg.gbufN);
+  init_cache(parse_len);
+
+  set_tsin_parse_len(parse_len);
 
   short smatch_phr_N, sno_match_ch_N;
   tsin_parse_recur(0, out, &smatch_phr_N, &sno_match_ch_N);

@@ -135,7 +135,7 @@ void execute_message(char *message)
 
   icon[0] = text[0] = 0;
 
-  sscanf(message, "%s %s %s %d", head, icon, text, &duration);
+  sscanf(message, "%31s %127s %127s %d", head, icon, text, &duration);
 
   create_win_message(icon, text, duration);
 }
