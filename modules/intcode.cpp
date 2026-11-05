@@ -147,7 +147,7 @@ dispIn:
 
     if (current_intcode==INTCODE_BIG5) {
       u_char ttt[3];
-      ttt[2]=ttt[3]=0;
+      ttt[2]=0;
       ttt[0]=(h2i(inch[0])<<4)+h2i(inch[1]);
       ttt[1]=(h2i(inch[2])<<4)+h2i(inch[3]);
       big5_utf8((char *)ttt, (char *)utf8);
