@@ -56,7 +56,10 @@ QGcinPlatformInputContext::QGcinPlatformInputContext() : gcin_ch(NULL)
    QPlatformNativeInterface *native = QGuiApplication::platformNativeInterface();
     if(!native)
         return;
-    Display *display = static_cast<Display *>(native->nativeResourceForWindow("display", NULL));	
+    // other platforms have their own "display", such as Wayland's wl_display
+    Display *display = NULL;
+    if (QGuiApplication::platformName() == QLatin1String("xcb"))
+      display = static_cast<Display *>(native->nativeResourceForWindow("display", NULL));
     
   if (!(gcin_ch = gcin_im_client_open(display))) {
     perror("cannot open gcin_ch");
@@ -211,6 +214,11 @@ void QGcinPlatformInputContext::cursorMoved()
 	if (x > inputWindow->width() || y > inputWindow->height() || x < 0 || y < 0)
 		return;
 
+	// Qt works in device independent pixels, and the server in those of the screen
+	qreal ratio = inputWindow->devicePixelRatio();
+	x = qRound(x * ratio);
+	y = qRound(y * ratio);
+
   if (gcin_ch && (x !=  last_x || y != last_y)   ) {		 
 	 last_x = x; last_y = y;
 	 dbg("move cursor %d, %d\n", x, y);
@@ -308,6 +316,13 @@ bool QGcinPlatformInputContext::send_key_press(quint32 keysym, quint32 state) {
 	return result;
 }	
 
+static bool is_hidden_text(QObject *input)
+{
+	QInputMethodQueryEvent query(Qt::ImHints);
+	QCoreApplication::sendEvent(input, &query);
+	return Qt::InputMethodHints(query.value(Qt::ImHints).toInt()) & Qt::ImhHiddenText;
+}
+
 bool QGcinPlatformInputContext::filterEvent(const QEvent* event) 
 {
 	dbg("QGcinPlatformInputContext::filterEvent\n");
@@ -329,6 +344,10 @@ bool QGcinPlatformInputContext::filterEvent(const QEvent* event)
         input = qApp->focusObject();
 
         if (!input) 
+			goto ret;
+
+        // a password is typed as it is, and never shown as preedit
+        if (is_hidden_text(input))
 			goto ret;
 			
 		int result;

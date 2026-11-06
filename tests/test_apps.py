@@ -97,6 +97,112 @@ class Apps(GcinTest):
     def test_qt5(self):
         self.qt(5)
 
+    def qt_env(self, ver, **env):
+        plugins = '%s/qt%d' % (PLAIN_PREFIX, ver)
+        if not (os.path.exists('%s/qt%d_app' % (HELPERS, ver)) and glob.glob(plugins + '/platforminputcontexts/*')):
+            self.skipTest('Qt%d module not built' % ver)
+        return dict({'QT_IM_MODULE': 'gcin', 'QT_PLUGIN_PATH': plugins}, **env)
+
+    def password(self, ver):
+        env = self.qt_env(ver, QT_QPA_PLATFORM='xcb', QTAPP_PASSWORD='1')
+        self.assertEqual(self.drive(['%s/qt%d_app' % (HELPERS, ver)], env, ['a', 'b', 'c']), 'abc')
+
+    def test_qt6_password_skips_the_input_method(self):
+        self.password(6)
+
+    def test_qt5_password_skips_the_input_method(self):
+        self.password(5)
+
+    def popup_offset(self, ver, scale):
+        """Where the candidate window opens, relative to the application window."""
+        self.needs('xdotool', 'openbox', 'xwininfo')
+        x = dict(os.environ, DISPLAY=DISPLAY)
+
+        def origin(win):
+            i = subprocess.run(['xwininfo', '-id', win], env=x, capture_output=True, text=True).stdout
+            if 'IsViewable' not in i:
+                return None
+            return tuple(int(n) for n in re.findall(r'Absolute upper-left [XY]:\s+(-?\d+)', i))
+
+        with Daemon(prefix=PLAIN_PREFIX) as d:
+            e = dict(d.env(), LD_LIBRARY_PATH=PLAIN_PREFIX + '/lib/gcin', QTAPP_LOG=d.top + '/app.log',
+                     **self.qt_env(ver, QT_QPA_PLATFORM='xcb', QT_SCALE_FACTOR=scale))
+            for k in SAN_OPTIONS:
+                e.pop(k, None)
+            app = subprocess.Popen(['%s/qt%d_app' % (HELPERS, ver)], env=e, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                time.sleep(3)
+                w = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', '^gcinqt$'], env=x, capture_output=True, text=True).stdout.split()
+                self.assertTrue(w, 'no application window')
+                subprocess.run(['xdotool', 'windowactivate', '--sync', w[-1]], env=x, capture_output=True, timeout=10)
+                time.sleep(0.4)
+                for k in ['e', 'j', 'slash', 'space', 'Down']:
+                    subprocess.run(['xdotool', 'key', '--clearmodifiers', k], env=x, timeout=10)
+                    time.sleep(0.1)
+                time.sleep(0.5)
+                tree = subprocess.run(['xwininfo', '-root', '-tree'], env=x, capture_output=True, text=True).stdout
+                popups = [origin(m) for m in re.findall(r'(0x[0-9a-f]+) "gcin":', tree)]
+                popups = [p for p in popups if p]
+                self.assertTrue(popups, 'no candidate window')
+                base = origin(w[-1])
+                return popups[0][0] - base[0], popups[0][1] - base[1]
+            finally:
+                app.kill()
+                app.wait()
+
+    def popup_scaled(self, ver):
+        self.qt_env(ver)
+        x1, y1 = self.popup_offset(ver, '1')
+        x2, y2 = self.popup_offset(ver, '2')
+        self.assertLess(abs(x2 - 2 * x1), 4, (x1, y1, x2, y2))
+        self.assertLess(abs(y2 - 2 * y1), 4, (x1, y1, x2, y2))
+
+    def test_qt6_popup_follows_the_device_pixel_ratio(self):
+        self.popup_scaled(6)
+
+    def test_qt5_popup_follows_the_device_pixel_ratio(self):
+        self.popup_scaled(5)
+
+    def wayland_outside_a_session(self, ver):
+        # QT_IM_MODULE applies to every application, and sessions started from
+        # a tty do not say XDG_SESSION_TYPE=wayland
+        self.needs('weston')
+        env = self.qt_env(ver, QT_QPA_PLATFORM='wayland', WAYLAND_DISPLAY='gcin-test-wl')
+        with Daemon(prefix=PLAIN_PREFIX) as d:
+            base = d.env()
+            log = d.top + '/app.log'
+            comp = subprocess.Popen(['weston', '--backend=headless-backend.so', '--socket=gcin-test-wl', '--no-config'],
+                                    env=base, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                time.sleep(2)
+                self.assertIsNone(comp.poll(), 'the compositor died')
+                for session in (None, 'tty'):
+                    open(log, 'w').close()
+                    e = dict(base, QTAPP_LOG=log, LD_LIBRARY_PATH=PLAIN_PREFIX + '/lib/gcin', **env)
+                    for k in SAN_OPTIONS:
+                        e.pop(k, None)
+                    if session:
+                        e['XDG_SESSION_TYPE'] = session
+                    app = subprocess.Popen(['%s/qt%d_app' % (HELPERS, ver)], env=e, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    try:
+                        time.sleep(2)
+                        self.assertIsNone(app.poll(), 'the application died with XDG_SESSION_TYPE=%s' % session)
+                        start = open(log, encoding='utf8').read()
+                        if 'platform=wayland' not in start:
+                            self.skipTest('Qt has no Wayland platform here')
+                    finally:
+                        app.kill()
+                        app.wait()
+            finally:
+                comp.kill()
+                comp.wait()
+
+    def test_qt6_on_wayland_outside_a_wayland_session(self):
+        self.wayland_outside_a_session(6)
+
+    def test_qt5_on_wayland_outside_a_wayland_session(self):
+        self.wayland_outside_a_session(5)
+
     def test_xim_root(self):
         self.assertEqual(self.drive([HELPERS + '/xim_client', 'root'], {}, ['ctrl+space'] + KEYS), '工程')
 

@@ -37,6 +37,8 @@ int main(int argc, char **argv)
     w.setWindowTitle("gcinqt");
     auto *l = new QVBoxLayout(&w);
     auto *line = new Line;
+    if (qEnvironmentVariableIsSet("QTAPP_PASSWORD"))
+        line->setEchoMode(QLineEdit::Password);
     auto *text = new QTextEdit;
     l->addWidget(line);
     l->addWidget(text);
