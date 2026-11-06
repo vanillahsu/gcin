@@ -1036,8 +1036,6 @@ gcin client connected to server 172.x.x.x:9999
 </p>
 </li>
 </ol></div>
-<div class="para"><p>如果你因為 install 其他的輸入法把 gcin 的設定弄亂，可以用 root 執行看看
-/usr/share/gcin/script/modify-XIM</p></div>
 <div class="para"><p>tsd2a 新增 "-nousecount" 的參數。由於現在 gcin 會統計詞的使用頻率，dump出來的 file 會有 usecount，如果你要比較兩個詞庫時會造成困擾，這時候就可以用這個參數。</p></div>
 <h3 id="_ctrl_space_gcin">3.22. Ctrl-Space 無法叫出 gcin 的視窗，檢查事項</h3><div style="clear:left"></div>
 <div class="para"><p>一般看 environ variable 的內容可以用 printenv，由於可以設定 environ variable 的地方太多了，用開 terminal 的方式看，不見得一定符合應用程式用的實際值，所以還是直接用 proc file system 最準。</p></div>
@@ -1084,7 +1082,6 @@ gtk2 (gnome) 程式檢查事項。
 <pre><tt>"/usr/lib/gtk-2.0/immodules/im-gcin.so"
 "gcin" "gcin Input Method" "gtk20" "/usr/share/locale" "*"</tt></pre>
 </div></div>
-<div class="para"><p>如果沒有，以 root 執行底下的 script 看看 <em>/usr/share/gcin/script/modify-XIM</em> 。<br /></p></div>
 </li>
 <li>
 <p>

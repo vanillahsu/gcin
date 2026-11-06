@@ -54,7 +54,6 @@ rm -rf $RPM_BUILD_ROOT
 %{_libdir}/gcin/*
 
 %post
-/usr/share/gcin/script/modify-XIM
 ldconfig
 %update_menus
 

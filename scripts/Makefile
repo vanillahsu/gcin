@@ -1,6 +1,6 @@
 include ../config.mak
 
-SCRIPTS=gcin-user-setup modify-XIM utf8-edit gtab.append_prepare html-browser tsin-gtab-import tsin-gtab-edit
+SCRIPTS=gcin-user-setup utf8-edit gtab.append_prepare html-browser tsin-gtab-import tsin-gtab-edit
 
 all:	$(SCRIPTS)
 

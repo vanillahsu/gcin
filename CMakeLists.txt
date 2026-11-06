@@ -466,7 +466,7 @@ endif()
 
 # ---- other files
 install(PROGRAMS
-  scripts/gcin-user-setup scripts/modify-XIM scripts/utf8-edit scripts/gtab.append_prepare
+  scripts/gcin-user-setup scripts/utf8-edit scripts/gtab.append_prepare
   scripts/html-browser scripts/tsin-gtab-import scripts/tsin-gtab-edit
   DESTINATION ${GCIN_SCRIPT_DIR})
 
