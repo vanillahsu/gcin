@@ -108,7 +108,7 @@ static gboolean read_syms()
   syms = NULL; symsN = 0;
 
 
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     char tt[1024];
 
     bzero(tt, sizeof(tt));
@@ -171,8 +171,11 @@ static gboolean read_syms()
   fclose(fp);
 
   idx = 0;
-  syms = pages[idx].syms;
-  symsN = pages[idx].symsN;
+  // an empty table has no pages
+  if (pagesN) {
+    syms = pages[idx].syms;
+    symsN = pages[idx].symsN;
+  }
 
   return TRUE;
 }
@@ -421,12 +424,11 @@ void create_win_sym()
   if (current_method_type() != method_type_PHO && current_method_type() != method_type_TSIN && current_method_type() != method_type_MODULE && !cur_inmd)
     return;
 
-  if (read_syms() || cur_in_method != current_CS->in_method) {
+  if (read_syms() || cur_in_method != current_CS->in_method)
     destory_win();
-  } else {
-    if (!syms)
-      return;
-  }
+
+  if (!syms)
+    return;
 
 
   if (gwin_sym) {

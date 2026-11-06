@@ -86,7 +86,7 @@ void load_phrase(char *fname, time_t *modtime, struct keystruc *tr, int trN)
 //  dbg("load succcc %s\n", fname);
   skip_utf8_sigature(fp);
 
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     int i,j;
     char str[512];
 

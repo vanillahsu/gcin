@@ -22,7 +22,7 @@ int main(int argc, char **argv)
   if ((fp=fopen(fnamein, "r"))==NULL)
     p_err("cannot open %s", fnamein);
 
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     char tt[128];
 
     if (pinjuN >= 1024)

@@ -49,7 +49,7 @@ void del_nl_spc(char *s)
 
 void get_line(char *tt)
 {
-  while (!feof(fr)) {
+  while (!feof(fr) && !ferror(fr)) {
     myfgets((char *)tt, 512, fr);
     lineno++;
 
@@ -280,7 +280,7 @@ int main(int argc, char **argv)
   skip_utf8_sigature(fr);
 
   puts("char def");
-  while (!feof(fr)) {
+  while (!feof(fr) && !ferror(fr)) {
     int len;
     u_int64_t kk;
     int k;

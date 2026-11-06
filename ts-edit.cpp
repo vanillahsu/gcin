@@ -174,7 +174,7 @@ void load_ts_phrase()
 	  en_str = TRUE;
 	}
 
-    if (clen > MAX_PHRASE_LEN * 2) {
+    if (clen > MAX_PHRASE_LEN) {
       box_warn("bad tsin db clen %d > MAX_PHRASE_LEN %d  ph_key_sz:%d\n", clen, MAX_PHRASE_LEN, ts->ph_key_sz);
       break;
     }

@@ -50,7 +50,7 @@ void del_nl_spc(char *s)
 
 void get_line()
 {
-  while (!feof(fr)) {
+  while (!feof(fr) && !ferror(fr)) {
     bzero(tt, sizeof(tt));
     myfgets(tt, sizeof(tt), fr);
     lineno++;
@@ -166,9 +166,9 @@ void byte_swap(char *a, char *b)
 int main(int argc, char **argv)
 {
   int i;
-  char fname[64];
-  char fname_cin[64];
-  char fname_tab[64];
+  char fname[512];
+  char fname_cin[512];
+  char fname_tab[512];
   char *cmd, *arg;
   struct TableHead th;
   int KeyNum;
@@ -191,12 +191,9 @@ int main(int argc, char **argv)
 
   if (argc<=1) {
           printf("Enter table file name [.cin] : ");
-          scanf("%63s", fname);
-  } else {
-    if (strlen(argv[1]) > sizeof(fname) - 1)
-      p_err("file name too long: %s", argv[1]);
-    strcpy(fname,argv[1]);
-  }
+          scanf("%500s", fname);
+  } else
+    fname[0]=0;
 
 
   for(i=1; i < argc;) {
@@ -206,8 +203,11 @@ int main(int argc, char **argv)
     if (!strcmp(argv[i], "-android")) {
 		for_android = TRUE;
         i++;
-    } else
+    } else {
+      if (strlen(argv[i]) > 500)
+        p_err("file name too long: %s", argv[i]);
       strcpy(fname, argv[i++]);
+    }
   }
 
 
@@ -418,7 +418,7 @@ int main(int argc, char **argv)
   gboolean key64 = FALSE;
   int max_key_len = 0;
 
-  while (!feof(fr)) {
+  while (!feof(fr) && !ferror(fr)) {
     int len;
 
     cmd_arg(&cmd,&arg);
@@ -468,7 +468,7 @@ int main(int argc, char **argv)
 
   puts("char def");
   chno=0;
-  while (!feof(fr)) {
+  while (!feof(fr) && !ferror(fr)) {
     int len;
     u_int64_t kk;
     int k;

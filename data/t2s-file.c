@@ -43,8 +43,10 @@ int main()
   char *fname="t2s-file.table";
   FILE *fp=fopen(fname, "r");
 
-  if (!fp)
-    dbg("cannot open %s", fname);
+  if (!fp) {
+    fprintf(stderr, "cannot open %s\n", fname);
+    exit(1);
+  }
 
   while (!feof(fp)) {
     char tt[128];

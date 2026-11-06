@@ -128,7 +128,7 @@ static MITEM mitems_state[] = {
 
 static void strip_png(char *s, char *t, int tN)
 {
-	g_strlcpy(t, s, tN);
+	g_strlcpy(t, s ? s : "", tN);
 	char *p = strchr(t, '.');
 	if (p)
 		*p=0;

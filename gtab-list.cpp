@@ -77,6 +77,9 @@ void load_gtab_list(gboolean skip_disabled)
 
   dbg("load_gtab_list %s\n", ttt);
 
+  gboolean is_user_list = strncmp(ttt, TableDir, strlen(TableDir));
+
+again:
   skip_utf8_sigature(fp);
 
 
@@ -89,7 +92,7 @@ void load_gtab_list(gboolean skip_disabled)
   if (def_file)
     def_file++;
 
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     char line[256];
     char name_ar[32], *name=name_ar;
     char key[32];
@@ -191,13 +194,33 @@ void load_gtab_list(gboolean skip_disabled)
 
     pinmd->cname = strdup(name);
 
-    if (icon[0])
+    // callers build paths and "en-<icon>" names in small fixed buffers
+    if (strlen(icon) > 28)
+      fprintf(stderr, "gcin: gtab.list: icon name too long: %s\n", icon);
+    else
+    if (icon[0] && strcmp(icon, "-"))
       pinmd->icon = strdup(icon);
 
     if (phrase_txt[0] && phrase_txt[0]!='-')
       pinmd->phrase_txt = strdup(phrase_txt);
   }
   fclose(fp);
+
+  // the rest of gcin assumes at least one input method
+  if (!inmdN) {
+    if (!is_user_list)
+      p_err("%s has no usable input method", ttt);
+
+    fprintf(stderr, "gcin: %s has no usable input method, using the system list\n", ttt);
+    is_user_list = FALSE;
+    get_sys_table_file_name(gtab_list, ttt);
+    if ((fp=fopen(ttt, "rb"))==NULL)
+      p_err("cannot open %s", ttt);
+    goto again;
+  }
+
+  if (default_input_method >= inmdN)
+    default_input_method = 0;
 
 }
 

@@ -35,7 +35,7 @@ int pho_play(phokey_t key)
   char *ph = phokey_to_str2(key, 1);
 
   static char tt[128];
-  sprintf(tt, GCIN_OGG_DIR"/%s/%s", ph, phonetic_speak_sel);
+  snprintf(tt, sizeof(tt), GCIN_OGG_DIR"/%s/%s", ph, phonetic_speak_sel);
   last_time = t;
 
   if (pid = fork()) {

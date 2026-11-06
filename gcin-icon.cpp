@@ -16,7 +16,7 @@ void get_icon_path(char *iconame, char fname[])
 {
   char uu[128];
 #if UNIX
-  sprintf(uu, "icons/%s", iconame);
+  snprintf(uu, sizeof(uu), "icons/%s", iconame);
 #else
   sprintf(uu, "icons\\%s", iconame);
 #endif

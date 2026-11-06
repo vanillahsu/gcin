@@ -20,12 +20,12 @@ int main(int argc, char **argv)
   strcpy(text, "-");
   strcpy(icon, "-");
 
-  for(i=1; i < argc; i+=2) {
+  for(i=1; i + 1 < argc; i+=2) {
     if (!strcmp(argv[i], "-icon")) {
-      strcpy(icon, argv[i+1]);
+      snprintf(icon, sizeof(icon), "%s", argv[i+1]);
     } else
     if (!strcmp(argv[i], "-text")) {
-      strcpy(text, argv[i+1]);
+      snprintf(text, sizeof(text), "%s", argv[i+1]);
     } else
     if (!strcmp(argv[i], "-duration")) {
       duration = atoi(argv[i+1]);
@@ -36,7 +36,7 @@ int main(int argc, char **argv)
 
   char message[512];
 
-  sprintf(message, "#gcin_message %s %s %d", icon, text, duration);
+  snprintf(message, sizeof(message), "#gcin_message %s %s %d", icon, text, duration);
 
 
   gdk_init(NULL, NULL);

@@ -210,7 +210,7 @@ static void save_gtab_list()
       continue;
 
     char *file = pinmd->filename;
-    char *icon = pinmd->icon;
+    char *icon = pinmd->icon ? pinmd->icon : "-";
     char *disabled = pinmd->disabled?"!":"";
 
     if (pinmd->phrase_txt)

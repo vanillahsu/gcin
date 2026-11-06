@@ -277,7 +277,7 @@ int main(int argc, char **argv)
   }
 
 
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     int i;
     usecount_t usecount=0;
 #if 0

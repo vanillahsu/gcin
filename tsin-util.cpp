@@ -182,6 +182,9 @@ gboolean load_tsin_db_ex(TSIN_HANDLE *ptsin_hand, char *infname, gboolean read_o
   char *fmod = read_only?"rb":"rb+";
 //  dbg("cur %s %s\n", infname, current_tsin_fname);
 
+  if (strlen(infname) > sizeof(tsidxfname) - 5)
+    p_err("file name too long: %s", infname);
+
   strcpy(tsidxfname, infname);
   strcat(tsidxfname, ".idx");
 

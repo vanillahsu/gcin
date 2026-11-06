@@ -88,7 +88,7 @@ int main(int argc, char **argv)
 //  strcpy(phkb.selkey, s);
 //  phkb.selkeyN = strlen(s);
 
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     s[0]=0;
     fgets(s,sizeof(s),fp);
     len=strlen(s);

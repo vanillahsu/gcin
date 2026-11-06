@@ -448,7 +448,7 @@ int main(int argc, char **argv)
   
   fofs = ftell(fp);
 
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     usecount_t usecount=0;
     lineCnt++;
 
@@ -460,7 +460,7 @@ int main(int argc, char **argv)
     if (strstr(s, TSIN_GTAB_KEY) || strstr(s, TSIN_EN_WORD_KEY))
       continue;
 
-    if (s[len-1]=='\n')
+    if (len && s[len-1]=='\n')
       s[--len]=0;
 
     if (len==0) {
@@ -480,6 +480,8 @@ int main(int argc, char **argv)
 	textArr[textArrN++]=strdup(s);
   }
   dbg("textArrN %d\n", textArrN);
+  if (!textArrN)
+    p_err("%s: no phrases", argv[1]);
   qsort(textArr, textArrN, sizeof(char *), qcmp_strcmp);
   int ntextArrN=1;
   for(int i=1;i<textArrN;i++)
@@ -514,7 +516,7 @@ int main(int argc, char **argv)
 
   fseek(fp, fofs, SEEK_SET);
   phcount=ofs=0;
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     usecount_t usecount=0;
 
     lineCnt++;
@@ -527,7 +529,7 @@ int main(int argc, char **argv)
     if (strstr(s, TSIN_GTAB_KEY) || strstr(s, TSIN_EN_WORD_KEY))
       continue;
 
-    if (s[len-1]=='\n')
+    if (len && s[len-1]=='\n')
       s[--len]=0;
 
     if (len==0) {

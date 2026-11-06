@@ -252,7 +252,7 @@ int main(int argc, char **argv)
   phokey_t *phbuf = (phokey_t *)phbuf64;
   u_int *phbuf32 = (u_int *)phbuf64;
   
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     gboolean is_deleted = FALSE;
 	clen = 0;
     if (fread(&clen,1,1,fp) <= 0)

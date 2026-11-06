@@ -324,7 +324,7 @@ int main(int argc, char **argv)
 		continue;
 	  }
 	
-	  while (!feof(fiuc)) {		  
+	  while (!feof(fiuc) && !ferror(fiuc)) {		  
 		  char *p = fgets(s, sizeof(s), fiuc);
 #define MCH 20
 		  char ph[CH_SZ*MCH+1];
@@ -392,7 +392,7 @@ int main(int argc, char **argv)
     outfile = argv[2];
 
     len=strlen((char *)s);
-    if (s[len-1]=='\n')
+    if (len && s[len-1]=='\n')
       s[--len]=0;
     char aa[128];
     keymap[0]=' ';
@@ -461,7 +461,7 @@ int main(int argc, char **argv)
   dbg("phsz: %d\n", phsz);
 
   phcount=ofs=0;
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     usecount_t usecount=0;
 
     lineCnt++;
@@ -657,7 +657,8 @@ int main(int argc, char **argv)
 
   puts("Sorting ....");
 
-  qsort(phidx,phcount, sizeof(phidx[0]), qcmp);
+  if (phcount)
+    qsort(phidx,phcount, sizeof(phidx[0]), qcmp);
 
   if (!(sf=(u_char *)malloc(bfsize))) {
     puts("malloc err");

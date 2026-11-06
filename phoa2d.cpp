@@ -64,7 +64,7 @@ int main(int argc, char **argv)
     p_err("cannot open %s\n", fname);
 
 
-  while (!feof(fp)) {
+  while (!feof(fp) && !ferror(fp)) {
     s[0]=0;
     myfgets(s,sizeof(s),fp);
     int len=strlen(s);
@@ -203,7 +203,8 @@ int main(int argc, char **argv)
   fwrite(pho_idx, sizeof(PHO_IDX), pho_idxN, fp);
   fwrite(pho_items, sizeof(PHO_ITEM), pho_itemsN, fp);
 
-  fwrite(phrase_area, 1, phrase_area_N, fp);
+  if (phrase_area_N)
+    fwrite(phrase_area, 1, phrase_area_N, fp);
 
   fclose(fp);
 
