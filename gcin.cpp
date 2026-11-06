@@ -293,7 +293,9 @@ static void reload_data()
   toggle_im_enabled();
   toggle_im_enabled();
 
+#if TRAY_ENABLED
   update_item_active_all();
+#endif
 #if USE_GCB
   gcb_main();
 #endif
@@ -372,7 +374,9 @@ void message_cb(char *message)
    } else
    if (!strcmp(message, GB_OUTPUT_TOGGLE)) {
      cb_trad_sim_toggle();
+#if TRAY_ENABLED
      update_item_active_all();
+#endif
    } else
    if (!strcmp(message, KBM_TOGGLE)) {
      kbm_toggle();
@@ -447,7 +451,7 @@ void do_exit()
 #endif
   free_gtab();
   free_phrase();
-#if UNIX
+#if UNIX && USE_GCB
   free_gcb();
 #endif
 #if 1
@@ -456,7 +460,7 @@ void do_exit()
   destroy_win_gtab();
 #endif
 
-#if 1
+#if TRAY_ENABLED
   destroy_tray_win32();
 #endif
   gtk_main_quit();

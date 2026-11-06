@@ -57,9 +57,7 @@ int gcin_inner_frame;
 char *gcin_font_name, *gcin_win_color_fg, *gcin_win_color_bg;
 int destroy_window;
 
-#if TRAY_ENABLED
 int gcin_status_tray;
-#endif
 
 int pho_hide_row2, pho_in_row1;
 #if USE_GCB

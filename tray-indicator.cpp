@@ -91,7 +91,9 @@ static MITEM mitems_main[] = {
 	  GTK_STOCK_PREFERENCES
 #endif	  
 	  , exec_gcin_setup_},
+#if USE_GCB
   {"gcb(剪貼區暫存)", NULL, cb_tog_gcb, &gcb_enabled},
+#endif
   {"重新執行gcin", 
 #if GTK_CHECK_VERSION(3,10,0)
 	NULL

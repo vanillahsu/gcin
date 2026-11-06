@@ -738,6 +738,10 @@ void disp_tray_icon()
 #endif
 #endif
 }
+#else
+void disp_tray_icon()
+{
+}
 #endif
 
 void disp_im_half_full()

@@ -8,6 +8,7 @@ static gboolean timeout_destroy_window(GtkWidget *win)
 
 #if !TRAY_ENABLED
 GdkWindow *tray_da_win;
+GtkStatusIcon *icon_main;
 #endif
 extern GdkWindow *tray_da_win;
 extern GtkStatusIcon *icon_main;

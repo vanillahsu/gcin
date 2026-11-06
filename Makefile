@@ -72,10 +72,8 @@ ifeq ($(USE_I18N),Y)
 CFLAGS += -DGCIN_i18n_message=1
 endif
 
-ifeq ($(USE_TSIN),Y)
 CFLAGS += -DUSE_TSIN=1
 OBJS += $(gcin_tsin_o)
-endif
 
 ifeq ($(USE_GCB),Y)
 CFLAGS += -DUSE_GCB=1

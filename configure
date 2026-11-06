@@ -7,7 +7,6 @@ if [ "$1" = "-h" -o "$1" = "--help" -o "$1" = "-help" ]; then
     echo "  --prefix=dir_name : install prefix(e.g. /usr)"
     echo "  --use_tray=N   : disable system tray"
     echo "  --use_i18n=Y   : enable i18n"
-    echo "  --use_tsin=N   : disable Tsin input method"
     echo "  --use_anthy=N  : disable Anthy input method"
 #    echo "  --use_chewing=N: disable Chewing input method"
     echo "  --use_gcb=N    : disable gcb (gtk copy-paste buffer)"
@@ -52,7 +51,6 @@ prefix="/usr/local"
 use_xim='Y'
 use_tray='Y'
 use_i18n='N'
-use_tsin='Y'
 use_gcb='Y'
 use_anthy='Y'
 #use_chewing='Y'
@@ -76,8 +74,6 @@ for opt do
   --use_tray=*) use_tray=`echo $opt | cut -d '=' -f 2`
   ;;
   --use_i18n=*) use_i18n=`echo $opt | cut -d '=' -f 2`
-  ;;
-  --use_tsin=*) use_tsin=`echo $opt | cut -d '=' -f 2`
   ;;
   --use_gcb=*) use_gcb=`echo $opt | cut -d '=' -f 2`
   ;;
@@ -186,6 +182,12 @@ else
   echo "found."
 fi
 
+
+# the indicator is a kind of tray
+if [ "$use_tray" = 'N' ]; then
+  USE_INDICATOR=N
+  USE_AY_INDICATOR=N
+fi
 
 echo -n ".... Testing anthy    :  "
 USE_ANTHY=`pkg-config --libs anthy`
@@ -487,7 +489,6 @@ echo "MAC_OS=$MAC_OS" >> config.mak
 echo "SO_FLAGS=$SO_FLAGS" >> config.mak
 echo "USE_TRAY=$use_tray" >> config.mak
 echo "USE_I18N=$use_i18n" >> config.mak
-echo "USE_TSIN=$use_tsin" >> config.mak
 echo "USE_ANTHY=$USE_ANTHY" >> config.mak
 echo "USE_CHEWING=$USE_CHEWING" >> config.mak
 echo "USE_INDICATOR=$USE_INDICATOR" >> config.mak
