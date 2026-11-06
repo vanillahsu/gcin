@@ -33,6 +33,8 @@ H=$DIR/helpers
 mkdir -p "$H"
 LIB=$PLAIN/lib/gcin
 gcc -std=gnu99 -w -I"$SRC/im-client" -o "$H/client_probe" "$SRC/tests/helpers/client_probe.c" -L"$LIB" -lgcin-im-client -lX11 -Wl,-rpath,"$LIB" || exit 2
+gcc -std=gnu99 -g -w -fsanitize=address,undefined -I"$SRC/im-client" -include X11/Xlib.h -o "$H/client_fuzz" "$SRC/tests/helpers/client_fuzz.c" \
+  -L"$DIR/asan-install/lib/gcin" -lgcin-im-client -lX11 -Wl,-rpath,"$DIR/asan-install/lib/gcin" || exit 2
 gcc -std=gnu99 -w -o "$H/xim_client" "$SRC/tests/helpers/xim_client.c" -lX11 || exit 2
 for v in 3 2; do
   if pkg-config --exists gtk+-$v.0; then

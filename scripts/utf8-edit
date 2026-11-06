@@ -19,5 +19,5 @@ if [ "$UTF8ED" = "gvim" ]; then
 fi
 
 if [ -n "$UTF8ED" ]; then
-  $UTF8ED $1
+  $UTF8ED "$1"
 fi

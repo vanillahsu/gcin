@@ -139,17 +139,15 @@ static gboolean cb_gtab_edit_append( GtkWidget *widget,
 
   char append_fname[128];
 #if UNIX
-  sprintf(append_fname, "~/.gcin/%s.append", fname);
+  snprintf(append_fname, sizeof(append_fname), "%s.append", fname);
+  char user_fname[512];
+  get_gcin_user_fname(append_fname, user_fname);
 
-  char prepare[128];
-  sprintf(prepare, GCIN_SCRIPT_DIR"/gtab.append_prepare %s", append_fname);
-  system(prepare);
+  char *prepare[] = {GCIN_SCRIPT_DIR"/gtab.append_prepare", user_fname, NULL};
+  gcin_spawn_wait(prepare, FALSE);
 
-  char exec[128];
-
-  sprintf(exec, "%s %s", utf8_edit, append_fname);
-  dbg("exec %s\n", exec);
-  system(exec);
+  char *edit[] = {utf8_edit, user_fname, NULL};
+  gcin_spawn_wait(edit, FALSE);
 #else
   strcat(strcpy(append_fname, fname), ".append");
   char user_fname[512];

@@ -35,7 +35,9 @@ inline void *GDK_DISPLAY() { return NULL;}
 #pragma execution_character_set("utf-8")
 #else
 typedef char unich_t;
-void unix_exec(char *fmt,...);
+void unix_exec(char *prog,...);
+void gcin_spawn_wait(char **argv, int no_dialog);
+int gcin_copy_file(char *from, char *to);
 #define _L(x) x
 #include <X11/Xlib.h>
 #include <X11/Xlocale.h>

@@ -48,12 +48,12 @@ gboolean init_tsin_table_fname(INMD *p, char *fname)
     if (p->phrase_txt) {
       char phrase_txt[512];
       get_gcin_user_or_sys_fname(p->phrase_txt, phrase_txt);
-      unix_exec(GCIN_BIN_DIR"/txt2gtab-phrase %s %s %s", phrase_txt, gtabfname, gtab_phrase_src);     
+      unix_exec("txt2gtab-phrase", phrase_txt, gtabfname, gtab_phrase_src, NULL);     
     } else {
-      unix_exec(GCIN_BIN_DIR"/tsin2gtab-phrase %s %s", gtabfname, gtab_phrase_src);
+      unix_exec("tsin2gtab-phrase", gtabfname, gtab_phrase_src, NULL);
     }
         
-    unix_exec(GCIN_BIN_DIR"/tsa2d32 %s %s", gtab_phrase_src, fname);
+    unix_exec("tsa2d32", gtab_phrase_src, fname, NULL);
 #else
     if (p->phrase_txt) {
       char phrase_txt[512];

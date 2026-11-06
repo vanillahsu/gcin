@@ -24,6 +24,9 @@ void init_TableDir()
 {
   char *dname;
   if ((dname=getenv("GCIN_TABLE_DIR"))) {
+    // callers keep "<dir>/<table>" in path buffers of 128 bytes or more
+    if (strlen(dname) > 80)
+      p_err("GCIN_TABLE_DIR is longer than 80 characters");
     TableDir = dname;
     return;
   }

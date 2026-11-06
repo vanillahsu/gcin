@@ -232,7 +232,7 @@ int main(int argc, char **argv)
   itN = th.DefC;
 
   bzero(keymap, sizeof(keymap));
-  if (th.KeyS <= 0 || th.KeyS > 128)
+  if (th.KeyS <= 0 || th.KeyS > 128 || th.DefC < 0 || th.DefC > MAX_K)
     p_err("%s: bad table header", infile);
   fread(keymap, 1, th.KeyS, fr);
   fread(kname, CH_SZ, th.KeyS, fr);

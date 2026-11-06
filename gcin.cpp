@@ -548,9 +548,7 @@ int main(int argc, char **argv)
    putenv("PANGO_WIN32_NO_UNISCRIBE=1");
 #else
    // restarting gcin may invoke gcin at USB disk, cannot umount
-   struct passwd *pw = getpwuid(getuid());
-   char *homedir = pw->pw_dir;
-   chdir(homedir);
+   chdir(g_get_home_dir());
 #endif
 
   char *destroy = getenv("GCIN_DESTROY_WINDOW");

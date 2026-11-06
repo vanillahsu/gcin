@@ -155,7 +155,7 @@ class Tools(GcinTest):
         def make(r):
             open(self.dir + '/a.gtab', 'wb').write(binary_mutate(base, r))
             return ['a.gtab', 'o']
-        self.fuzz('tsin2gtab-phrase', make, 25)
+        self.fuzz('tsin2gtab-phrase', make, 80)
 
     def test_arguments(self):
         """Every installed tool with long, missing and hostile arguments."""

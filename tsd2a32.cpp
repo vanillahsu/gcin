@@ -442,7 +442,7 @@ stop:
 
 #if UNIX
     putenv("GCIN_NO_RELOAD=");
-    unix_exec(GCIN_BIN_DIR"/tsa2d32 %s %s", fname_out, fname_out_save);
+    unix_exec("tsa2d32", fname_out, fname_out_save, NULL);
 #else
     _putenv("GCIN_NO_RELOAD=Y");
     win32exec_va("tsa2d32", fname_out, fname_out_save, NULL);

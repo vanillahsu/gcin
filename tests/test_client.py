@@ -1,4 +1,5 @@
 """The client library inside an application, with the server in trouble."""
+import threading
 from harness import *
 
 PROBE = HELPERS + '/client_probe'
@@ -52,3 +53,79 @@ class ClientLibrary(GcinTest):
         finally:
             os.rename(binary + '.moved', binary)
 
+
+
+class HostileServer(GcinTest):
+    """The client library runs inside applications, so a bad reply must only cost the connection."""
+
+    def serve(self, path, r):
+        s = socket.socket(socket.AF_UNIX)
+        s.bind(path)
+        s.listen(5)
+        s.settimeout(1)
+        stop = []
+
+        def reply(c):
+            k = r.random()
+            if k < .15:
+                c.sendall(bytes(r.randrange(256) for _ in range(r.randint(1, 64))))
+            elif k < .45:
+                n = r.choice([0, 1, 5, 100, 1000, 65536, 0x7fffffff, 0xffffffff, 0x80000000])
+                body = bytes(r.randrange(256) for _ in range(r.choice([0, 1, 8, 50, 300])))
+                c.sendall(struct.pack('<II', r.getrandbits(8), n) + body)
+            elif k < .75:   # shaped like a preedit reply
+                c.sendall(struct.pack('<i', r.choice([0, 1, 5, 200, 5000, -1, 0x7fffffff])) +
+                          b'\xe5' * r.choice([0, 1, 5, 50]) +
+                          struct.pack('<i', r.choice([0, 1, 10, 63, 64, 65, 1000, -1, 0x7fffffff])) +
+                          bytes(r.choice([0, 8, 16, 800])) +
+                          struct.pack('<ii', r.getrandbits(31), r.getrandbits(31)))
+            elif k < .9:
+                c.sendall(struct.pack('<II', 0, 3) + b'\xff\xfe\xfd')
+            else:
+                raise OSError
+
+        def run():
+            while not stop:
+                try:
+                    c, _ = s.accept()
+                except OSError:
+                    continue
+                c.settimeout(0.2)
+                try:
+                    while not stop:
+                        try:
+                            if not c.recv(4096):
+                                break
+                        except socket.timeout:
+                            pass
+                        reply(c)
+                except OSError:
+                    pass
+                c.close()
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        return s, stop, t
+
+    def test_bad_replies(self):
+        path = HELPERS + '/client_fuzz'
+        self.assertTrue(os.path.exists(path))
+        for i in range(scaled(8)):
+            with self.subTest(seed=i):
+                top = tempfile.mkdtemp(prefix='gcin-')
+                run = top + '/run'
+                os.makedirs(run + '/gcin', mode=0o700)
+                os.chmod(run, 0o700)
+                sock = '%s/gcin/socket-%s-gcin' % (run, DISPLAY if '.' in DISPLAY else DISPLAY + '.0')
+                s, stop, t = self.serve(sock, random.Random(i))
+                env = dict(os.environ, HOME=top, XDG_RUNTIME_DIR=run, XDG_SESSION_TYPE='wayland',
+                           GCIN_IM_CLIENT_NO_AUTO_EXEC='1', LD_LIBRARY_PATH=ASAN_PREFIX + '/lib/gcin', **SAN_OPTIONS)
+                try:
+                    p = subprocess.run([path, '5'], env=env, capture_output=True, timeout=170)
+                finally:
+                    stop.append(1)
+                    s.close()
+                    t.join(2)
+                rep = sanitizer_report(p.stderr.decode('utf8', 'replace'))
+                self.assertIsNone(rep)
+                self.assertEqual(p.returncode, 0)
+                shutil.rmtree(top, ignore_errors=True)

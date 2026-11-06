@@ -21,10 +21,11 @@ The easiest way to get the dependencies is the container, which has no network:
 | `test_typing` | text that must come out right |
 | `test_protocol` | misbehaving clients on the daemon's socket |
 | `test_keys` | random keys in every input method, including other keyboard layouts |
-| `test_files` | damaged, oversized, empty and missing user files; bad settings |
+| `test_files` | damaged, oversized, empty and missing user files; bad settings; damaged binary tables |
 | `test_reload` | settings reloaded while typing, and input method lists that change |
 | `test_tools` | table converters and command line tools on bad input |
-| `test_client` | the client library when the server stops, dies or is not installed |
+| `test_client` | the client library when the server stops, dies, is not installed or sends bad replies |
+| `test_env` | unusual environments: shell characters in `HOME`, no passwd entry, long variables, TCP |
 | `test_socket` | where the socket lives, and hostile directories |
 | `test_xim` | damaged packets on the XIM transport (needs python3-xlib) |
 | `test_apps` | real GTK, Qt and XIM applications typing through the modules |

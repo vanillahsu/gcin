@@ -14,11 +14,8 @@ dbg("html_browser %s\n", fname);
   return r;
 #else
 #if 1
-  static char html_browse[]=GCIN_SCRIPT_DIR"/html-browser";
-  char tt[256];
-  sprintf(tt, "%s %s", html_browse, fname);
-  dbg("%s\n", tt);
-  return system(tt);
+  char *argv[] = {GCIN_SCRIPT_DIR"/html-browser", fname, NULL};
+  return g_spawn_async(NULL, argv, NULL, (GSpawnFlags)0, NULL, NULL, NULL, NULL) ? 0 : -1;
 #else
   GError *error;
   error = NULL;

@@ -469,8 +469,8 @@ if (b_contrib) {
   fflush(ts->fph);
 
 #if UNIX
-  unix_exec(GCIN_BIN_DIR"/tsd2a32 %s -o tsin.tmp", ts->tsin_fname);
-  unix_exec(GCIN_BIN_DIR"/tsa2d32 tsin.tmp %s", ts->tsin_fname);
+  unix_exec("tsd2a32", ts->tsin_fname, "-o", "tsin.tmp", NULL);
+  unix_exec("tsa2d32", "tsin.tmp", ts->tsin_fname, NULL);
 #else
   win32exec_va("tsd2a32", ts->tsin_fname, "-o", "tsin.tmp", NULL);
   win32exec_va("tsa2d32", "tsin.tmp",  ts->tsin_fname, NULL);
@@ -605,7 +605,7 @@ static void gen_bin(char *name, char *full_src, char *minus)
     dbg("%s %s\n", name, full_src);
 #if UNIX
     putenv("GCIN_NO_RELOAD=");
-    unix_exec(GCIN_BIN_DIR"/tsa2d32 %s %s", src, name);
+    unix_exec("tsa2d32", src, name, NULL);
 #else
     _putenv("GCIN_NO_RELOAD=Y");
     win32exec_va("tsa2d32", src, name, NULL);
@@ -642,9 +642,32 @@ void load_tsin_contrib(gboolean is_en, char *private_phrases, char *contributed_
   get_gcin_user_fname(get_tag(), ts_user_fname);
 
 #if UNIX
-  char *en_arg = is_en?"-e":"";
-  unix_exec(GCIN_BIN_DIR"/tsd2a32 %s -b -minus %s -o %s%s%s%s", ts_user_fname,
-    sys_tsfname, contrib_temp, minus_priv, minus_contributed, minus_downloaded);
+  char *argv[16];
+  int argc=0;
+
+  argv[argc++]=GCIN_BIN_DIR"/tsd2a32";
+  argv[argc++]=ts_user_fname;
+  argv[argc++]="-b";
+  argv[argc++]="-minus";
+  argv[argc++]=sys_tsfname;
+  argv[argc++]="-o";
+  argv[argc++]=contrib_temp;
+
+  if (minus_priv[0]) {
+    argv[argc++]="-minus";
+    argv[argc++]=private_phrases;
+  }
+  if (minus_contributed[0]) {
+    argv[argc++]="-minus";
+    argv[argc++]=contributed_phrases;
+  }
+  if (minus_downloaded[0]) {
+    argv[argc++]="-minus";
+    argv[argc++]=downloaded_phrases;
+  }
+  argv[argc]=NULL;
+
+  gcin_spawn_wait(argv, FALSE);
 #else
   char *argv[32];
   int argc=0;

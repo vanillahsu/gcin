@@ -4,6 +4,18 @@
 #include <limits.h>
 #endif
 
+#if UNIX
+int gcin_copy_file(char *from, char *to)
+{
+  char *data = NULL;
+  gsize len = 0;
+  gboolean ok = g_file_get_contents(from, &data, &len, NULL) &&
+                g_file_set_contents(to, data, len, NULL);
+  g_free(data);
+  return ok;
+}
+#endif
+
 void update_table_file(char *name, int version)
 {
 #if UNIX
@@ -27,10 +39,15 @@ void update_table_file(char *name, int version)
       return;
   }
 
-  char cmd[6*PATH_MAX];
-  snprintf(cmd, sizeof(cmd), "mv -f %s %s.old && cp %s %s && echo %d > %s", fname_user, fname_user,
-      fname_sys, fname_user, version, fname_version);
-  dbg("exec %s\n", cmd);
-  system(cmd);
+  char fname_old[PATH_MAX + 8];
+  snprintf(fname_old, sizeof(fname_old), "%s.old", fname_user);
+
+  if (rename(fname_user, fname_old) || !gcin_copy_file(fname_sys, fname_user))
+    return;
+
+  if ((fp=fopen(fname_version, "w"))) {
+    fprintf(fp, "%d\n", version);
+    fclose(fp);
+  }
 #endif
 }

@@ -108,6 +108,30 @@ class Files(GcinTest):
                 self.check('icon %s, tray style %s' % (label, tray), conf={'gcin-win32-icon': tray},
                            gtab_list='\n'.join(m % icon for m in methods) + '\n')
 
+    def test_damaged_binary_tables(self):
+        from test_tools import binary_mutate
+        table = ASAN_PREFIX + '/share/gcin/table/'
+        rk = [ord(x) for x in 'abcdefghijklmnopqrstuvwxyz1234567890 ,./;'] + [ENTER, 0xff08, ESC]
+        for name, im, conf in (('cj.gtab', '1', {}), ('cj5.gtab', '2', {}), ('symbols.gtab', ',', {}), ('tsin32', '6', {}),
+                               ('tsin32.idx', '6', {}), ('pho.tab2', '3', {}),
+                               ('en-american', '6', {'en-pre-select': '1', 'gcin-eng-phrase-enabled': '1'}),
+                               ('hsu.kbm', '6', {'phonetic-keyboard2': 'hsu asdfghjkl 1 1'}),
+                               ('pin-juyin.xlt', '6', {'phonetic-keyboard2': 'pinyin 1234567890 1 1'})):
+            data = open(table + name, 'rb').read()
+            for i in range(scaled(5)):
+                def setup(d, name=name, i=i):
+                    open('%s/.gcin/%s' % (d.home, name), 'wb').write(binary_mutate(data, random.Random('%s%d' % (name, i))))
+                with self.subTest('%s %d' % (name, i)):
+                    with Daemon(conf=conf, setup=setup) as d:
+                        try:
+                            c = Client(d, timeout=15)
+                            c.switch(im)
+                            for k in random.Random(i).choices(rk, k=100):
+                                c.key(k)
+                        except (OSError, EOFError):
+                            pass   # refusing a damaged table is fine; the report below is not
+                        self.assertIsNone(sanitizer_report(open(d.log, errors='replace').read()))
+
     def test_table_files_changed_while_running(self):
         def truncate(name, size):
             return lambda h: open('%s/.gcin/%s' % (h, name), 'r+b').truncate(size)

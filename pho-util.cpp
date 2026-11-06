@@ -109,12 +109,11 @@ void pho_load()
 #else
     if (_access(phofname, 02) < 0){
 #endif
-      char sys_file[256], vv[256];
+      char sys_file[256];
 
       get_sys_table_file_name(pho_tab, sys_file);
 #if UNIX
-      sprintf(vv,"cp %s %s\n", sys_file, phofname);
-      system(vv);
+      gcin_copy_file(sys_file, phofname);
 #else
       CopyFileA(sys_file, phofname, FALSE);
 #endif
