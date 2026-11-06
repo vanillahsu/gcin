@@ -280,7 +280,7 @@ int main(int argc, char **argv)
 {
   FILE *fp,*fw;
   char s[1024];
-  u_char chbuf[MAX_PHRASE_LEN * CH_SZ];
+  u_char chbuf[MAX_PHRASE_LEN * CH_SZ + 1];
   char phbuf8[128];
   u_short phbuf[80];
   u_int phbuf32[80];
@@ -396,9 +396,15 @@ int main(int argc, char **argv)
       s[--len]=0;
     char aa[128];
     keymap[0]=' ';
-    sscanf(s, "%s %d %d %s", aa, &keybits, &maxkey, keymap+1);
-    for(i=0; keymap[i]; i++)
+    sscanf(s, "%127s %d %d %126s", aa, &keybits, &maxkey, keymap+1);
+    for(i=0; keymap[i]; i++) {
+      if (keymap[i] & 0x80)
+        p_err("a key must be ASCII: %s", s);
       kno[keymap[i]]=i;
+    }
+
+    if (keybits < 1 || keybits > 16 || maxkey < 1)
+      p_err("bad key size: %s", s);
 
     if (maxkey * keybits > 32)
       gtabkey64 = TRUE;
@@ -467,11 +473,16 @@ int main(int argc, char **argv)
     if (strstr(s, TSIN_GTAB_KEY) || strstr(s, TSIN_EN_WORD_KEY))
       continue;
 
-    if (s[len-1]=='\n')
+    if (len && s[len-1]=='\n')
       s[--len]=0;
 
     if (len==0) {
       dbg("len==0\n");
+      continue;
+    }
+
+    if (!g_utf8_validate(s, -1, NULL)) {
+      dbg("Line %d is not UTF-8\n", lineCnt);
       continue;
     }
 
@@ -491,7 +502,7 @@ int main(int argc, char **argv)
     int charN = 0;
 	int chbuflen=0;
     if (!is_en_word) {
-      while (s[i]!=' ' && i<len) {
+      while (s[i]!=' ' && i<len && charN < MAX_PHRASE_LEN) {
         int len = utf8_sz((char *)&s[i]);
 
         memcpy(&chbuf[chbufN], &s[i], len);
@@ -516,8 +527,9 @@ int main(int argc, char **argv)
         kk64=0;
         int idx=0;
         while (s[i]!=' ' && i<len) {
-          int k = kno[s[i]];
-          kk64|=(u_int64_t)k << ( LAST_K_bitN - idx*keybits);
+          int k = (s[i] & 0x80) || idx >= maxkey ? 0 : kno[s[i]];
+          if (idx < maxkey)
+            kk64|=(u_int64_t)k << ( LAST_K_bitN - idx*keybits);
           i++;
           idx++;
         }
@@ -528,6 +540,8 @@ int main(int argc, char **argv)
           phbuf32[phbufN++]=(u_int)kk64;
       } else
 	  if (is_en_word) {
+		if (phbufN >= MAX_PHRASE_LEN)
+		  break;
 		phbuf8[phbufN++]=s[i];
 	  } else {
         kk=0;

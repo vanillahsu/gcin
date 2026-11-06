@@ -69,11 +69,17 @@ int main(int argc, char **argv)
     myfgets(s,sizeof(s),fp);
     int len=strlen(s);
 
-    if (s[len-1]=='\n')
+    if (len && s[len-1]=='\n')
       s[--len]=0;
 
     if (len==0)
       continue;
+
+    if (!g_utf8_validate(s, -1, NULL))
+      p_err("%s: not UTF-8: %s", fname, s);
+
+    if (itemsN >= MAX_CHS)
+      p_err("%s: too many lines", fname);
 
     phokey_t kk=0;
     char *p = s;
@@ -91,14 +97,17 @@ int main(int argc, char **argv)
 
 //    dbg("%s %x\n", s, kk);
 
+    if (!*p)
+      p_err("%s: no character on line: %s", fname, s);
     p++;
 
     char *str = p;
     while (*p && *p != ' ' && *p!=9)
       p++;
 
-    *p = 0;
-    p++;
+    // the count is optional
+    if (*p)
+      *p++ = 0;
 
     int slen = strlen(str);
     if (slen==utf8_sz(str)) {

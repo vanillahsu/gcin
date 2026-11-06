@@ -69,6 +69,20 @@ GCIN_ENT *gcin_clients;
 int gcin_clientsN;
 
 #if UNIX
+void foreach_gcin_client_state(void (*fn)(ClientState *))
+{
+  int i;
+  for(i=0; i < gcin_clientsN; i++)
+    if (gcin_clients[i].cs)
+      fn(gcin_clients[i].cs);
+}
+#else
+void foreach_gcin_client_state(void (*fn)(ClientState *))
+{
+}
+#endif
+
+#if UNIX
 // Reads run on the main loop, where waiting for one client stalls input for
 // every application, so never wait: keep what has arrived and return. The
 // watch fires again when more does.

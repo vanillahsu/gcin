@@ -404,13 +404,19 @@ int main(int argc, char **argv)
 #endif    
 
     len=strlen((char *)s);
-    if (s[len-1]=='\n')
+    if (len && s[len-1]=='\n')
       s[--len]=0;
     char aa[128];
     keymap[0]=' ';
-    sscanf(s, "%s %d %d %s", aa, &keybits, &maxkey, keymap+1);
-    for(i=0; keymap[i]; i++)
+    sscanf(s, "%127s %d %d %126s", aa, &keybits, &maxkey, keymap+1);
+    for(i=0; keymap[i]; i++) {
+      if (keymap[i] & 0x80)
+        p_err("a key must be ASCII: %s", s);
       kno[keymap[i]]=i;
+    }
+
+    if (keybits < 1 || keybits > 16 || maxkey < 1)
+      p_err("bad key size: %s", s);
 
     if (maxkey * keybits > 32)
       gtabkey64 = TRUE;
@@ -559,8 +565,9 @@ int main(int argc, char **argv)
         kk64=0;
         int idx=0;
         while (s[i]!=' ' && i<len) {
-          int k = kno[s[i]];
-          kk64|=(u_int64_t)k << ( LAST_K_bitN - idx*keybits);
+          int k = (s[i] & 0x80) || idx >= maxkey ? 0 : kno[s[i]];
+          if (idx < maxkey)
+            kk64|=(u_int64_t)k << ( LAST_K_bitN - idx*keybits);
           i++;
           idx++;
         }

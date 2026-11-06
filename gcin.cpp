@@ -267,9 +267,13 @@ void change_win1_font();
 void set_wselkey();
 void toggle_im_enabled();
 
+void check_CS();
+void reload_gtab_list();
+
 static void reload_data()
 {
   dbg("reload_data\n");
+  check_CS();
   load_setttings();
   if (current_method_type()==method_type_TSIN)
     set_wselkey();
@@ -284,7 +288,7 @@ static void reload_data()
   update_win_kbm_inited();
 
   destroy_inmd_menu();
-  load_gtab_list(TRUE);
+  reload_gtab_list();
   // after inmd is reloaded, toogle twice to reload *.gtab if necessary
   toggle_im_enabled();
   toggle_im_enabled();

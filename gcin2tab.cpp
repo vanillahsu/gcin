@@ -56,7 +56,7 @@ void get_line()
     lineno++;
 
     int len=strlen(tt);
-    if (tt[len-1]=='\n')
+    if (len && tt[len-1]=='\n')
       tt[len-1] = 0;
 
     if (tt[0]=='#' || strlen(tt) < 3)
@@ -191,8 +191,12 @@ int main(int argc, char **argv)
 
   if (argc<=1) {
           printf("Enter table file name [.cin] : ");
-          scanf("%s", fname);
-  } else strcpy(fname,argv[1]);
+          scanf("%63s", fname);
+  } else {
+    if (strlen(argv[1]) > sizeof(fname) - 1)
+      p_err("file name too long: %s", argv[1]);
+    strcpy(fname,argv[1]);
+  }
 
 
   for(i=1; i < argc;) {
@@ -348,6 +352,9 @@ int main(int argc, char **argv)
     else
       k=mtolower(cmd[0]);
 
+    if (k & 0x80)
+      p_err("%d:  a key must be ASCII: %s", lineno, cmd);
+
     if (kno[(int)k])
       p_err("%d:  key %c is already used",lineno, k);
 
@@ -490,6 +497,9 @@ int main(int argc, char **argv)
     for(i=0;i<len;i++) {
       int key = BITON(th.flag, FLAG_KEEP_KEY_CASE) ?
         cmd[i] : mtolower(cmd[i]);
+
+      if (key & 0x80)
+        p_err("%d:  a key must be ASCII: %s", lineno, cmd);
 
       k=kno[key];
 

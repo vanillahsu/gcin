@@ -232,12 +232,16 @@ int main(int argc, char **argv)
   itN = th.DefC;
 
   bzero(keymap, sizeof(keymap));
+  if (th.KeyS <= 0 || th.KeyS > 128)
+    p_err("%s: bad table header", infile);
   fread(keymap, 1, th.KeyS, fr);
   fread(kname, CH_SZ, th.KeyS, fr);
   fread(idx1, sizeof(gtab_idx1_t), KeyNum+1, fr);
 
   int i;
   for(i=0; i < th.KeyS; i++) {
+    if (keymap[i] & 0x80)
+      p_err("%s: bad key table", infile);
     kno[keymap[i]] = i;
   }
 

@@ -1177,6 +1177,71 @@ gboolean init_in_method(int in_no)
   return init_in_method2(current_CS, in_no);
 }
 
+static int *reload_map;
+static int reload_mapN;
+
+static int reload_mapped(int in_no)
+{
+  if (in_no < 0 || in_no >= reload_mapN)
+    return default_input_method;
+  return reload_map[in_no];
+}
+
+static void remap_client_state(ClientState *cs)
+{
+  cs->in_method = reload_mapped(cs->in_method);
+}
+
+void foreach_gcin_client_state(void (*fn)(ClientState *));
+void foreach_ic_state(void (*fn)(ClientState *));
+void init_gtab(int inmdno);
+
+// The list and everything loaded for it are freed and read again, and the list can
+// come back in another order. Nothing may keep a pointer or an index into the old one.
+void reload_gtab_list()
+{
+  flush_edit_buffer();
+
+  int oldN = inmdN;
+  char **names = tmalloc(char *, oldN + 1);
+  int i;
+  for(i=0; i < oldN; i++)
+    names[i] = strdup(inmd[i].filename);
+
+  cur_inmd = NULL;
+  load_gtab_list(TRUE);
+
+  reload_map = tmalloc(int, oldN + 1);
+  reload_mapN = oldN;
+  for(i=0; i < oldN; i++) {
+    int j;
+    reload_map[i] = default_input_method;
+    for(j=0; j < inmdN; j++)
+      if (!strcmp(names[i], inmd[j].filename)) {
+        reload_map[i] = j;
+        break;
+      }
+    free(names[i]);
+  }
+  free(names);
+
+#if WIN32
+  last_input_method = reload_mapped(last_input_method);
+#endif
+  remap_client_state(&temp_CS);
+  foreach_gcin_client_state(remap_client_state);
+#if USE_XIM
+  foreach_ic_state(remap_client_state);
+#endif
+  free(reload_map);
+  reload_map = NULL;
+  reload_mapN = 0;
+
+  cur_inmd = &inmd[current_CS->in_method];
+  if (current_method_type() == method_type_GTAB)
+    init_gtab(current_CS->in_method);
+}
+
 static void cycle_next_in_method()
 {
   int i;

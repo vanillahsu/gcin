@@ -202,6 +202,10 @@ int main(int argc, char **argv)
   KeyNum = th.KeyS;
   dbg("keys %d\n",KeyNum);
 
+  if (th.KeyS <= 0 || th.KeyS > 128 || th.keybits > 16 || th.keybits < 0 ||
+      th.MaxPress <= 0 || th.DefC < 0 || th.DefC > MAX_K)
+    p_err("%s: bad table header", argv[1]);
+
   if (!th.keybits)
     th.keybits = 6;
   inp->keybits = th.keybits;
@@ -226,6 +230,8 @@ int main(int argc, char **argv)
   fread(idx1, sizeof(gtab_idx1_t), KeyNum+1, fr);
 
   for(i=0; i < th.KeyS; i++) {
+    if (keymap[i] & 0x80)
+      p_err("%s: bad key table", argv[1]);
     kno[keymap[i]] = i;
   }
 
@@ -251,11 +257,16 @@ int main(int argc, char **argv)
   fread(&phr_cou, sizeof(int), 1, fr);
 
 
+  if (phr_cou < 0 || phr_cou > MAX_K)
+    p_err("%s: bad phrase count", argv[1]);
+
   if (phr_cou) {
     phridx = tmalloc(int, phr_cou+1);
     fread(phridx, sizeof(int), phr_cou, fr);
     phr_cou--;
     prbf_cou = phridx[phr_cou];
+    if (prbf_cou < 0)
+      p_err("%s: bad phrase table", argv[1]);
     phrbuf = (char *)malloc(prbf_cou);
     fread(phrbuf, 1, prbf_cou, fr);
   }
@@ -285,10 +296,16 @@ int main(int argc, char **argv)
     if (len > inp->max_keyN)
       p_err("%d:  only <= %d keys is allowed '%s'  %s", lineno, inp->max_keyN, cmd, tt);
 
+    if (chno >= MAX_K)
+      p_err("%d:  too many entries", lineno);
+
     kk=0;
     for(i=0;i<len;i++) {
       int key =  BITON(th.flag, FLAG_KEEP_KEY_CASE) ?
         cmd[i] : mtolower(cmd[i]);
+
+      if (key & 0x80)
+        p_err("%d:  a key must be ASCII: %s", lineno, tt);
 
       k=kno[key];
       kk|=(u_int64_t)k << ( LAST_K_bitN - i*cur_inmd->keybits);

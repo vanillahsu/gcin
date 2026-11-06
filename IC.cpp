@@ -31,6 +31,13 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #undef DEBUG
 
 static IC *ic_list = (IC *)NULL;
+
+void foreach_ic_state(void (*fn)(ClientState *))
+{
+  IC *rec;
+  for (rec = ic_list; rec != NULL; rec = rec->next)
+    fn(&rec->cs);
+}
 static IC *free_list = (IC *)NULL;
 
 void move_IC_in_win(ClientState *cs);

@@ -270,9 +270,8 @@ int main(int argc, char **argv)
       en_has_str = TRUE;
     }
     
-    if (clen > 	MAX_PHRASE_LEN) {
-		fprintf(stderr,"too long %d", clen);
-	}
+    if (clen > 	MAX_PHRASE_LEN)
+		p_err("%s: phrase too long: %d", fname, clen);
 
     fread(&usecount, sizeof(usecount_t), 1, fp);
     if (!pr_usecount)

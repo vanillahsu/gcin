@@ -127,7 +127,8 @@ static gboolean cb_new_gcin_client(GIOChannel *source, GIOCondition condition, g
 
   if (newsockfd >= gcin_clientsN) {
     gcin_clients = trealloc(gcin_clients, GCIN_ENT, newsockfd+1);
-    gcin_clientsN = newsockfd;
+    bzero(&gcin_clients[gcin_clientsN], sizeof(GCIN_ENT) * (newsockfd + 1 - gcin_clientsN));
+    gcin_clientsN = newsockfd + 1;
   }
 
   bzero(&gcin_clients[newsockfd], sizeof(gcin_clients[0]));
@@ -242,7 +243,7 @@ void init_gcin_im_serv(Window win)
     exit(-1);
   }
 
-  listen(im_sockfd,2);
+  listen(im_sockfd,16);
 
   dbg("im_sockfd:%d\n", im_sockfd);
 

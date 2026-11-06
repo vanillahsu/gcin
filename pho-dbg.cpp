@@ -27,7 +27,7 @@ void prph2_fp(FILE *fp, phokey_t kk)
   } else {
     int i;
     for(i=0; i < 3; i++) {
-      if (!k[i])
+      if (!k[i] || k[i] >= strlen(pho_chars[i]))
         continue;
       utf8_putchar_fp(fp, &pho_chars[i][k[i]]);
     }
@@ -59,7 +59,7 @@ void prph2(phokey_t kk)
   } else {
     int i;
     for(i=0; i < 3; i++) {
-      if (!k[i])
+      if (!k[i] || k[i] >= strlen(pho_chars[i]))
         continue;
 	  utf8_dbg(&pho_chars[i][k[i]]);
     }

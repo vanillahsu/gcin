@@ -25,14 +25,21 @@ int main(int argc, char **argv)
   while (!feof(fp)) {
     char tt[128];
 
+    if (pinjuN >= 1024)
+      p_err("%s: too many lines", fnamein);
+
     tt[0]=0;
     fgets(tt, sizeof(tt), fp);
     if (strlen(tt) < 3)
       break;
 
-    char pin[16], ju[64];
+    if (!g_utf8_validate(tt, -1, NULL))
+      p_err("%s: not UTF-8: %s", fnamein, tt);
+
+    char pin[16], ju[128];
     bzero(pin, sizeof(pin));
-    sscanf(tt, "%s %s",pin, ju);
+    bzero(ju, sizeof(ju));
+    sscanf(tt, "%15s %127s",pin, ju);
     phokey_t kk=0;
     int len = strlen(ju);
     int i=0;
@@ -53,12 +60,16 @@ int main(int argc, char **argv)
   
   qsort(pinju, pinjuN, sizeof(PIN_JUYIN), qcmp_str);
 
-  char fnameout[32];
-  
+  char fnameout[512];
+
+  if (strlen(fnamein) > sizeof(fnameout) - 8)
+    p_err("file name too long: %s", fnamein);
+
   strcpy(fnameout, fnamein);
 //  "pin-juyin.xlt";
   char *p=strchr(fnameout, '.');
-  *p=0;
+  if (p)
+    *p=0;
   strcat(fnameout, ".xlt");
 
   if ((fp=fopen(fnameout, "wb"))==NULL)

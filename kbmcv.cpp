@@ -65,6 +65,8 @@ int main(int argc, char **argv)
   }
 
   bzero(&phkb,sizeof(phkb));
+  if (strlen(argv[1]) > sizeof(fnameout) - 8)
+    p_err("file name too long: %s", argv[1]);
   strcpy(fnameout,argv[1]);
 
   char *p;
@@ -103,6 +105,8 @@ int main(int argc, char **argv)
       p_err("err found %s", s);
 
     int utf8sz = utf8_sz(s);
+    if (len <= utf8sz + 1 || (s[utf8sz + 1] & 0x80))
+      p_err("expected a phonetic symbol and an ASCII key: %s", s);
     chk=s[utf8sz + 1];
 #if 0
     if (chk>='A' && chk<='Z')

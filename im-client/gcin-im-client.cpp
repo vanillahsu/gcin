@@ -9,6 +9,9 @@
 #include <unistd.h>
 #include <signal.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <time.h>
 #ifndef _XSERVER64
 #define _XSERVER64
 #endif
@@ -205,6 +208,28 @@ GCIN_SHM gcin_open_shared_mem(int port);
 
 static char execbin[]=GCIN_BIN_DIR"/gcin";
 
+#if UNIX
+// A stuck server must not freeze the application: give up on it, let the application
+// handle its own keys, and leave the server alone for a while.
+#define GCIN_SERVER_TIMEOUT_MS 3000
+#define GCIN_RECONNECT_DELAY_S 10
+static time_t server_timeout_time;
+
+// A stuck server stops accepting, and connect() would then wait on its full backlog.
+static int connect_unix(int fd, struct sockaddr *addr, int len)
+{
+  int flags = fcntl(fd, F_GETFL, 0);
+  fcntl(fd, F_SETFL, flags|O_NONBLOCK);
+  int r = connect(fd, addr, len);
+  int err = errno;
+  fcntl(fd, F_SETFL, flags);
+  if (r < 0 && err == EAGAIN)
+    time(&server_timeout_time);
+  errno = err;
+  return r;
+}
+#endif
+
 static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Display *dpy)
 {
 #if WIN32
@@ -270,10 +295,11 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
 		goto tcp;
 	}
 	
-	if (connect(sockfd, (struct sockaddr *)&serv_addr, servlen) < 0) {
+	if (connect_unix(sockfd, (struct sockaddr *)&serv_addr, servlen) < 0) {
+		int connect_err = errno;
 		close(sockfd);
 		sockfd = 0;
-		if (!is_special_user && !getenv("GCIN_IM_CLIENT_NO_AUTO_EXEC")) {
+		if (connect_err != EAGAIN && !is_special_user && !getenv("GCIN_IM_CLIENT_NO_AUTO_EXEC")) {
 			dbg("connect failed ... try to start a new gcin server %s\n", execbin);
 			int pid;
 			if ((pid=fork())==0) {
@@ -392,7 +418,7 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
     goto tcp;
   }
 
-  if (connect(sockfd, (struct sockaddr *)&serv_addr, servlen) < 0) {
+  if (connect_unix(sockfd, (struct sockaddr *)&serv_addr, servlen) < 0) {
     close(sockfd);
     sockfd = 0;
     goto tcp;
@@ -514,6 +540,8 @@ static void validate_handle(GCIN_client_handle *gcin_ch)
     return;
 #if UNIX
   if (is_special_user)
+    return;
+  if (server_timeout_time && time(NULL) - server_timeout_time < GCIN_RECONNECT_DELAY_S)
     return;
 #endif
 
@@ -702,6 +730,36 @@ static void restore_old_sigaction(SAVE_ACT *save_act)
 {
   restore_old_sigaction_single(SIGPIPE, &save_act->apipe);
 }
+
+
+static int now_ms()
+{
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+static gboolean wait_fd(int fd, short events, int deadline)
+{
+  struct pollfd pfd;
+  pfd.fd = fd;
+  pfd.events = events;
+
+  for(;;) {
+    int left = deadline - now_ms();
+    int r = poll(&pfd, 1, left > 0 ? left : 0);
+    if (r > 0)
+      return TRUE;
+    if (r < 0 && errno == EINTR)
+      continue;
+    if (!r) {
+      time(&server_timeout_time);
+      errno = ETIMEDOUT;
+    }
+    return FALSE;
+  }
+}
+
 static int handle_read(GCIN_client_handle *handle, void *ptr, int n)
 {
   int fd = handle->fd;
@@ -712,9 +770,15 @@ static int handle_read(GCIN_client_handle *handle, void *ptr, int n)
   SAVE_ACT save_act;
   save_old_sigaction(&save_act);
 
+  int deadline = now_ms() + GCIN_SERVER_TIMEOUT_MS;
+
   // A reply can arrive in pieces, and the cipher assumes all n bytes are here.
   int r = 0;
   while (r < n) {
+    if (!wait_fd(fd, POLLIN, deadline)) {
+      r = -1;
+      break;
+    }
     int rn = read(fd, (char *)ptr + r, n - r);
     if (rn < 0 && errno == EINTR)
       continue;
@@ -784,7 +848,7 @@ static int handle_write(GCIN_client_handle *handle, void *ptr, int n)
 #if 1
   save_old_sigaction(&save_act);
 #endif
-  int r =  write(fd, tmp, n);
+  int r = wait_fd(fd, POLLOUT, now_ms() + GCIN_SERVER_TIMEOUT_MS) ? write(fd, tmp, n) : -1;
 #if 1
   restore_old_sigaction(&save_act);
 #endif
