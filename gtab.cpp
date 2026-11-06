@@ -1023,7 +1023,7 @@ gboolean feedkey_gtab(KeySym key, int kbstate)
 
   dbg("feedkey_gtab %c key:%x %x   shift,ctrl:%d,%d\n", key, key, kbstate, shift_m, ctrl_m);
 
-  if (!cur_inmd)
+  if (!cur_inmd || !cur_inmd->DefChars)
     return 0;
 
   if (!current_CS) {

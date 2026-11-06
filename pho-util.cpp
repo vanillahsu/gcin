@@ -310,15 +310,16 @@ char *phokey_to_str2(phokey_t kk, int last_number)
     return phchars;
   }
 
-  if (k1) {
+  // not every key is a real syllable: a phrase can hold a symbol's key
+  if (k1 && k1 < strlen(pho_chars[0])) {
     phcharsN+=u8cpy(phchars, &pho_chars[0][k1]);
   }
 
-  if (k2) {
+  if (k2 && k2 < strlen(pho_chars[1])) {
     phcharsN+=u8cpy(&phchars[phcharsN], &pho_chars[1][k2]);
   }
 
-  if (k3)  {
+  if (k3 && k3 < strlen(pho_chars[2]))  {
     phcharsN+=u8cpy(&phchars[phcharsN], &pho_chars[2][k3]);
   }
 
@@ -327,6 +328,7 @@ char *phokey_to_str2(phokey_t kk, int last_number)
     if (last_number)
       phchars[phcharsN++] = k4 + '0';
     else
+    if (k4 * PHO_CHAR_LEN < strlen(pho_chars[3]))
       phcharsN+=u8cpy(&phchars[phcharsN], &pho_chars[3][k4 * PHO_CHAR_LEN]);
   }
 

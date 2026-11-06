@@ -361,7 +361,7 @@ static void disp_win_sym()
 
 gboolean win_sym_page_up()
 {
-  if (!win_sym_enabled)
+  if (!win_sym_enabled || !pagesN)
 	  return FALSE;
   idx--;
   if (idx < 0)
@@ -373,7 +373,7 @@ gboolean win_sym_page_up()
 gboolean win_sym_page_down()
 {
 //  dbg("win_sym_page_down\n");
-  if (!win_sym_enabled)
+  if (!win_sym_enabled || !pagesN)
     return FALSE;
   idx = (idx+1) % pagesN;
   disp_win_sym();

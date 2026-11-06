@@ -317,7 +317,11 @@ void send_utf8_ch(char *bchar)
 
 void send_ascii(char key)
 {
-  send_utf8_ch(&key);
+  // other keyboard layouts send Latin-1 here, and a lone byte above 0x7f is not UTF-8
+  char tt[CH_SZ+1];
+  int len = g_unichar_to_utf8((u_char)key, tt);
+  tt[len]=0;
+  send_text(tt);
 }
 
 #if USE_XIM
@@ -1790,6 +1794,13 @@ int gcin_FocusIn(ClientState *cs)
 
   cur_inmd = &inmd[current_CS->in_method];
 
+  // a reload frees what was loaded for every input method but the current one
+  if (current_method_type() == method_type_GTAB && !cur_inmd->DefChars)
+    init_gtab(current_CS->in_method);
+  else
+  if (current_method_type() == method_type_MODULE && !cur_inmd->mod_cb_funcs)
+    init_in_method(current_CS->in_method);
+
 //  if (inmd[cs->in_method].selkey)
 //    set_wselkey();
 //  else
@@ -1820,11 +1831,10 @@ CARD16 connect_id;
 int xim_gcin_FocusIn(IMChangeFocusStruct *call_data)
 {
     IC *ic = FindIC(call_data->icid);
-    ClientState *cs = &ic->cs;
     connect_id = call_data->connect_id;
 
     if (ic) {
-      gcin_FocusIn(cs);
+      gcin_FocusIn(&ic->cs);
 
       load_IC(ic);
     }
@@ -1974,9 +1984,9 @@ void gcin_set_tsin_pho_mode(ClientState *cs, gboolean pho_mode)
 int xim_gcin_FocusOut(IMChangeFocusStruct *call_data)
 {
     IC *ic = FindIC(call_data->icid);
-    ClientState *cs = &ic->cs;
 
-    gcin_FocusOut(cs);
+    if (ic)
+      gcin_FocusOut(&ic->cs);
 
     return True;
 }

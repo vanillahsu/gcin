@@ -61,6 +61,8 @@ void get_en_miss_cand(FILE *fp, char *s, int slen, char best[][MAX_PHRASE_LEN+1]
     if (clen < 0) {
       clen = - clen;
       en_has_str = TRUE;
+      if (clen < 0)
+        break;
     }
 
     if (fread(&usecount, sizeof(usecount_t), 1, fp) <=0) {

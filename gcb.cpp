@@ -397,7 +397,7 @@ void gcb_main()
   hist_window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
   gtk_window_set_has_resize_grip(GTK_WINDOW(hist_window), FALSE);
 
-  char icon_path[40];
+  char icon_path[512];
   sys_icon_fname("gcb.png", icon_path);
   GtkWidget *win_icon=gtk_image_new_from_file(icon_path);
   gtk_window_set_icon(GTK_WINDOW(mainwin),

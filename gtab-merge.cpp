@@ -54,7 +54,7 @@ void get_line(char *tt)
     lineno++;
 
     int len=strlen(tt);
-    if (tt[len-1]=='\n')
+    if (len && tt[len-1]=='\n')
       tt[len-1] = 0;
 
     if (tt[0]=='#' || strlen(tt) < 3)

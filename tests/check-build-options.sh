@@ -1,0 +1,35 @@
+#!/bin/bash
+# Builds every optional feature turned off, with both build systems.
+set -u
+SRC=$(cd "$(dirname "$0")/.." && pwd)
+DIR=${GCIN_TEST_DIR:-/tmp/gcin-options}
+JOBS=$(nproc 2>/dev/null || echo 4)
+FAILED=0
+
+report() {
+  if [ "$2" = 0 ]; then
+    echo "ok    $1"
+  else
+    echo "FAIL  $1"
+    grep -E 'error:|undefined reference|\*\*\*' "$3" | cut -c1-120 | sort -u | head -8
+    FAILED=1
+  fi
+}
+
+for o in "" -DGCIN_USE_XIM=OFF -DGCIN_USE_TRAY=OFF -DGCIN_USE_GCB=OFF "-DGCIN_USE_TRAY=OFF -DGCIN_USE_GCB=OFF" \
+    -DGCIN_USE_I18N=ON -DGCIN_USE_ANTHY=OFF -DGCIN_USE_INDICATOR=OFF -DGCIN_USE_GTK2_IM=OFF -DGCIN_USE_GTK3_IM=OFF \
+    -DGCIN_USE_QT5=OFF -DGCIN_USE_QT6=OFF -DGCIN_HARDENING=OFF -DGCIN_DEBUG=ON; do
+  rm -rf "$DIR/c"
+  { cmake -S "$SRC" -B "$DIR/c" $o && cmake --build "$DIR/c" -j"$JOBS"; } > "$DIR.log" 2>&1
+  report "cmake $o" $? "$DIR.log"
+done
+
+for o in "" --use_xim=N --use_tray=N --use_gcb=N "--use_tray=N --use_gcb=N" --use_i18n=Y --use_anthy=N --use_qt5=N \
+    --use_qt6=N --use_gtk3=N --use_uigtk3=N --use_hardening=N; do
+  rm -rf "$DIR/s"
+  mkdir -p "$DIR"
+  cp -a "$SRC" "$DIR/s"
+  { cd "$DIR/s" && ./configure --prefix=/usr $o && make -j"$JOBS"; } > "$DIR.log" 2>&1
+  report "configure $o" $? "$DIR.log"
+done
+exit $FAILED

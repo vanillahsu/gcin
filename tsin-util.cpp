@@ -665,6 +665,11 @@ void load_tsin_entry0_ex(TSIN_HANDLE *th, char *len, usecount_t *usecount, void 
   if (*len < 0) {
     *len = - (*len);
     en_has_str = TRUE;
+    // -128 has no positive form in a char
+    if (*len < 0 || *len > MAX_PHRASE_LEN) {
+      *len = 0;
+      return;
+    }
   }
 #if MEM_TSIN
   memcpy(usecount, p, sizeof(usecount_t));

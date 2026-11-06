@@ -115,7 +115,8 @@ static void SetFontAttribute (XICAttribute *value_ret,
     /*endif*/
     FrameMgrGetToken (fm, base_name);
     FrameMgrFree(fm);
-    strncpy ((char *) (*value_buf), base_name, base_length);
+    if (base_length)
+        strncpy ((char *) (*value_buf), base_name, base_length);
     ((char *) *value_buf)[base_length] = (char) 0;
 
     value_ret->attribute_id = ic_attr->attribute_id;
@@ -511,7 +512,8 @@ static XICAttribute *CreateNestedList (CARD16 attr_id,
 
     nest_list->attribute_id = attr_id;
     nest_list->value_length = value_length;
-    memmove (nest_list->value, values, value_length);
+    if (value_length)
+        memmove (nest_list->value, values, value_length);
 
     XFree (values);
     return nest_list;
@@ -735,7 +737,8 @@ void _Xi18nChangeIC (XIMS ims,
         attrib_list[attrib_num].value_length = value_length;
         FrameMgrGetToken (fm, value);
         attrib_list[attrib_num].value = (void *) malloc (value_length + 1);
-        memmove (attrib_list[attrib_num].value, value, value_length);
+        if (value_length)
+            memmove (attrib_list[attrib_num].value, value, value_length);
 	((char *)attrib_list[attrib_num].value)[value_length] = '\0';
         attrib_num++;
         total_value_length += (value_length + 1);

@@ -212,7 +212,8 @@ static void OpenMessageProc(XIMS ims, IMProtocol *call_data, unsigned char *p)
     FrameMgrGetToken (fm, name);
     imopen->lang.length = str_length;
     imopen->lang.name = malloc (str_length + 1);
-    strncpy (imopen->lang.name, name, str_length);
+    if (str_length)
+        strncpy (imopen->lang.name, name, str_length);
     imopen->lang.name[str_length] = (char) 0;
 
     FrameMgrFree (fm);
@@ -494,7 +495,8 @@ static void QueryExtensionMessageProc (XIMS ims,
         query_ext->extension[number].length = str_length;
         FrameMgrGetToken (fm, name);
         query_ext->extension[number].name = malloc (str_length + 1);
-        strncpy (query_ext->extension[number].name, name, str_length);
+        if (str_length)
+            strncpy (query_ext->extension[number].name, name, str_length);
         query_ext->extension[number].name[str_length] = (char) 0;
         number++;
     }
@@ -1498,7 +1500,8 @@ static void EncodingNegotiatonMessageProc (XIMS ims,
             enc_nego->encoding[i].length = str_length;
             FrameMgrGetToken (fm, name);
             enc_nego->encoding[i].name = malloc (str_length + 1);
-            strncpy (enc_nego->encoding[i].name, name, str_length);
+            if (str_length)
+                strncpy (enc_nego->encoding[i].name, name, str_length);
             enc_nego->encoding[i].name[str_length] = '\0';
             i++;
         }
@@ -1526,7 +1529,8 @@ static void EncodingNegotiatonMessageProc (XIMS ims,
             enc_nego->encodinginfo[i].length = str_length;
             FrameMgrGetToken (fm, name);
             enc_nego->encodinginfo[i].name = malloc (str_length + 1);
-            strncpy (enc_nego->encodinginfo[i].name, name, str_length);
+            if (str_length)
+                strncpy (enc_nego->encodinginfo[i].name, name, str_length);
             enc_nego->encodinginfo[i].name[str_length] = '\0';
             i++;
         }
