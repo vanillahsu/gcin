@@ -7,6 +7,10 @@
 GTK2VER = $(shell pkg-config --variable=gtk_binary_version gtk+-2.0)
 GTK3VER = $(shell pkg-config --variable=gtk_binary_version gtk+-3.0)
 
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+DPKG_EXPORT_BUILDFLAGS = 1
+include /usr/share/dpkg/buildflags.mk
+
 %:
 	dh $@ 
 

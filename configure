@@ -17,6 +17,7 @@ if [ "$1" = "-h" -o "$1" = "--help" -o "$1" = "-help" ]; then
     echo "  --use_gtk3=N   : disable GTK+ 3.x immodule"
     echo "  --gcinlibdir=dir   : runtime path of gcin's *.so"
     echo "  --doc_version_dir=N  : doc path use /usr/share/doc/gcin instead of  /doc/gcin-x.x.x"
+    echo "  --use_hardening=N  : disable the stack protector, FORTIFY_SOURCE and RELRO"
     exit
 fi
 
@@ -60,6 +61,7 @@ use_qt5='Y'
 use_qt6='Y'
 use_gtk3='Y'
 use_uigtk3='Y'
+use_hardening='Y'
 
 if [ "$GCIN_USE_XIM" ]; then
   use_xim=$GCIN_USE_XIM
@@ -92,6 +94,8 @@ for opt do
   --use_gtk3*) use_gtk3=`echo $opt | cut -d '=' -f 2`
   ;;
   --use_uigtk3*) use_uigtk3=`echo $opt | cut -d '=' -f 2`
+  ;;
+  --use_hardening*) use_hardening=`echo $opt | cut -d '=' -f 2`
   ;;
   --gcinlibdir*) gcinlibdir=`echo $opt | cut -d '=' -f 2`
   ;;
@@ -422,9 +426,28 @@ fi
 # The phrase tables store a negative length in a plain char.
 OPTFLAGS="-g -O -fsigned-char"
 
-if [ -z $CC ]; then
+if [ -z "$CC" ]; then
   CC=gcc
 fi
+
+HARDEN_LDFLAGS=""
+if [ $use_hardening = 'Y' ]; then
+  echo 'int main(){return 0;}' > conftest.c
+  if $CC -O -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -o conftest conftest.c 2> /dev/null; then
+    OPTFLAGS="$OPTFLAGS -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2"
+  fi
+  if $CC -Wl,-z,relro,-z,now -o conftest conftest.c 2> /dev/null; then
+    HARDEN_LDFLAGS="-Wl,-z,relro,-z,now"
+  fi
+  rm -f conftest conftest.c
+fi
+
+# shared objects are linked with SO_FLAGS, and each module has its own LDFLAGS
+HARDEN_LDFLAGS="$HARDEN_LDFLAGS $LDFLAGS"
+SO_FLAGS="$SO_FLAGS $HARDEN_LDFLAGS"
+
+# what the packager or the user asked for goes last, so it wins
+OPTFLAGS="$OPTFLAGS $CPPFLAGS $CFLAGS"
 
 echo "CC=$CC" > config.mak
 echo "CCX=$CC -x c -std=gnu99" >> config.mak
@@ -442,7 +465,8 @@ echo "datadir_r=$datadir" >> config.mak
 echo "libdir=\$(DESTDIR)$libdir" >> config.mak
 echo "gcinlibdir=\$(DESTDIR)$gcinlibdir" >> config.mak
 echo "includedir=\$(DESTDIR)$includedir" >> config.mak
-echo "LDFLAGS=-Wl,--as-needed $GTKLDFLAGS -lX11 -ldl -lm" >> config.mak
+echo "LDFLAGS=-Wl,--as-needed $HARDEN_LDFLAGS $GTKLDFLAGS -lX11 -ldl -lm" >> config.mak
+echo "HARDEN_LDFLAGS=$HARDEN_LDFLAGS" >> config.mak
 echo "GCIN_VERSION=$GCIN_VERSION" >> config.mak
 echo "GCIN_TABLE_DIR=\$(datadir_r)/gcin/table" >> config.mak
 echo "GCIN_OGG_DIR=\$(datadir_r)/gcin/ogg" >> config.mak

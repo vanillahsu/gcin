@@ -26,7 +26,7 @@ moc_qgcinplatforminputcontext.cpp:	qgcinplatforminputcontext.h
 
 $(GCIN_QT6): $(OBJS)
 	export LD_RUN_PATH=$(gcinlibdir) ;\
-	$(CXX) $(gcc_ld_run_path) -fno-exceptions -shared -o $@ $(OBJS) $(LDFLAGS)
+	$(CXX) $(gcc_ld_run_path) -fno-exceptions -shared $(HARDEN_LDFLAGS) -o $@ $(OBJS) $(LDFLAGS)
 	rm -f core.*
 install:
 	install -d $(DESTDIR)$(QT6_IM_DIR)
