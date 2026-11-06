@@ -39,6 +39,9 @@ for v in 3 2; do
     gcc -w -o "$H/gtk${v}_app" "$SRC/tests/helpers/gtk_app.c" $(pkg-config --cflags --libs gtk+-$v.0)
   fi
 done
+if pkg-config --exists gtk4; then
+  gcc -w -o "$H/gtk4_app" "$SRC/tests/helpers/gtk4_app.c" $(pkg-config --cflags --libs gtk4)
+fi
 for v in 6 5; do
   P="Qt${v}Widgets Qt${v}Gui Qt${v}Core"
   if pkg-config --exists $P; then

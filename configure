@@ -15,6 +15,7 @@ if [ "$1" = "-h" -o "$1" = "--help" -o "$1" = "-help" ]; then
     echo "  --use_qt5=N    : disable Qt5 immodule"
     echo "  --use_qt6=N    : disable Qt6 immodule"
     echo "  --use_gtk3=N   : disable GTK+ 3.x immodule"
+    echo "  --use_gtk4=N   : disable GTK 4 immodule"
     echo "  --gcinlibdir=dir   : runtime path of gcin's *.so"
     echo "  --doc_version_dir=N  : doc path use /usr/share/doc/gcin instead of  /doc/gcin-x.x.x"
     echo "  --use_hardening=N  : disable the stack protector, FORTIFY_SOURCE and RELRO"
@@ -60,6 +61,7 @@ use_qt4='Y'
 use_qt5='Y'
 use_qt6='Y'
 use_gtk3='Y'
+use_gtk4='Y'
 use_uigtk3='Y'
 use_hardening='Y'
 
@@ -92,6 +94,8 @@ for opt do
   --use_qt6*) use_qt6=`echo $opt | cut -d '=' -f 2`
   ;;
   --use_gtk3*) use_gtk3=`echo $opt | cut -d '=' -f 2`
+  ;;
+  --use_gtk4*) use_gtk4=`echo $opt | cut -d '=' -f 2`
   ;;
   --use_uigtk3*) use_uigtk3=`echo $opt | cut -d '=' -f 2`
   ;;
@@ -346,6 +350,19 @@ else
     echo "-> No, you don't have. It's ok if you don't want GTK+ 3.x immodule."
 fi
 
+GTK4_IM='N'
+echo "testing if you have GTK 4 support"
+if pkg-config --libs gtk4 > /dev/null 2> /dev/null; then
+  if [ $use_gtk4 = "N" ]; then
+    echo "-> Yes, but disabled."
+  else
+    GTK4_IM='Y'
+    echo "-> Yes, you have GTK 4 support."
+  fi
+else
+  echo "-> No, you don't have. It's ok if you don't want GTK 4 immodule."
+fi
+
 bindir=$prefix/bin
 datadir=$prefix/share
 mandir=$datadir/man
@@ -507,6 +524,7 @@ echo "QT5_IM_DIR=$QT5_IM_DIR" >> config.mak
 echo "QT6_IM=$QT6_IM" >> config.mak
 echo "QT6_IM_DIR=$QT6_IM_DIR" >> config.mak
 echo "GTK3_IM=$GTK3_IM" >> config.mak
+echo "GTK4_IM=$GTK4_IM" >> config.mak
 echo "USE_XIM=$use_xim" >> config.mak
 echo "LIB=$LIB" >> config.mak
 echo "MAC_OS=$MAC_OS" >> config.mak

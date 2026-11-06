@@ -4,7 +4,7 @@ Priority: optional
 Maintainer: gcin <gcin@hyperrate.com>
 Uploaders: Edward Liu <eliu@hyperrate.com>
 Homepage: http://hyperrate.com/dir.php?eid=67
-Build-Depends: debhelper (>= 8.0.0), libgtk2.0-dev (>= 2.20.0), libgtk-3-dev, libxtst-dev, libanthy-dev, autotools-dev, libcurl4-openssl-dev
+Build-Depends: debhelper (>= 8.0.0), libgtk2.0-dev (>= 2.20.0), libgtk-3-dev, libgtk-4-dev, libxtst-dev, libanthy-dev, autotools-dev, libcurl4-openssl-dev
 Standards-Version: 3.9.2
 Vcs-Git: git://git.debian.org/pkg-ime/gcin.git
 Vcs-Browser: http://anonscm.debian.org/gitweb/?p=pkg-ime/gcin.git;a=summary
@@ -89,6 +89,17 @@ Description: GTK3 input method module with gcin as backend
  and many other languages.
  .
  This package is the GTK3 input method module (immodule) for gcin.
+
+Package: gcin-gtk4-immodule
+Architecture: any
+Multi-Arch: same
+Depends: ${shlibs:Depends}, ${misc:Depends}, gcin-im-client (>= ${source:Version})
+Description: GTK4 input method module with gcin as backend
+ gcin is a GTK+ based input method which focused mainly on Traditional
+ Chinese. However, it is also very useful for Simplified Chinese, Japanese,
+ and many other languages.
+ .
+ This package is the GTK4 input method module (immodule) for gcin.
 
 Package: gcin-qt5-immodule
 Architecture: any

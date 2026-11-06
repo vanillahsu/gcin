@@ -268,13 +268,8 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
 
 //  dbg("gcin_im_client_reopen\n");
 #if UNIX
-  if (!dpy) {
-    dbg("null disp %d\n", gcin_ch->fd);
-    goto next;
-  }
-
-
-  if (!isX11()) { // ubuntu wayland
+  // without an X display there is no window to find the server by
+  if (!dpy || !isX11()) { // ubuntu wayland
 	  dbg("wayland....\n");
 	struct sockaddr_un serv_addr;
 	bzero((char *) &serv_addr,sizeof(serv_addr));
@@ -292,7 +287,7 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
 
 	if ((sockfd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0) {
 		perror("cannot open socket");
-		goto tcp;
+		goto next;
 	}
 	
 	if (connect_unix(sockfd, (struct sockaddr *)&serv_addr, servlen) < 0) {

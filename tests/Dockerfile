@@ -3,7 +3,7 @@ ARG BASE=debian:13
 FROM ${BASE}
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
       build-essential cmake pkg-config gettext procps locales \
-      libgtk-3-dev libgtk2.0-dev libxtst-dev libx11-dev libcurl4-openssl-dev \
+      libgtk-4-dev libgtk-3-dev libgtk2.0-dev libxtst-dev libx11-dev libcurl4-openssl-dev \
       libanthy-dev anthy libayatana-appindicator3-dev \
       qt6-base-dev qt6-base-private-dev qtbase5-dev qtbase5-private-dev \
       xvfb xauth xdotool xclip openbox python3 python3-xlib x11-utils \

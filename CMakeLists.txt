@@ -3,7 +3,8 @@
 #
 # GTK immodules go to <libdir>/gtk-N.0/immodules unless overridden. GTK only loads
 # them from its own directory, so packagers usually set GCIN_GTK2_IM_DIR and
-# GCIN_GTK3_IM_DIR. The Qt3 and Qt4 immodules are only available from ./configure.
+# GCIN_GTK3_IM_DIR, and GCIN_GTK4_IM_DIR with a prefix other than /usr. The Qt3
+# and Qt4 immodules are only available from ./configure.
 
 # 3.20: the LANGUAGE property makes the compiler treat a .cpp file as C (CMP0119)
 cmake_minimum_required(VERSION 3.20)
@@ -29,6 +30,7 @@ option(GCIN_USE_ANTHY "Anthy input method, if found" ON)
 option(GCIN_USE_INDICATOR "App indicator tray, if found" ON)
 option(GCIN_USE_GTK2_IM "GTK+ 2 immodule, if found" ON)
 option(GCIN_USE_GTK3_IM "GTK+ 3 immodule, if found" ON)
+option(GCIN_USE_GTK4_IM "GTK 4 immodule, if found" ON)
 option(GCIN_USE_QT5 "Qt5 immodule, if found" ON)
 option(GCIN_USE_QT6 "Qt6 immodule, if found" ON)
 option(GCIN_DOC_VERSION_DIR "Put docs in doc/gcin-<version>, not doc/gcin" ON)
@@ -348,6 +350,26 @@ if(GCIN_USE_GTK3_IM)
   gcin_gtk_im(gtk3-im PkgConfig::GTK ${GCIN_GTK3_IM_DIR})
 endif()
 
+# GTK 4 finds its modules through GIO, which only loads files named lib*.so.
+set(GCIN_HAVE_GTK4_IM OFF)
+if(GCIN_USE_GTK4_IM)
+  pkg_check_modules(GTK4 QUIET IMPORTED_TARGET gtk4)
+  if(GTK4_FOUND)
+    pkg_get_variable(GTK4_BINARY_VERSION gtk4 gtk_binary_version)
+    set(GCIN_GTK4_IM_DIR "${CMAKE_INSTALL_FULL_LIBDIR}/gtk-4.0/${GTK4_BINARY_VERSION}/immodules" CACHE PATH
+      "Install directory of the GTK 4 immodule")
+    add_library(gtk4-im MODULE gtk4-im/gtkimcontextgcin.c)
+    set_target_properties(gtk4-im PROPERTIES
+      OUTPUT_NAME im-gcin LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/gtk4-im)
+    target_include_directories(gtk4-im PRIVATE im-client)
+    target_compile_definitions(gtk4-im PRIVATE UNIX=1)
+    target_link_libraries(gtk4-im PRIVATE gcin-im-client PkgConfig::GTK4 PkgConfig::X11)
+    gcin_uses_private_libs(gtk4-im)
+    install(TARGETS gtk4-im LIBRARY DESTINATION ${GCIN_GTK4_IM_DIR})
+    set(GCIN_HAVE_GTK4_IM ON)
+  endif()
+endif()
+
 # ---- Qt immodules. They are real C++ and use private Qt headers.
 set(GCIN_HAVE_QT5_IM OFF)
 set(GCIN_HAVE_QT6_IM OFF)
@@ -455,5 +477,5 @@ install(FILES README.html Changelog.html DESTINATION ${GCIN_DOC_DIR})
 install(FILES menu/gcin-tools.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 
 message(STATUS "gcin ${GCIN_VERSION}: XIM=${GCIN_USE_XIM} tray=${GCIN_USE_TRAY} indicator=${GCIN_HAVE_INDICATOR} "
-  "anthy=${GCIN_HAVE_ANTHY} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} "
+  "anthy=${GCIN_HAVE_ANTHY} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
   "qt5-im=${GCIN_HAVE_QT5_IM} qt6-im=${GCIN_HAVE_QT6_IM} i18n=${GCIN_HAVE_I18N}")

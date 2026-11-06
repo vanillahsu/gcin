@@ -19,7 +19,7 @@ class Apps(GcinTest):
             cls.wm.kill()
             cls.wm.wait()
 
-    def drive(self, cmd, env, keys=KEYS):
+    def drive(self, cmd, env, keys=KEYS, without_server=False):
         self.needs('xdotool', 'openbox')
         with Daemon(prefix=PLAIN_PREFIX) as d:
             log = d.top + '/app.log'
@@ -35,12 +35,17 @@ class Apps(GcinTest):
                 self.assertTrue(w, 'no application window')
                 subprocess.run(['xdotool', 'windowactivate', '--sync', w[-1]], env=x, capture_output=True, timeout=10)
                 time.sleep(0.4)
+                if without_server:
+                    d.p.kill()
+                    d.p.wait()
+                    time.sleep(0.3)
                 for k in keys:
                     subprocess.run(['xdotool', 'key', '--clearmodifiers', k], env=x, timeout=10)
                     time.sleep(0.1)
                 time.sleep(0.5)
                 self.assertIsNone(app.poll(), 'the application died')
-                self.assertIsNone(d.p.poll(), 'the daemon died')
+                if not without_server:
+                    self.assertIsNone(d.p.poll(), 'the daemon died')
                 lines = [l for l in open(log, encoding='utf8', errors='replace') if l.startswith('LINE')]
                 self.assertTrue(lines, 'nothing was typed')
                 return lines[-1].split(' ', 1)[1].strip()
@@ -63,6 +68,15 @@ class Apps(GcinTest):
             self.assertEqual(self.drive([binary], {'GTK_IM_MODULE': 'gcin', 'GTK_IM_MODULE_FILE': cache}), '工程')
         finally:
             os.unlink(cache)
+
+    def test_gtk4(self):
+        binary = HELPERS + '/gtk4_app'
+        modules = glob.glob(PLAIN_PREFIX + '/lib/gtk-4.0/*/immodules/libim-gcin.so')
+        if not (os.path.exists(binary) and modules):
+            self.skipTest('GTK 4 module not built')
+        env = {'GTK_IM_MODULE': 'gcin', 'GTK_PATH': PLAIN_PREFIX + '/lib/gtk-4.0', 'GSK_RENDERER': 'cairo'}
+        self.assertEqual(self.drive([binary], env), '工程')
+        self.assertEqual(self.drive([binary], env, ['a', 'b', 'c'], without_server=True), 'abc')
 
     def qt(self, ver):
         binary = HELPERS + '/qt%d_app' % ver
