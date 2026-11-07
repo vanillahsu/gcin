@@ -53,7 +53,8 @@ class Apps(GcinTest):
                 app.kill()
                 app.wait()
 
-    def gtk(self, ver):
+    def gtk_env(self, ver):
+        """The environment for gtk%d_app with the gcin module; the caller removes GTK_IM_MODULE_FILE."""
         binary = HELPERS + '/gtk%d_app' % ver
         module = '%s/lib/gtk-%d.0/immodules/im-gcin.so' % (PLAIN_PREFIX, ver)
         query = glob.glob('/usr/lib/*/libgtk-%d-0*/gtk-query-immodules-%d.0' % (ver, ver)) + \
@@ -64,10 +65,11 @@ class Apps(GcinTest):
         cache = tempfile.mktemp(prefix='gcin-immodules-')
         with open(cache, 'w') as f:
             subprocess.run([query[0], module], stdout=f, stderr=subprocess.DEVNULL)
-        try:
-            self.assertEqual(self.drive([binary], {'GTK_IM_MODULE': 'gcin', 'GTK_IM_MODULE_FILE': cache}), '工程')
-        finally:
-            os.unlink(cache)
+        self.addCleanup(os.unlink, cache)
+        return {'GTK_IM_MODULE': 'gcin', 'GTK_IM_MODULE_FILE': cache, 'GDK_BACKEND': 'x11'}
+
+    def gtk(self, ver):
+        self.assertEqual(self.drive([HELPERS + '/gtk%d_app' % ver], self.gtk_env(ver)), '工程')
 
     def test_gtk4(self):
         binary = HELPERS + '/gtk4_app'
@@ -91,6 +93,28 @@ class Apps(GcinTest):
     def test_gtk2(self):
         self.gtk(2)
 
+    def gtk_password(self, ver):
+        env = dict(self.gtk_env(ver), GTKAPP_PASSWORD='1')
+        self.assertEqual(self.drive([HELPERS + '/gtk%d_app' % ver], env, ['a', 'b', 'c']), 'abc')
+
+    def test_gtk3_password_skips_the_input_method(self):
+        self.gtk_password(3)
+
+    def test_gtk2_password_skips_the_input_method(self):
+        self.gtk_password(2)
+
+    def test_gtk3_popup_follows_the_scale_factor(self):
+        cmd = [HELPERS + '/gtk3_app']
+        env = self.gtk_env(3)
+        x1, y1 = self.popup_offset(cmd, dict(env, GDK_SCALE='1'))
+        x2, y2 = self.popup_offset(cmd, dict(env, GDK_SCALE='2'))
+        self.assertLess(abs(x2 - 2 * x1), 4, (x1, y1, x2, y2))
+        self.assertLess(abs(y2 - 2 * y1), 4, (x1, y1, x2, y2))
+
+    def test_gtk3_on_wayland_outside_a_wayland_session(self):
+        env = dict(self.gtk_env(3), GDK_BACKEND='wayland')
+        self.on_wayland([HELPERS + '/gtk3_app'], env, 'backend=wayland', 'GTK has no Wayland backend here')
+
     def test_qt6(self):
         self.qt(6)
 
@@ -113,7 +137,7 @@ class Apps(GcinTest):
     def test_qt5_password_skips_the_input_method(self):
         self.password(5)
 
-    def popup_offset(self, ver, scale):
+    def popup_offset(self, cmd, env):
         """Where the candidate window opens, relative to the application window."""
         self.needs('xdotool', 'openbox', 'xwininfo')
         x = dict(os.environ, DISPLAY=DISPLAY)
@@ -125,11 +149,10 @@ class Apps(GcinTest):
             return tuple(int(n) for n in re.findall(r'Absolute upper-left [XY]:\s+(-?\d+)', i))
 
         with Daemon(prefix=PLAIN_PREFIX) as d:
-            e = dict(d.env(), LD_LIBRARY_PATH=PLAIN_PREFIX + '/lib/gcin', QTAPP_LOG=d.top + '/app.log',
-                     **self.qt_env(ver, QT_QPA_PLATFORM='xcb', QT_SCALE_FACTOR=scale))
+            e = dict(d.env(), LD_LIBRARY_PATH=PLAIN_PREFIX + '/lib/gcin', QTAPP_LOG=d.top + '/app.log', **env)
             for k in SAN_OPTIONS:
                 e.pop(k, None)
-            app = subprocess.Popen(['%s/qt%d_app' % (HELPERS, ver)], env=e, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            app = subprocess.Popen(cmd, env=e, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
                 time.sleep(3)
                 w = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', '^gcinqt$'], env=x, capture_output=True, text=True).stdout.split()
@@ -151,9 +174,9 @@ class Apps(GcinTest):
                 app.wait()
 
     def popup_scaled(self, ver):
-        self.qt_env(ver)
-        x1, y1 = self.popup_offset(ver, '1')
-        x2, y2 = self.popup_offset(ver, '2')
+        cmd = ['%s/qt%d_app' % (HELPERS, ver)]
+        x1, y1 = self.popup_offset(cmd, self.qt_env(ver, QT_QPA_PLATFORM='xcb', QT_SCALE_FACTOR='1'))
+        x2, y2 = self.popup_offset(cmd, self.qt_env(ver, QT_QPA_PLATFORM='xcb', QT_SCALE_FACTOR='2'))
         self.assertLess(abs(x2 - 2 * x1), 4, (x1, y1, x2, y2))
         self.assertLess(abs(y2 - 2 * y1), 4, (x1, y1, x2, y2))
 
@@ -163,11 +186,10 @@ class Apps(GcinTest):
     def test_qt5_popup_follows_the_device_pixel_ratio(self):
         self.popup_scaled(5)
 
-    def wayland_outside_a_session(self, ver):
-        # QT_IM_MODULE applies to every application, and sessions started from
-        # a tty do not say XDG_SESSION_TYPE=wayland
+    def on_wayland(self, cmd, env, started, no_backend):
+        # GTK_IM_MODULE and QT_IM_MODULE apply to every application, and sessions
+        # started from a tty do not say XDG_SESSION_TYPE=wayland
         self.needs('weston')
-        env = self.qt_env(ver, QT_QPA_PLATFORM='wayland', WAYLAND_DISPLAY='gcin-test-wl')
         with Daemon(prefix=PLAIN_PREFIX) as d:
             base = d.env()
             log = d.top + '/app.log'
@@ -178,24 +200,27 @@ class Apps(GcinTest):
                 self.assertIsNone(comp.poll(), 'the compositor died')
                 for session in (None, 'tty'):
                     open(log, 'w').close()
-                    e = dict(base, QTAPP_LOG=log, LD_LIBRARY_PATH=PLAIN_PREFIX + '/lib/gcin', **env)
+                    e = dict(base, QTAPP_LOG=log, LD_LIBRARY_PATH=PLAIN_PREFIX + '/lib/gcin', WAYLAND_DISPLAY='gcin-test-wl', **env)
                     for k in SAN_OPTIONS:
                         e.pop(k, None)
                     if session:
                         e['XDG_SESSION_TYPE'] = session
-                    app = subprocess.Popen(['%s/qt%d_app' % (HELPERS, ver)], env=e, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    app = subprocess.Popen(cmd, env=e, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     try:
                         time.sleep(2)
                         self.assertIsNone(app.poll(), 'the application died with XDG_SESSION_TYPE=%s' % session)
-                        start = open(log, encoding='utf8').read()
-                        if 'platform=wayland' not in start:
-                            self.skipTest('Qt has no Wayland platform here')
+                        if started not in open(log, encoding='utf8').read():
+                            self.skipTest(no_backend)
                     finally:
                         app.kill()
                         app.wait()
             finally:
                 comp.kill()
                 comp.wait()
+
+    def wayland_outside_a_session(self, ver):
+        self.on_wayland(['%s/qt%d_app' % (HELPERS, ver)], self.qt_env(ver, QT_QPA_PLATFORM='wayland'),
+                        'platform=wayland', 'Qt has no Wayland platform here')
 
     def test_qt6_on_wayland_outside_a_wayland_session(self):
         self.wayland_outside_a_session(6)

@@ -141,6 +141,16 @@ static void gcin_display_closed (GdkDisplay *display,
 
 GdkScreen *gdk_window_get_screen (GdkWindow *window);
 
+/* GTK 3 also runs on Wayland, where none of the X calls apply */
+static gboolean is_x11_display(GdkDisplay *display)
+{
+#if GTK_CHECK_VERSION(3,0,0) && defined(GDK_WINDOWING_X11)
+  return GDK_IS_X11_DISPLAY(display);
+#else
+  return TRUE;
+#endif
+}
+
 static void
 get_im (GtkIMContextGCIN *context_xim)
 {
@@ -160,7 +170,8 @@ get_im (GtkIMContextGCIN *context_xim)
 #endif    
 
   if (!context_xim->gcin_ch) {
-    if (!(context_xim->gcin_ch = gcin_im_client_open(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()))))
+    // with no X display, the client library connects through the socket
+    if (!(context_xim->gcin_ch = gcin_im_client_open(is_x11_display(display) ? GDK_DISPLAY_XDISPLAY(display) : NULL)))
       perror("cannot open gcin_ch");
 #if 1
     context_xim->timeout_handle = 0;
@@ -276,7 +287,7 @@ static void set_ic_client_window (GtkIMContextGCIN *context_xim,
 
   if (context_xim->client_window) {
     get_im (context_xim);
-    if (context_xim->gcin_ch) {
+    if (context_xim->gcin_ch && is_x11_display(gdk_window_get_display(client_window))) {
       gcin_im_client_set_window(context_xim->gcin_ch, GDK_WINDOW_XID(client_window));
     }
   }
@@ -321,6 +332,36 @@ static gboolean open_gcin_win(int sub_comp_len, GtkIMContextGCIN *context_xim)
 #endif
 
 
+static gboolean is_password(GtkIMContextGCIN *context_xim)
+{
+#if GTK_CHECK_VERSION(3,6,0)
+  GtkInputPurpose purpose = GTK_INPUT_PURPOSE_FREE_FORM;
+  g_object_get(context_xim, "input-purpose", &purpose, NULL);
+  if (purpose == GTK_INPUT_PURPOSE_PASSWORD)
+    return TRUE;
+#endif
+  // GtkEntry does not set the purpose when its text is hidden
+  gpointer widget = NULL;
+  if (context_xim->client_window)
+    gdk_window_get_user_data(context_xim->client_window, &widget);
+  return widget && GTK_IS_ENTRY(widget) && !gtk_entry_get_visibility(GTK_ENTRY(widget));
+}
+
+/* What GtkIMContextSimple does: a printable key is committed, and anything
+   else is left to the widget's own key bindings. */
+static gboolean commit_plain_key(GtkIMContext *context, GdkEventKey *event)
+{
+  if (event->type != GDK_KEY_PRESS || (event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK)))
+    return FALSE;
+  gunichar c = gdk_keyval_to_unicode(event->keyval);
+  if (!c || g_unichar_iscntrl(c))
+    return FALSE;
+  char utf8[8];
+  utf8[g_unichar_to_utf8(c, utf8)] = 0;
+  g_signal_emit_by_name(context, "commit", utf8);
+  return TRUE;
+}
+
 ///
 static gboolean
 gtk_im_context_gcin_filter_keypress (GtkIMContext *context,
@@ -347,9 +388,13 @@ gtk_im_context_gcin_filter_keypress (GtkIMContext *context,
     return result;
 #endif
 
+  // a password is typed as it is, and never shown as preedit
+  if (is_password(context_xim))
+    return commit_plain_key(context, event);
+
   XKeyPressedEvent xevent;
   xevent.state = event->state;
-  if (isX11()) {
+  if (isX11() && is_x11_display(gdk_window_get_display(event->window))) {
 	  xevent.type = (event->type == GDK_KEY_PRESS) ? KeyPress : KeyRelease;
 	  xevent.serial = 0;            /* hope it doesn't matter */
 	  xevent.send_event = event->send_event;
@@ -593,7 +638,13 @@ gtk_im_context_gcin_set_cursor_location (GtkIMContext *context,
   }
 
   if (context_xim->gcin_ch) {
-    gcin_im_client_set_cursor_location(context_xim->gcin_ch, area->x, area->y + area->height);
+    int scale = 1;
+#if GTK_CHECK_VERSION(3,10,0)
+    // GTK works in logical pixels, and the server in those of the screen
+    if (context_xim->client_window)
+      scale = gdk_window_get_scale_factor(context_xim->client_window);
+#endif
+    gcin_im_client_set_cursor_location(context_xim->gcin_ch, area->x * scale, (area->y + area->height) * scale);
   }
 
 #if DBG
