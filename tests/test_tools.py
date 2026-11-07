@@ -1,5 +1,7 @@
 """Table converters and other command line tools on bad input."""
+import glob
 import re
+import sys
 from harness import *
 
 
@@ -185,3 +187,13 @@ class Tools(GcinTest):
             rep, hung = run_tool(ASAN_BUILD + '/' + tool, [arg], self.dir, timeout=8)
             self.assertFalse(hung, tool)
             self.assertIsNone(rep, tool)
+
+    def test_modules_load_outside_the_daemon(self):
+        """gcin-tools loads every module for its settings buttons. The modules
+        are linked with -z now, so a symbol only the daemon has fails the load."""
+        modules = glob.glob(PLAIN_PREFIX + '/lib/gcin/*-module.so')
+        self.assertTrue(modules, 'no modules installed')
+        for m in modules:
+            r = subprocess.run([sys.executable, '-c', 'import ctypes, sys; ctypes.CDLL(sys.argv[1])', m],
+                               capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr.strip().split('\n')[-1])

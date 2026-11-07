@@ -195,7 +195,8 @@ void create_win_intcode()
 #if WIN32
   gmf.mf_win32_init_win(gwin_int);
 #else
-  set_no_focus(gwin_int);
+  // only through gmf: gcin-tools loads the module too, and has no set_no_focus
+  gmf.mf_set_no_focus(gwin_int);
 #endif
 
   adj_intcode_buttons();
