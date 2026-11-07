@@ -27,6 +27,7 @@ option(GCIN_USE_TRAY "System tray support" ON)
 option(GCIN_USE_I18N "Translated messages" OFF)
 option(GCIN_USE_GCB "gcb, the copy-paste buffer" ON)
 option(GCIN_USE_ANTHY "Anthy input method, if found" ON)
+option(GCIN_USE_CHEWING "Chewing input method, if libchewing is found" ON)
 option(GCIN_USE_INDICATOR "App indicator tray, if found" ON)
 option(GCIN_USE_GTK2_IM "GTK+ 2 immodule, if found" ON)
 option(GCIN_USE_GTK3_IM "GTK+ 3 immodule, if found" ON)
@@ -324,6 +325,15 @@ if(GCIN_USE_ANTHY)
     set(GCIN_HAVE_ANTHY ON)
   endif()
 endif()
+set(GCIN_HAVE_CHEWING OFF)
+if(GCIN_USE_CHEWING)
+  pkg_check_modules(CHEWING QUIET IMPORTED_TARGET chewing)
+  if(CHEWING_FOUND)
+    gcin_module(chewing-module modules/chewing.cpp modules/chewing-conf.cpp modules/gcin-setup-chewing.cpp)
+    target_link_libraries(chewing-module PRIVATE PkgConfig::CHEWING)
+    set(GCIN_HAVE_CHEWING ON)
+  endif()
+endif()
 
 # ---- GTK immodules, one source tree built against each GTK
 function(gcin_gtk_im name gtk_target dest)
@@ -482,5 +492,5 @@ install(FILES ${GCIN_MANPAGES} DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
   PERMISSIONS OWNER_READ GROUP_READ WORLD_READ)
 
 message(STATUS "gcin ${GCIN_VERSION}: XIM=${GCIN_USE_XIM} tray=${GCIN_USE_TRAY} indicator=${GCIN_HAVE_INDICATOR} "
-  "anthy=${GCIN_HAVE_ANTHY} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
+  "anthy=${GCIN_HAVE_ANTHY} chewing=${GCIN_HAVE_CHEWING} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
   "qt5-im=${GCIN_HAVE_QT5_IM} qt6-im=${GCIN_HAVE_QT6_IM} i18n=${GCIN_HAVE_I18N}")

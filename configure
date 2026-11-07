@@ -8,7 +8,7 @@ if [ "$1" = "-h" -o "$1" = "--help" -o "$1" = "-help" ]; then
     echo "  --use_tray=N   : disable system tray"
     echo "  --use_i18n=Y   : enable i18n"
     echo "  --use_anthy=N  : disable Anthy input method"
-#    echo "  --use_chewing=N: disable Chewing input method"
+    echo "  --use_chewing=N: disable Chewing input method"
     echo "  --use_gcb=N    : disable gcb (gtk copy-paste buffer)"
     echo "  --use_qt3=N    : disable Qt3 immodule"
     echo "  --use_qt4=N    : disable Qt4 immodule"
@@ -55,7 +55,7 @@ use_tray='Y'
 use_i18n='N'
 use_gcb='Y'
 use_anthy='Y'
-#use_chewing='Y'
+use_chewing='Y'
 use_qt3='N'
 use_qt4='Y'
 use_qt5='Y'
@@ -83,8 +83,8 @@ for opt do
   ;;
   --use_anthy*) use_anthy=`echo $opt | cut -d '=' -f 2`
   ;;
-#  --use_chewing*) use_chewing=`echo $opt | cut -d '=' -f 2`
-# ;;
+  --use_chewing*) use_chewing=`echo $opt | cut -d '=' -f 2`
+  ;;
   --use_qt3*) use_qt3=`echo $opt | cut -d '=' -f 2`
   ;;
   --use_qt4*) use_qt4=`echo $opt | cut -d '=' -f 2`
@@ -213,20 +213,20 @@ else
 fi
 
 
-#echo -n ".... Testing chewing  :  "
-#USE_CHEWING=`pkg-config --libs chewing`
-#if [ $? != 0 ]; then
-#  USE_CHEWING=N
-#  echo "It's ok if you don't want libchewing support."
-#else
-#  if [ $use_chewing = "N" ]; then
-#    USE_CHEWING='N'
-#    echo "disabled."
-#  else
-#    USE_CHEWING='Y'
-#    echo "found."
-#  fi
-#fi
+echo -n ".... Testing chewing  :  "
+USE_CHEWING=`pkg-config --libs chewing`
+if [ $? != 0 ]; then
+  USE_CHEWING=N
+  echo "It's ok if you don't want libchewing support."
+else
+  if [ $use_chewing = "N" ]; then
+    USE_CHEWING='N'
+    echo "disabled."
+  else
+    USE_CHEWING='Y'
+    echo "found."
+  fi
+fi
 
 
 

@@ -54,6 +54,12 @@ IM_CASES = [
     ('anthy', '=', {'__anthy': '1'}),
     ('EN', 'e', {}),
 ]
+# only when libchewing was found
+if os.path.exists(ASAN_PREFIX + '/lib/gcin/chewing-module.so'):
+    IM_CASES += [
+        ('chewing', '[', {'__chewing': '1'}),
+        ('chewing hsu', '[', {'__chewing': '1', 'phonetic-keyboard2': 'hsu asdfghjkl 1 1'}),
+    ]
 
 
 def scaled(n):
@@ -112,6 +118,8 @@ class Daemon:
         conf = dict(self.conf)
         if conf.pop('__anthy', None):
             self.gtab_list = open(table, encoding='utf8').read().replace('!日本anthy', '日本anthy')
+        if conf.pop('__chewing', None):
+            self.gtab_list = (self.gtab_list or open(table, encoding='utf8').read()).replace('!新酷音', '新酷音')
         if self.gtab_list is not None:
             with open(self.home + '/.gcin/gtab.list', 'w', encoding='utf8') as f:
                 f.write(self.gtab_list)

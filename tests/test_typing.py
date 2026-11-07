@@ -45,3 +45,27 @@ class Typing(GcinTest):
             c.type('a ')    # several candidates: a selection key picks one
             self.assertEqual(c.key('1'), '日')
             self.assertClean(d)
+
+    def chewing(self, steps, conf=None):
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/chewing-module.so'):
+            self.skipTest('built without libchewing')
+        with Daemon(conf=dict(conf or {}, __chewing='1')) as d:
+            c = Client(d)
+            c.switch('[')
+            # tsin types the same keys into the same text
+            self.assertIn('libchewing', open('/proc/%d/maps' % d.p.pid).read(), 'chewing was not loaded')
+            out = ''
+            for st in steps:
+                out += c.type(st) if isinstance(st, str) else c.key(st)
+            self.assertClean(d)
+            return out
+
+    def test_chewing_phrase(self):
+        self.assertEqual(self.chewing([self.GONG, self.CHENG, ENTER]), '工程')
+
+    def test_chewing_commits_once(self):
+        # a key libchewing leaves alone, after a commit, used to commit it again
+        self.assertEqual(self.chewing([self.GONG, ENTER, 0xffe1, 0xffe1]), '工')
+
+    def test_chewing_backspace_deletes_then_passes(self):
+        self.assertEqual(self.chewing([self.GONG, self.CHENG, 0xff08, ENTER]), '工')

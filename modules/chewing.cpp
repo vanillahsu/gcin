@@ -120,34 +120,16 @@ gcin_label_cand_show (char *pszWord, int nIdx)
 static gboolean
 chewing_initialize (void)
 {
-    char *pszChewingHashDir;
-    char *pszHome;
-    gboolean bWriteMode = FALSE;
     ChewingConfigData dummyConfig;
 
-    pszHome = getenv ("HOME");
-    if (!pszHome)
-        pszHome = "";
-
-    pszChewingHashDir = malloc (strlen (pszHome) + strlen ("/.chewing/") + 1);
-    memset (pszChewingHashDir, 0x00, strlen (pszHome) + strlen ("/.chewing/") + 1);
-    sprintf (pszChewingHashDir, "%s/.chewing", pszHome);
-
-    if (chewing_Init (CHEWING_DATADIR, pszChewingHashDir) != 0)
-    {
-        free (pszChewingHashDir);
-        return FALSE;
-    }
-    free (pszChewingHashDir);
-    pszHome = NULL;
-
+    // the system dictionary, and ~/.chewing or CHEWING_USER_PATH for what is learnt
     g_pChewingCtx = chewing_new ();
     if (!g_pChewingCtx)
         return FALSE;
 
     memset (&dummyConfig, 0x00, sizeof (ChewingConfigData));
 
-    chewing_config_open (bWriteMode);
+    chewing_config_open (FALSE);
 
     chewing_config_load (&dummyConfig);
 
@@ -162,8 +144,8 @@ static gboolean
 is_empty (void)
 {
     if (!g_pChewingCtx)
-        return FALSE;
-    return chewing_zuin_Check (g_pChewingCtx) ? FALSE : TRUE;
+        return TRUE;
+    return !chewing_buffer_Check (g_pChewingCtx) && !chewing_bopomofo_Check (g_pChewingCtx);
 }
 
 int
@@ -273,70 +255,94 @@ module_reset (void)
     return 1;
 }
 
-// FIXME: refine and chk
 int
 module_get_preedit (char *pszStr, GCIN_PREEDIT_ATTR gcinPreeditAttr[],
                     int *pnCursor, int *pCompFlag)
 {
-    char *pszTmpStr = NULL;
-    int nIdx;
-    int nLength;
-    int nTotalLen = 0;
-    int nAttr = 0;
-
     pszStr[0] = 0;
     *pnCursor = 0;
+    *pCompFlag = 0;
+
+    if (!g_pChewingCtx)
+        return 0;
+
+    const char *pszBuf  = chewing_buffer_String_static (g_pChewingCtx);
+    const char *pszBopo = chewing_bopomofo_String_static (g_pChewingCtx);
+    int nBufLen = g_utf8_strlen (pszBuf, -1);
+    int nCursor = chewing_cursor_Current (g_pChewingCtx);
+
+    if (nCursor < 0 || nCursor > nBufLen)
+        nCursor = nBufLen;
+
+    const char *pszSplit = g_utf8_offset_to_pointer (pszBuf, nCursor);
+    strncat (pszStr, pszBuf, pszSplit - pszBuf);
+    strcat (pszStr, pszBopo);
+    strcat (pszStr, pszSplit);
+
+    *pnCursor = nCursor + g_utf8_strlen (pszBopo, -1);
+
+    int nTotalLen = g_utf8_strlen (pszStr, -1);
+    if (!nTotalLen)
+        return 0;
+
     gcinPreeditAttr[0].flag = GCIN_PREEDIT_ATTR_FLAG_UNDERLINE;
     gcinPreeditAttr[0].ofs0 = 0;
+    gcinPreeditAttr[0].ofs1 = nTotalLen;
+    return 1;
+}
 
-    if (chewing_buffer_Len (g_pChewingCtx))
-        nAttr = 1;
+// the characters of the buffer one to a label, then the bopomofo being typed
+static void
+show_buffer (void)
+{
+    const char *p = chewing_buffer_String_static (g_pChewingCtx);
+    char szWord[8];
+    int nIdx = 0;
 
-    for (nIdx = 0; nIdx < chewing_buffer_Len (g_pChewingCtx); nIdx++)
+    gcin_label_clear (MAX_SEG_NUM);
+
+    for (; *p && nIdx < MAX_SEG_NUM - 1; p = g_utf8_next_char (p), nIdx++)
     {
-        pszTmpStr = (char *)gtk_label_get_text (GTK_LABEL (g_pSeg[nIdx].label));
-        nLength = g_gcinModMainFuncs.mf_utf8_str_N (pszTmpStr);
-        nTotalLen += nLength;
-
-        if (nIdx < chewing_cursor_Current (g_pChewingCtx))
-            *pnCursor += nLength;
-
-#if 0
-        if (nIdx == chewing_cursor_Current (g_pChewingCtx))
-        {
-            gcinPreeditAttr[1].ofs0 = *pnCursor;
-            gcinPreeditAttr[1].ofs1 = *pnCursor + nLength;
-            gcinPreeditAttr[1].flag = GCIN_PREEDIT_ATTR_FLAG_REVERSE;
-            nAttr++;
-        }
-#endif
-
-        strcat (pszStr, pszTmpStr);
+        int nLen = g_utf8_next_char (p) - p;
+        memcpy (szWord, p, nLen);
+        szWord[nLen] = 0;
+        gcin_label_show (szWord, nIdx);
     }
 
-    gcinPreeditAttr[0].ofs1 = nTotalLen;
+    const char *pszBopo = chewing_bopomofo_String_static (g_pChewingCtx);
+    if (*pszBopo)
+        gcin_label_show ((char *)pszBopo, nIdx);
+}
 
-    pCompFlag = 0;
+static void
+show_candidates (void)
+{
+    int nIdx = 0;
 
-    return nAttr;
+    g_gcinModMainFuncs.mf_clear_sele ();
+
+    if (!chewing_cand_TotalChoice (g_pChewingCtx))
+    {
+        g_gcinModMainFuncs.mf_hide_selections_win ();
+        return;
+    }
+
+    chewing_cand_Enumerate (g_pChewingCtx);
+    while (chewing_cand_hasNext (g_pChewingCtx) && nIdx < chewing_cand_ChoicePerPage (g_pChewingCtx))
+        gcin_label_cand_show ((char *)chewing_cand_String_static (g_pChewingCtx), nIdx++);
 }
 
 gboolean
 module_feedkey (int nKeyVal, int nKeyState)
 {
-    char *pszTmp         = NULL;
-    char *pszChewingCand = NULL;
-    int nZuinLen         = 0;
-    char szWord[4];
-    int nPhoIdx, nBufIdx;
-    int nIdx;
-
     if (!g_pChewingCtx)
         return FALSE;
 
-    memset (szWord, 0x00, 4);
-
     if (!g_gcinModMainFuncs.mf_tsin_pho_mode ())
+        return FALSE;
+
+    // shortcuts belong to the application
+    if (nKeyState & (ControlMask | Mod1Mask))
         return FALSE;
 
     switch (nKeyVal)
@@ -398,77 +404,28 @@ module_feedkey (int nKeyVal, int nKeyState)
             break;
 
         default:
-            if (nKeyVal > 32 && nKeyVal < 127)
-                chewing_handle_Default (g_pChewingCtx, nKeyVal);
+            if (nKeyVal <= 32 || nKeyVal >= 127)
+                return FALSE;
+            chewing_handle_Default (g_pChewingCtx, nKeyVal);
             break;
     }
 
-    gcin_label_clear (MAX_SEG_NUM);
-    g_nCurrentCursorPos = chewing_cursor_Current (g_pChewingCtx);
-
-    if (g_nCurrentCursorPos < 0 || g_nCurrentCursorPos > MAX_SEG_NUM)
+    // an Enter or a Backspace with nothing being typed, for one
+    if (chewing_keystroke_CheckIgnore (g_pChewingCtx))
         return FALSE;
 
-    // zuin symbols
-    pszTmp = chewing_zuin_String (g_pChewingCtx, &nZuinLen);
-    if (pszTmp)
-    {
-        for (nBufIdx = 0; nBufIdx < nZuinLen; nBufIdx++)
-        {
-            memcpy (szWord, pszTmp + nBufIdx * 3, 3);
-            for (nPhoIdx = 0; nPhoIdx < 3; nPhoIdx++)
-                if (strstr (g_gcinModMainFuncs.mf_pho_chars[nPhoIdx], szWord) != NULL)
-                    gcin_label_show (szWord, nPhoIdx + chewing_buffer_Len (g_pChewingCtx) + 1);
-        }
-        free (pszTmp);
-    }
-
-    // check if the composing is valid or not
-    if (chewing_buffer_Check (g_pChewingCtx))
-    {
-        g_gcinModMainFuncs.mf_hide_selections_win ();
-        pszTmp = chewing_buffer_String (g_pChewingCtx);
-
-        // init cand_no
-        chewing_cand_Enumerate (g_pChewingCtx);
-
-        g_gcinModMainFuncs.mf_clear_sele ();
-
-        if (chewing_cand_TotalChoice (g_pChewingCtx))
-        {
-            nIdx = 0;
-            while (chewing_cand_hasNext (g_pChewingCtx))
-            {
-                pszChewingCand = chewing_cand_String (g_pChewingCtx);
-
-                if (nIdx > chewing_get_candPerPage (g_pChewingCtx) - 1)
-                    break;
-                gcin_label_cand_show (pszChewingCand, nIdx++);
-                free (pszChewingCand);
-            }
-        }
-
-        for (nIdx = 0; nIdx < chewing_buffer_Len (g_pChewingCtx); nIdx++)
-        {
-            memcpy (szWord, pszTmp + (nIdx * 3), 3);
-            gcin_label_show (szWord, nIdx);
-        }
-
-        free (pszTmp);
-    }
+    g_nCurrentCursorPos = chewing_cursor_Current (g_pChewingCtx);
 
     if (chewing_commit_Check (g_pChewingCtx))
-    {
-        pszTmp = chewing_commit_String (g_pChewingCtx);
-        g_gcinModMainFuncs.mf_send_text (pszTmp);
+        g_gcinModMainFuncs.mf_send_text ((char *)chewing_commit_String_static (g_pChewingCtx));
 
-        // FIXME: workaround for repeated commit
-        //        it impacts the bEscCleanAllBuf setting!
-        chewing_handle_Esc (g_pChewingCtx);
-        free (pszTmp);
-    }
+    show_buffer ();
+    show_candidates ();
 
-    module_show_win ();
+    if (is_empty ())
+        module_hide_win ();
+    else
+        module_show_win ();
 
     return TRUE;
 }
@@ -563,7 +520,7 @@ module_hide_win (void)
 int
 module_win_visible (void)
 {
-    return GTK_WIDGET_VISIBLE (g_pWinChewing);
+    return g_pWinChewing && gtk_widget_get_visible (g_pWinChewing);
 }
 
 void
@@ -584,16 +541,15 @@ module_win_geom (void)
 int
 module_flush_input (void)
 {
-    char *pszTmp;
+    if (!g_pChewingCtx)
+        return 0;
 
-    if (chewing_commit_Check (g_pChewingCtx))
-    {
-        pszTmp = chewing_commit_String (g_pChewingCtx);
-        g_gcinModMainFuncs.mf_send_text (pszTmp);
-        free (pszTmp);
-    }
+    // what is still being composed goes to the application as it is
+    if (chewing_buffer_Check (g_pChewingCtx))
+        g_gcinModMainFuncs.mf_send_text ((char *)chewing_buffer_String_static (g_pChewingCtx));
 
     chewing_Reset (g_pChewingCtx);
+    gcin_label_clear (MAX_SEG_NUM);
+    module_hide_win ();
     return 0;
 }
-

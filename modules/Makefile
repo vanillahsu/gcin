@@ -11,8 +11,7 @@ endif
 
 ifeq ($(USE_CHEWING),Y)
 GCIN_MODULE+=chewing-module.so
-CHEWING_DATADIR=$(shell pkg-config --variable=datadir chewing)
-CFLAGS += -DCHEWING_DATADIR=\"$(CHEWING_DATADIR)\"
+CFLAGS += $(shell pkg-config --cflags chewing)
 endif
 
 all:	$(GCIN_MODULE)

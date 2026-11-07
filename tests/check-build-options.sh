@@ -17,14 +17,14 @@ report() {
 }
 
 for o in "" -DGCIN_USE_XIM=OFF -DGCIN_USE_TRAY=OFF -DGCIN_USE_GCB=OFF "-DGCIN_USE_TRAY=OFF -DGCIN_USE_GCB=OFF" \
-    -DGCIN_USE_I18N=ON -DGCIN_USE_ANTHY=OFF -DGCIN_USE_INDICATOR=OFF -DGCIN_USE_GTK2_IM=OFF -DGCIN_USE_GTK3_IM=OFF -DGCIN_USE_GTK4_IM=OFF \
+    -DGCIN_USE_I18N=ON -DGCIN_USE_ANTHY=OFF -DGCIN_USE_CHEWING=OFF -DGCIN_USE_INDICATOR=OFF -DGCIN_USE_GTK2_IM=OFF -DGCIN_USE_GTK3_IM=OFF -DGCIN_USE_GTK4_IM=OFF \
     -DGCIN_USE_QT5=OFF -DGCIN_USE_QT6=OFF -DGCIN_HARDENING=OFF -DGCIN_DEBUG=ON; do
   rm -rf "$DIR/c"
   { cmake -S "$SRC" -B "$DIR/c" $o && cmake --build "$DIR/c" -j"$JOBS"; } > "$DIR.log" 2>&1
   report "cmake $o" $? "$DIR.log"
 done
 
-for o in "" --use_xim=N --use_tray=N --use_gcb=N "--use_tray=N --use_gcb=N" --use_i18n=Y --use_anthy=N --use_qt5=N \
+for o in "" --use_xim=N --use_tray=N --use_gcb=N "--use_tray=N --use_gcb=N" --use_i18n=Y --use_anthy=N --use_chewing=N --use_qt5=N \
     --use_qt6=N --use_gtk3=N --use_gtk4=N --use_uigtk3=N --use_hardening=N; do
   rm -rf "$DIR/s"
   mkdir -p "$DIR"

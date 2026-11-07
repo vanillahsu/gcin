@@ -156,30 +156,32 @@ gcin_kb_config_set (ChewingContext *pChewingCtx)
     if (nFd == -1)
         return;
 
-    nRead = read (nFd, szBuf, 32);
-    if (nRead == -1)
+    nRead = read (nFd, szBuf, sizeof (szBuf) - 1);
+    close (nFd);
+    if (nRead <= 0)
         return;
-    
-    sscanf (szBuf, "%s %s ", szKbType, szKbSelKey);
+
+    sscanf (szBuf, "%15s %15s ", szKbType, szKbSelKey);
 
     if (!strlen (szKbType) || !strlen (szKbSelKey))
         return;
 
-    for (nIdx = 0; nIdx < strlen (szKbSelKey); nIdx++)
+    int nSelKey = strlen (szKbSelKey) > MAX_SELKEY ? MAX_SELKEY : strlen (szKbSelKey);
+    for (nIdx = 0; nIdx < nSelKey; nIdx++)
         g_chewingConfig.selKey[nIdx] = szKbSelKey[nIdx];
-    chewing_set_selKey (pChewingCtx, g_chewingConfig.selKey, strlen (szKbSelKey));
+    chewing_set_selKey (pChewingCtx, g_chewingConfig.selKey, nSelKey);
 
     nIdx = 0;
     while (g_kbMappingTable[nIdx].pszGcinKbName)
     {
-        if (!strncmp (g_kbMappingTable[nIdx].pszGcinKbName,
-	              szKbType,
-		      strlen (szKbType)))
+        if (!strcmp (g_kbMappingTable[nIdx].pszGcinKbName, szKbType))
         {
-            chewing_set_KBType (pChewingCtx, 
-	                        chewing_KBStr2Num (g_kbMappingTable[nIdx].pszChewingKbName));
-	    break;
-	}
+            // layouts libchewing does not have keep its default
+            if (g_kbMappingTable[nIdx].pszChewingKbName)
+                chewing_set_KBType (pChewingCtx,
+                                    chewing_KBStr2Num (g_kbMappingTable[nIdx].pszChewingKbName));
+            break;
+        }
         nIdx++;
     }
 }

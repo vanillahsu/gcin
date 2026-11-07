@@ -8,7 +8,7 @@ EN e !EN gcin_tray.png
 #####注音/拼音類#########
 注音 3 !PHO juyin.png
 詞音/拼音 6 !TSIN tsin.png
-#新酷音 [ chewing-module.so chewing.png
+!新酷音 [ chewing-module.so chewing.png
 #拼音 5 pinyin.gtab pinyin.png
 # gtab 拼音現在不用了，改用詞音的拼音
 
