@@ -64,8 +64,11 @@ class Typing(GcinTest):
         self.assertEqual(self.chewing([self.GONG, self.CHENG, ENTER]), '工程')
 
     def test_chewing_commits_once(self):
-        # a key libchewing leaves alone, after a commit, used to commit it again
-        self.assertEqual(self.chewing([self.GONG, ENTER, 0xffe1, 0xffe1]), '工')
+        # a key libchewing leaves alone, after a commit, used to commit it again;
+        # which character ㄍㄨㄥ gives depends on the libchewing version
+        single = self.chewing([self.GONG, ENTER])
+        self.assertEqual(len(single), 1, single)
+        self.assertEqual(self.chewing([self.GONG, ENTER, 0xffe1, 0xffe1]), single)
 
     def test_chewing_backspace_deletes_then_passes(self):
-        self.assertEqual(self.chewing([self.GONG, self.CHENG, 0xff08, ENTER]), '工')
+        self.assertEqual(self.chewing([self.GONG, self.CHENG, 0xff08, ENTER]), self.chewing([self.GONG, ENTER]))
