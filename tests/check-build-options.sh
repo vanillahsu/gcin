@@ -32,4 +32,31 @@ for o in "" --use_xim=N --use_tray=N --use_gcb=N "--use_tray=N --use_gcb=N" --us
   { cd "$DIR/s" && ./configure --prefix=/usr $o && make -j"$JOBS"; } > "$DIR.log" 2>&1
   report "configure $o" $? "$DIR.log"
 done
+# McBopomofo is only built when asked for, and then must build; these only configure
+expect() {
+  rm -rf "$DIR/m"
+  cmake -S "$SRC" -B "$DIR/m" "${@:3}" > "$DIR.log" 2>&1
+  local rc=$?
+  if { [ "$1" = fails ] && [ $rc != 0 ]; } || { [ "$1" = works ] && [ $rc = 0 ]; }; then
+    if grep -q -- "$2" "$DIR.log"; then
+      echo "ok    cmake ${*:3}"
+      return
+    fi
+  fi
+  echo "FAIL  cmake ${*:3}: expected it to $1 with '$2'"
+  tail -5 "$DIR.log"
+  FAILED=1
+}
+expect fails "needs GCIN_MCBOPOMOFO_SOURCE" -DGCIN_USE_MCBOPOMOFO=ON
+expect fails "is not a fcitx5-mcbopomofo source tree" -DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/nonexistent
+expect works "GCIN_USE_MCBOPOMOFO is OFF" -DGCIN_MCBOPOMOFO_SOURCE=/nonexistent
+expect works "mcbopomofo=OFF" 
+expect works "rime=OFF" -DGCIN_USE_RIME=OFF
+if [ -f /opt/fcitx5-mcbopomofo/src/KeyHandler.cpp ]; then
+  expect works "mcbopomofo=ON" -DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/opt/fcitx5-mcbopomofo
+fi
+if pkg-config --exists rime; then
+  expect works "rime=ON" 
+fi
+
 exit $FAILED

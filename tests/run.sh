@@ -16,7 +16,7 @@ SANLD="-fsanitize=address,undefined"
 # McBopomofo is built when its source tree is there, as in the test image
 MCB=()
 if [ -f /opt/fcitx5-mcbopomofo/src/KeyHandler.cpp ]; then
-  MCB=(-DGCIN_MCBOPOMOFO_SOURCE=/opt/fcitx5-mcbopomofo)
+  MCB=(-DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/opt/fcitx5-mcbopomofo)
 fi
 
 echo "== sanitizer build"

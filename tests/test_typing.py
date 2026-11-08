@@ -98,7 +98,7 @@ class Typing(GcinTest):
 
     def mcbopomofo(self, steps, conf=None):
         if not os.path.exists(ASAN_PREFIX + '/lib/gcin/mcbopomofo-module.so'):
-            self.skipTest('built without GCIN_MCBOPOMOFO_SOURCE')
+            self.skipTest('built without GCIN_USE_MCBOPOMOFO')
         with Daemon(conf=dict(conf or {}, __mcbopomofo='1')) as d:
             c = Client(d)
             c.switch(';')
@@ -141,7 +141,7 @@ class Typing(GcinTest):
     def test_mcbopomofo_commits_on_switch(self):
         # leaving the input method commits what is being composed
         if not os.path.exists(ASAN_PREFIX + '/lib/gcin/mcbopomofo-module.so'):
-            self.skipTest('built without GCIN_MCBOPOMOFO_SOURCE')
+            self.skipTest('built without GCIN_USE_MCBOPOMOFO')
         with Daemon(conf={'__mcbopomofo': '1'}) as d:
             c = Client(d)
             c.switch(';')

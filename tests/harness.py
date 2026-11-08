@@ -60,7 +60,7 @@ if os.path.exists(ASAN_PREFIX + '/lib/gcin/chewing-module.so'):
         ('chewing', '[', {'__chewing': '1'}),
         ('chewing hsu', '[', {'__chewing': '1', 'phonetic-keyboard2': 'hsu asdfghjkl 1 1'}),
     ]
-# only when built with GCIN_MCBOPOMOFO_SOURCE
+# only when built with GCIN_USE_MCBOPOMOFO
 if os.path.exists(ASAN_PREFIX + '/lib/gcin/mcbopomofo-module.so'):
     IM_CASES += [
         ('mcbopomofo', ';', {'__mcbopomofo': '1'}),
