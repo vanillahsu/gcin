@@ -13,8 +13,14 @@ mkdir -p "$DIR"
 SAN="-g -O1 -fsanitize=address,undefined -fno-sanitize=alignment,shift -fno-omit-frame-pointer -fno-sanitize-recover=address"
 SANLD="-fsanitize=address,undefined"
 
+# McBopomofo is built when its source tree is there, as in the test image
+MCB=()
+if [ -f /opt/fcitx5-mcbopomofo/src/KeyHandler.cpp ]; then
+  MCB=(-DGCIN_MCBOPOMOFO_SOURCE=/opt/fcitx5-mcbopomofo)
+fi
+
 echo "== sanitizer build"
-cmake -S "$SRC" -B "$DIR/asan" -DCMAKE_BUILD_TYPE=None -DGCIN_HARDENING=OFF -DGCIN_USE_QT5=OFF -DGCIN_USE_QT6=OFF \
+cmake -S "$SRC" -B "$DIR/asan" ${MCB[@]+"${MCB[@]}"} -DCMAKE_BUILD_TYPE=None -DGCIN_HARDENING=OFF -DGCIN_USE_QT5=OFF -DGCIN_USE_QT6=OFF \
   -DCMAKE_INSTALL_PREFIX="$DIR/asan-install" -DCMAKE_INSTALL_LIBDIR=lib \
   "-DCMAKE_C_FLAGS=$SAN" "-DCMAKE_CXX_FLAGS=$SAN" "-DCMAKE_EXE_LINKER_FLAGS=$SANLD" \
   "-DCMAKE_SHARED_LINKER_FLAGS=$SANLD" "-DCMAKE_MODULE_LINKER_FLAGS=$SANLD" > "$DIR/asan.log" 2>&1 || { tail -20 "$DIR/asan.log"; exit 2; }
@@ -23,7 +29,7 @@ ASAN_OPTIONS=detect_leaks=0:detect_odr_violation=0 cmake --install "$DIR/asan" >
 
 echo "== plain build, for applications that load the modules"
 PLAIN=$DIR/plain-install
-cmake -S "$SRC" -B "$DIR/plain" -DCMAKE_INSTALL_PREFIX="$PLAIN" -DCMAKE_INSTALL_LIBDIR=lib \
+cmake -S "$SRC" -B "$DIR/plain" ${MCB[@]+"${MCB[@]}"} -DCMAKE_INSTALL_PREFIX="$PLAIN" -DCMAKE_INSTALL_LIBDIR=lib \
   -DGCIN_QT5_IM_DIR="$PLAIN/qt5/platforminputcontexts" -DGCIN_QT6_IM_DIR="$PLAIN/qt6/platforminputcontexts" > "$DIR/plain.log" 2>&1 || { tail -20 "$DIR/plain.log"; exit 2; }
 cmake --build "$DIR/plain" -j"$JOBS" >> "$DIR/plain.log" 2>&1 || { grep -E 'error|Error ' "$DIR/plain.log" | head -20; exit 2; }
 cmake --install "$DIR/plain" > /dev/null 2>&1

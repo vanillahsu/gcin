@@ -60,6 +60,12 @@ if os.path.exists(ASAN_PREFIX + '/lib/gcin/chewing-module.so'):
         ('chewing', '[', {'__chewing': '1'}),
         ('chewing hsu', '[', {'__chewing': '1', 'phonetic-keyboard2': 'hsu asdfghjkl 1 1'}),
     ]
+# only when built with GCIN_MCBOPOMOFO_SOURCE
+if os.path.exists(ASAN_PREFIX + '/lib/gcin/mcbopomofo-module.so'):
+    IM_CASES += [
+        ('mcbopomofo', ';', {'__mcbopomofo': '1'}),
+        ('mcbopomofo hsu', ';', {'__mcbopomofo': '1', 'phonetic-keyboard2': 'hsu asdfghjkl 1 1'}),
+    ]
 
 
 def scaled(n):
@@ -120,6 +126,8 @@ class Daemon:
             self.gtab_list = open(table, encoding='utf8').read().replace('!日本anthy', '日本anthy')
         if conf.pop('__chewing', None):
             self.gtab_list = (self.gtab_list or open(table, encoding='utf8').read()).replace('!新酷音', '新酷音')
+        if conf.pop('__mcbopomofo', None):
+            self.gtab_list = (self.gtab_list or open(table, encoding='utf8').read()).replace('!小麥注音', '小麥注音')
         if self.gtab_list is not None:
             with open(self.home + '/.gcin/gtab.list', 'w', encoding='utf8') as f:
                 f.write(self.gtab_list)

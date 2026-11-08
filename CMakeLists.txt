@@ -335,6 +335,63 @@ if(GCIN_USE_CHEWING)
   endif()
 endif()
 
+# McBopomofo (小麥注音) is built from fcitx5-mcbopomofo's source tree, which has
+# its engine and tables; fcitx itself is not needed:
+#   -DGCIN_MCBOPOMOFO_SOURCE=/path/to/fcitx5-mcbopomofo
+set(GCIN_MCBOPOMOFO_SOURCE "" CACHE PATH "fcitx5-mcbopomofo source tree, for the McBopomofo input method")
+set(GCIN_HAVE_MCBOPOMOFO OFF)
+if(GCIN_MCBOPOMOFO_SOURCE)
+  set(MCB "${GCIN_MCBOPOMOFO_SOURCE}")
+  if(NOT EXISTS "${MCB}/src/KeyHandler.cpp" OR NOT EXISTS "${MCB}/data/data.txt")
+    message(FATAL_ERROR "GCIN_MCBOPOMOFO_SOURCE=${MCB} is not a fcitx5-mcbopomofo source tree")
+  endif()
+  enable_language(CXX)
+  pkg_check_modules(MCB_DEPS REQUIRED IMPORTED_TARGET icu-uc icu-i18n json-c fmt)
+
+  file(GLOB MCB_SOURCES CONFIGURE_DEPENDS
+    "${MCB}/src/Engine/*.cpp" "${MCB}/src/Engine/gramambular2/*.cpp" "${MCB}/src/Engine/Mandarin/*.cpp"
+    "${MCB}/src/ChineseNumbers/*.cpp" "${MCB}/src/RomanNumbers/*.cpp" "${MCB}/src/Big5Utils/*.cpp"
+    "${MCB}/src/BopomofoBraille/src/*.cpp" "${MCB}/src/BopomofoBraille/src/Tokens/*.cpp")
+  list(FILTER MCB_SOURCES EXCLUDE REGEX "(Test|_test|Benchmark|EngineProfile)\\.cpp$")
+  # McBopomofoLib of fcitx5-mcbopomofo, without McBopomofo.cpp, which is the fcitx addon
+  foreach(f KeyHandler InputState LanguageModelLoader InputMacro NumberInputHelper
+            IcuTransformInputHelper DictionaryService TimestampedPath Log)
+    list(APPEND MCB_SOURCES "${MCB}/src/${f}.cpp")
+  endforeach()
+  add_library(mcbopomofo-engine STATIC ${MCB_SOURCES}
+    modules/mcbopomofo/fcitx-shim/fcitx-shim.cpp modules/mcbopomofo/mcbopomofo-core.cpp)
+  # nothing of it is exported from the module but mcbopomofo.cpp's functions
+  set_target_properties(mcbopomofo-engine PROPERTIES
+    CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON POSITION_INDEPENDENT_CODE ON
+    CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+  # the shim's fcitx-utils headers come before any of fcitx
+  target_include_directories(mcbopomofo-engine BEFORE PRIVATE
+    modules/mcbopomofo/fcitx-shim "${MCB}/src" "${MCB}/src/Engine" "${MCB}/src/BopomofoBraille/include")
+  target_compile_options(mcbopomofo-engine PRIVATE -w)
+  target_link_libraries(mcbopomofo-engine PUBLIC PkgConfig::MCB_DEPS)
+
+  add_library(mcbopomofo-module MODULE modules/mcbopomofo/mcbopomofo.cpp)
+  gcin_c_sources(modules/mcbopomofo/mcbopomofo.cpp)
+  set_target_properties(mcbopomofo-module PROPERTIES
+    PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/modules LINKER_LANGUAGE CXX)
+  target_compile_definitions(mcbopomofo-module PRIVATE
+    GCIN_MCBOPOMOFO_DATA_DIR="${GCIN_DATA_DIR}/mcbopomofo")
+  target_include_directories(mcbopomofo-module PRIVATE modules/mcbopomofo)
+  target_link_libraries(mcbopomofo-module PRIVATE gcin_settings mcbopomofo-engine)
+  install(TARGETS mcbopomofo-module LIBRARY DESTINATION ${GCIN_LIB_DIR})
+
+  # the names fcitx5-mcbopomofo installs them under, which LanguageModelLoader looks for
+  foreach(f data data-plain-bpmf associated-phrases-v2 bpmfvs-pua bpmfvs-variants)
+    install(FILES "${MCB}/data/${f}.txt" RENAME "mcbopomofo-${f}.txt"
+      DESTINATION ${CMAKE_INSTALL_DATADIR}/gcin/mcbopomofo/data)
+  endforeach()
+  install(FILES "${MCB}/data/dictionary_service.json" RENAME mcbopomofo-dictionary-service.json
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/gcin/mcbopomofo/data)
+  install(FILES "${MCB}/data/32x32/apps/fcitx_mcbopomofo.png" RENAME mcbopomofo.png
+    DESTINATION ${GCIN_ICON_DIR})
+  set(GCIN_HAVE_MCBOPOMOFO ON)
+endif()
+
 # ---- GTK immodules, one source tree built against each GTK
 function(gcin_gtk_im name gtk_target dest)
   add_library(${name} MODULE gtk-im/imgcin.c gtk-im/gtkimcontextgcin.c)
@@ -492,5 +549,5 @@ install(FILES ${GCIN_MANPAGES} DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
   PERMISSIONS OWNER_READ GROUP_READ WORLD_READ)
 
 message(STATUS "gcin ${GCIN_VERSION}: XIM=${GCIN_USE_XIM} tray=${GCIN_USE_TRAY} indicator=${GCIN_HAVE_INDICATOR} "
-  "anthy=${GCIN_HAVE_ANTHY} chewing=${GCIN_HAVE_CHEWING} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
+  "anthy=${GCIN_HAVE_ANTHY} chewing=${GCIN_HAVE_CHEWING} mcbopomofo=${GCIN_HAVE_MCBOPOMOFO} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
   "qt5-im=${GCIN_HAVE_QT5_IM} qt6-im=${GCIN_HAVE_QT6_IM} i18n=${GCIN_HAVE_I18N}")

@@ -1,6 +1,8 @@
 """Text that must come out right, through the client protocol."""
 from harness import *
 
+DOWN, PAGE_UP, BACKSPACE = 0xff54, 0xff55, 0xff08
+
 
 class Typing(GcinTest):
     JIN, GONG, CHENG = 'rup ', 'ej/ ', 't/6'
@@ -93,6 +95,59 @@ class Typing(GcinTest):
 
     def test_chewing_backspace_deletes_then_passes(self):
         self.assertEqual(self.chewing([self.GONG, self.CHENG, 0xff08, ENTER]), self.chewing([self.GONG, ENTER]))
+
+    def mcbopomofo(self, steps, conf=None):
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/mcbopomofo-module.so'):
+            self.skipTest('built without GCIN_MCBOPOMOFO_SOURCE')
+        with Daemon(conf=dict(conf or {}, __mcbopomofo='1')) as d:
+            c = Client(d)
+            c.switch(';')
+            self.assertIn('mcbopomofo-module', open('/proc/%d/maps' % d.p.pid).read(), 'McBopomofo was not loaded')
+            out = ''
+            for st in steps:
+                if isinstance(st, str):
+                    out += c.type(st)
+                elif isinstance(st, tuple):
+                    out += c.key(*st)
+                else:
+                    out += c.key(st)
+            self.assertClean(d)
+            return out
+
+    def test_mcbopomofo_phrase(self):
+        self.assertEqual(self.mcbopomofo([self.GONG, self.CHENG, ENTER]), '工程')
+
+    def test_mcbopomofo_sentence(self):
+        self.assertEqual(self.mcbopomofo([self.JIN, 'wu0 wu0 fu4cp3cl3', ENTER]), '今天天氣很好')
+
+    def test_mcbopomofo_candidates(self):
+        # Down shows the candidates; a selection key picks one, Enter commits
+        first = self.mcbopomofo([self.GONG, ENTER])
+        self.assertEqual(len(first), 1, first)
+        self.assertEqual(self.mcbopomofo([self.GONG, DOWN, '1', ENTER]), first)
+        second = self.mcbopomofo([self.GONG, DOWN, '2', ENTER])
+        self.assertEqual(len(second), 1, second)
+        self.assertNotEqual(second, first)
+        # the next page, then back to the first
+        self.assertEqual(self.mcbopomofo([self.GONG, DOWN, ' ', PAGE_UP, '2', ENTER]), second)
+        # Esc leaves the candidates as they were
+        self.assertEqual(self.mcbopomofo([self.GONG, DOWN, ESC, ENTER]), first)
+
+    def test_mcbopomofo_backspace_deletes_then_passes(self):
+        self.assertEqual(self.mcbopomofo([self.GONG, self.CHENG, BACKSPACE, ENTER]), self.mcbopomofo([self.GONG, ENTER]))
+        # with nothing being composed, the keys go to the application
+        self.assertEqual(self.mcbopomofo([BACKSPACE, ENTER, 'a']), '')
+
+    def test_mcbopomofo_commits_on_switch(self):
+        # leaving the input method commits what is being composed
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/mcbopomofo-module.so'):
+            self.skipTest('built without GCIN_MCBOPOMOFO_SOURCE')
+        with Daemon(conf={'__mcbopomofo': '1'}) as d:
+            c = Client(d)
+            c.switch(';')
+            self.assertEqual(c.type(self.GONG + self.CHENG), '')
+            self.assertEqual(c.key(ord('6'), CTRL | ALT), '工程')
+            self.assertClean(d)
 
     CHARS = '一二三四五六七八九十百千萬億兆京垓秭穰溝'
 
