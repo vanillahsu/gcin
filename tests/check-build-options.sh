@@ -17,7 +17,7 @@ report() {
 }
 
 for o in "" -DGCIN_USE_XIM=OFF -DGCIN_USE_TRAY=OFF -DGCIN_USE_GCB=OFF "-DGCIN_USE_TRAY=OFF -DGCIN_USE_GCB=OFF" \
-    -DGCIN_USE_I18N=ON -DGCIN_USE_ANTHY=OFF -DGCIN_USE_CHEWING=OFF -DGCIN_USE_RIME=OFF -DGCIN_USE_INDICATOR=OFF -DGCIN_USE_GTK2_IM=OFF -DGCIN_USE_GTK3_IM=OFF -DGCIN_USE_GTK4_IM=OFF \
+    -DGCIN_USE_I18N=ON -DGCIN_USE_ANTHY=OFF -DGCIN_USE_CHEWING=OFF -DGCIN_USE_INDICATOR=OFF -DGCIN_USE_GTK2_IM=OFF -DGCIN_USE_GTK3_IM=OFF -DGCIN_USE_GTK4_IM=OFF \
     -DGCIN_USE_QT5=OFF -DGCIN_USE_QT6=OFF -DGCIN_HARDENING=OFF -DGCIN_DEBUG=ON; do
   rm -rf "$DIR/c"
   { cmake -S "$SRC" -B "$DIR/c" $o && cmake --build "$DIR/c" -j"$JOBS"; } > "$DIR.log" 2>&1
@@ -51,12 +51,8 @@ expect fails "needs GCIN_MCBOPOMOFO_SOURCE" -DGCIN_USE_MCBOPOMOFO=ON
 expect fails "is not a fcitx5-mcbopomofo source tree" -DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/nonexistent
 expect works "GCIN_USE_MCBOPOMOFO is OFF" -DGCIN_MCBOPOMOFO_SOURCE=/nonexistent
 expect works "mcbopomofo=OFF" 
-expect works "rime=OFF" -DGCIN_USE_RIME=OFF
 if [ -f /opt/fcitx5-mcbopomofo/src/KeyHandler.cpp ]; then
   expect works "mcbopomofo=ON" -DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/opt/fcitx5-mcbopomofo
-fi
-if pkg-config --exists rime; then
-  expect works "rime=ON" 
 fi
 
 exit $FAILED

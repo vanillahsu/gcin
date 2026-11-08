@@ -6,9 +6,7 @@
 # GCIN_GTK3_IM_DIR, and GCIN_GTK4_IM_DIR with a prefix other than /usr. The Qt3
 # and Qt4 immodules are only available from ./configure.
 #
-# Rime is built when librime is found; GCIN_RIME_DATA_DIR overrides where its
-# schemas are, which is otherwise rime.pc's pkgdatadir. McBopomofo needs
-# fcitx5-mcbopomofo's source tree, so it is off unless asked for:
+# McBopomofo needs fcitx5-mcbopomofo's source tree, so it is off unless asked for:
 #   -DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/path/to/fcitx5-mcbopomofo
 
 # 3.20: the LANGUAGE property makes the compiler treat a .cpp file as C (CMP0119)
@@ -33,7 +31,6 @@ option(GCIN_USE_I18N "Translated messages" OFF)
 option(GCIN_USE_GCB "gcb, the copy-paste buffer" ON)
 option(GCIN_USE_ANTHY "Anthy input method, if found" ON)
 option(GCIN_USE_CHEWING "Chewing input method, if libchewing is found" ON)
-option(GCIN_USE_RIME "Rime input method, if librime is found" ON)
 option(GCIN_USE_MCBOPOMOFO "McBopomofo input method, from GCIN_MCBOPOMOFO_SOURCE" OFF)
 option(GCIN_USE_INDICATOR "App indicator tray, if found" ON)
 option(GCIN_USE_GTK2_IM "GTK+ 2 immodule, if found" ON)
@@ -47,7 +44,6 @@ option(GCIN_HARDENING "Stack protector, FORTIFY_SOURCE, RELRO and PIE" ON)
 
 set(GCIN_LIB_DIR "${CMAKE_INSTALL_FULL_LIBDIR}/gcin" CACHE PATH "Runtime directory of gcin's shared libraries")
 set(GCIN_MCBOPOMOFO_SOURCE "" CACHE PATH "fcitx5-mcbopomofo source tree, for GCIN_USE_MCBOPOMOFO")
-set(GCIN_RIME_DATA_DIR "" CACHE PATH "Rime's schemas; empty for rime.pc's pkgdatadir")
 set(GCIN_GTK2_IM_DIR "${CMAKE_INSTALL_FULL_LIBDIR}/gtk-2.0/immodules" CACHE PATH "Install directory of the GTK+ 2 immodule")
 set(GCIN_GTK3_IM_DIR "${CMAKE_INSTALL_FULL_LIBDIR}/gtk-3.0/immodules" CACHE PATH "Install directory of the GTK+ 3 immodule")
 
@@ -344,25 +340,6 @@ if(GCIN_USE_CHEWING)
   endif()
 endif()
 
-set(GCIN_HAVE_RIME OFF)
-if(GCIN_USE_RIME)
-  pkg_check_modules(RIME QUIET IMPORTED_TARGET rime)
-  if(RIME_FOUND)
-    # where the rime-data packages put the schemas
-    set(RIME_DATA "${GCIN_RIME_DATA_DIR}")
-    if(NOT RIME_DATA)
-      pkg_get_variable(RIME_DATA rime pkgdatadir)
-    endif()
-    if(NOT RIME_DATA)
-      set(RIME_DATA "${RIME_PREFIX}/share/rime-data")
-    endif()
-    gcin_module(rime-module modules/rime.cpp)
-    target_compile_definitions(rime-module PRIVATE GCIN_RIME_DATA_DIR="${RIME_DATA}")
-    target_link_libraries(rime-module PRIVATE PkgConfig::RIME)
-    set(GCIN_HAVE_RIME ON)
-  endif()
-endif()
-
 # McBopomofo (小麥注音) is built from fcitx5-mcbopomofo's source tree, which has
 # its engine and tables; fcitx itself is not needed. Asked for, it must build:
 # a missing source tree or library is an error, not a module left out.
@@ -582,5 +559,5 @@ install(FILES ${GCIN_MANPAGES} DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
   PERMISSIONS OWNER_READ GROUP_READ WORLD_READ)
 
 message(STATUS "gcin ${GCIN_VERSION}: XIM=${GCIN_USE_XIM} tray=${GCIN_USE_TRAY} indicator=${GCIN_HAVE_INDICATOR} "
-  "anthy=${GCIN_HAVE_ANTHY} chewing=${GCIN_HAVE_CHEWING} mcbopomofo=${GCIN_HAVE_MCBOPOMOFO} rime=${GCIN_HAVE_RIME} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
+  "anthy=${GCIN_HAVE_ANTHY} chewing=${GCIN_HAVE_CHEWING} mcbopomofo=${GCIN_HAVE_MCBOPOMOFO} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
   "qt5-im=${GCIN_HAVE_QT5_IM} qt6-im=${GCIN_HAVE_QT6_IM} i18n=${GCIN_HAVE_I18N}")

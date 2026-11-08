@@ -1,7 +1,7 @@
 """Text that must come out right, through the client protocol."""
 from harness import *
 
-DOWN, PAGE_UP, PAGE_DOWN, BACKSPACE, SHIFT_L = 0xff54, 0xff55, 0xff56, 0xff08, 0xffe1
+DOWN, PAGE_UP, PAGE_DOWN, BACKSPACE = 0xff54, 0xff55, 0xff56, 0xff08
 
 
 class Typing(GcinTest):
@@ -148,64 +148,6 @@ class Typing(GcinTest):
             self.assertEqual(c.type(self.GONG + self.CHENG), '')
             self.assertEqual(c.key(ord('6'), CTRL | ALT), '工程')
             self.assertClean(d)
-
-    def rime(self, steps, schema='luna_pinyin'):
-        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/rime-module.so'):
-            self.skipTest('built without librime')
-
-        def setup(d):
-            os.makedirs(d.home + '/.gcin/rime')
-            with open(d.home + '/.gcin/rime/default.custom.yaml', 'w') as f:
-                f.write('patch:\n  schema_list:\n    - schema: %s\n' % schema)
-
-        with Daemon(conf={'__rime': '1'}, setup=setup) as d:
-            c = Client(d)
-            c.switch("'")
-            self.assertIn('librime', open('/proc/%d/maps' % d.p.pid).read(), 'Rime was not loaded')
-            # librime deploys the schemas in a thread; until then the keys go to the application
-            for _ in range(300):
-                c.key('a')
-                if c.preedit():
-                    break
-                time.sleep(0.1)
-            c.key(ESC)
-            self.assertEqual(c.preedit(), '', 'Rime did not start composing')
-            out = ''
-            for st in steps:
-                if isinstance(st, str):
-                    out += c.type(st)
-                elif isinstance(st, tuple):   # ('release', key)
-                    out += c.release(st[1])
-                else:
-                    out += c.key(st)
-            self.assertClean(d)
-            return out
-
-    def test_rime_pinyin(self):
-        self.assertEqual(self.rime(['zhongguo ']), '中國')
-
-    def test_rime_bopomofo(self):
-        self.assertEqual(self.rime([self.GONG + self.CHENG, ENTER], 'bopomofo'), '工程')
-
-    def test_rime_cangjie(self):
-        self.assertEqual(self.rime(['hqi '], 'cangjie5'), '我')
-
-    def test_rime_candidates(self):
-        first = self.rime(['zhongguo', '1'])
-        self.assertEqual(first, '中國')
-        second = self.rime(['zhongguo', '2'])
-        self.assertTrue(second and second != first, second)
-        # the next page and back
-        self.assertEqual(self.rime(['zhongguo', PAGE_DOWN, PAGE_UP, '2']), second)
-
-    def test_rime_backspace_and_escape(self):
-        self.assertEqual(self.rime(['zhongguox', BACKSPACE, ' ']), '中國')
-        # Esc drops what was being composed
-        self.assertEqual(self.rime(['zhongguo', ESC, 'guo ']), self.rime(['guo ']))
-
-    def test_rime_shift_switches_to_english(self):
-        # what is being composed is committed, and the letters go to the application
-        self.assertEqual(self.rime(['zhong', SHIFT_L, ('release', SHIFT_L), 'a']), '中')
 
     CHARS = '一二三四五六七八九十百千萬億兆京垓秭穰溝'
 
