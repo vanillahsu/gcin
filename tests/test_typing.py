@@ -37,6 +37,27 @@ class Typing(GcinTest):
     def test_symbol_at_home(self):
         self.check([self.GONG, HOME_KEY, self.FULL, END, self.CHENG], '『工程')
 
+    def test_phrase_that_is_not_utf8(self):
+        """A bad byte in the user's phrase.table used to stop the daemon."""
+        def typed(line):
+            def setup(d):
+                p = d.home + '/.gcin/phrase.table'
+                with open(p, 'rb') as f:
+                    data = f.read()
+                with open(p, 'wb') as f:
+                    f.write(data.replace('f 『\n'.encode(), line))
+            with Daemon(setup=setup) as d:
+                c = Client(d)
+                out = c.type(self.JIN) + c.key(*self.FULL) + c.type(self.GONG) + c.key(ENTER)
+                self.assertIsNone(d.p.poll(), d.problem())
+                self.assertClean(d)
+                return out
+
+        without = typed(b'')
+        for bad in (b'\x80', b'\xe4\xb8', b'\xff\xfe', b'\xed\xa0\x80'):
+            with self.subTest(bad=bad):
+                self.assertEqual(typed(b'f ' + bad + b'x\n'), without)
+
     def test_cj(self):
         with Daemon() as d:
             c = Client(d)

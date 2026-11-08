@@ -27,24 +27,29 @@ void utf8_big5(char *s, char out[])
 #endif
 
 
+// The length of the character at s. A byte that does not start a whole
+// character counts as one, so walking a string never passes its end, and
+// text a user edited cannot stop the daemon. The character need not be
+// followed by a terminator, as in the CH_SZ fields of the tables.
 int utf8_sz(char *s)
 {
-  if (!(*s & 0x80))
+  gunichar c = g_utf8_get_char_validated(s, -1);
+
+  if (c == (gunichar)-1 || c == (gunichar)-2)
     return 1;
 
-  if ((*s & 0xe0) == 0xc0)
-    return 2;
-
-  if ((*s & 0xf0) == 0xe0)
-    return 3;
-
-  if ((*s & 0xf8) == 0xf0)
-    return 4;
-
-  p_err("bad utf8 char %x %c%c%c", *s, *s, *(s+1), *(s+2));
-  return -1;
+  return g_utf8_skip[*(guchar *)s];
 }
 
+
+// The length a lead byte announces, for readers that have only that byte
+// yet; 1 for a byte that cannot start a character.
+int utf8_lead_sz(char *s)
+{
+  u_char c = *(u_char *)s;
+
+  return c < 0xc0 || c >= 0xf8 ? 1 : g_utf8_skip[c];
+}
 
 int utf8cpy(char *t, char *s)
 {
@@ -87,10 +92,8 @@ int utf8_tlen(char *s, int N)
   int i;
   char *p = s;
 
-  for(i=0; i < N; i++) {
-    int len = utf8_sz(p);
-    p+=len;
-  }
+  for(i=0; i < N && *p; i++)
+    p += utf8_sz(p);
 
   return p - s;
 }
@@ -131,7 +134,7 @@ void utf8_putcharn(char *s, int n)
 {
   int i, ofs;
 
-  for(ofs=i=0; i < n; i++) {
+  for(ofs=i=0; i < n && s[ofs]; i++) {
     utf8_putchar(&s[ofs]);
     ofs+= utf8_sz(&s[ofs]);
   }
@@ -189,15 +192,16 @@ void utf8cpyn(char *t, char *s, int n)
 }
 
 
-// copy at most utf-8 bytes
+// copy at most n bytes of whole utf-8 chars; t holds n+1
 void utf8cpy_bytes(char *t, char *s, int n)
 {
   int tn=0;
-  int i;
 
-  for (i=0; tn < n && *s; i++) {
+  while (*s) {
     int sz = utf8_sz(s);
 
+    if (tn + sz > n)
+      break;
     memcpy(t+tn, s, sz);
     tn+=sz;
     s+=sz;

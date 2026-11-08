@@ -133,6 +133,7 @@ gint inmd_switch_popup_handler (GtkWidget *widget, GdkEvent *event);
 #define bchcmp(a,b) memcmp(a,b, CH_SZ)
 
 int utf8_sz(char *s);
+int utf8_lead_sz(char *s);
 int utf8cpy(char *t, char *s);
 int u8cpy(char *t, char *s);
 int u8cpy4(char *t, char *s);

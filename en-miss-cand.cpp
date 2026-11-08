@@ -95,7 +95,7 @@ void get_en_miss_cand(FILE *fp, char *s, int slen, char best[][MAX_PHRASE_LEN+1]
 		  dbg("n<=0 a\n");
           break;
         }
-        int len=utf8_sz(ch);
+        int len=utf8_lead_sz(ch);
         if (len > 1) {
 		  if (fread(&ch[1], 1, len-1, fp)<=0) {
 			dbg("n<=0 b\n");

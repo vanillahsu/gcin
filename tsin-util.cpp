@@ -97,11 +97,11 @@ static gboolean tsin_db_valid(TSIN_HANDLE *th, long tsin_size, long idx_size)
       if (p >= tsin_size)
         return FALSE;
 
-      u_char c = th->mem_tsin[p];
-      int sz = c < 0x80 ? 1 : (c & 0xe0)==0xc0 ? 2 : (c & 0xf0)==0xe0 ? 3 : (c & 0xf8)==0xf0 ? 4 : 0;
-      if (!sz || p + sz > tsin_size)
+      char *s = (char *)&th->mem_tsin[p];
+      gunichar c = g_utf8_get_char_validated(s, tsin_size - p);
+      if (c == (gunichar)-1 || c == (gunichar)-2 || !c)
         return FALSE;
-      p += sz;
+      p += g_utf8_skip[*(guchar *)s];
     }
   }
 

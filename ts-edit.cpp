@@ -189,7 +189,7 @@ void load_ts_phrase()
       int n = fread(&chbuf[tlen], 1, 1, fp);
       if (n<=0)
         goto stop;
-      int len=utf8_sz(&chbuf[tlen]);
+      int len=utf8_lead_sz(&chbuf[tlen]);
       int rn = fread(&chbuf[tlen+1], 1, len-1, fp);
       tlen+=len;
     }

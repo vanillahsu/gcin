@@ -120,6 +120,12 @@ void load_phrase(char *fname, time_t *modtime, struct keystruc *tr, int trN)
 
     str[j]=0;
 
+    // the phrase goes to applications as it is
+    if (!g_utf8_validate(str, -1, NULL)) {
+      fprintf(stderr, "gcin: %s: the phrase for %s is not UTF-8\n", fname, kname);
+      continue;
+    }
+
 
     for(i=0; i < trN; i++)
       if (!strcmp(kname, tr[i].kname))

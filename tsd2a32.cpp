@@ -304,7 +304,7 @@ int main(int argc, char **argv)
         if (n<=0)
           goto stop;
 
-        int len=utf8_sz(ch);
+        int len=utf8_lead_sz(ch);
 
         fread(&ch[1], 1, len-1, fp);
 

@@ -608,7 +608,8 @@ int main(int argc, char **argv)
 
   puts("Sorting ....");
 
-  qsort(phidx,phcount, sizeof(phidx[0]), qcmp);
+  if (phcount)   // phidx is NULL without phrases
+    qsort(phidx,phcount, sizeof(phidx[0]), qcmp);
 
   if (!(sf=(u_char *)malloc(bfsize))) {
     puts("malloc err");

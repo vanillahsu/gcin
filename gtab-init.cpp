@@ -145,9 +145,11 @@ time_t find_tab_file(char *fname, char *out_file)
   return mtime;
 }
 
-static gboolean utf8_lead_ok(u_char c)
+// a character of the table, in CH_SZ bytes that need not end in a terminator
+static gboolean utf8_ch_ok(u_char *ch)
 {
-  return c < 0x80 || (c & 0xe0)==0xc0 || (c & 0xf0)==0xe0 || (c & 0xf8)==0xf0;
+  gunichar c = g_utf8_get_char_validated((char *)ch, CH_SZ);
+  return c != (gunichar)-1 && c != (gunichar)-2;
 }
 
 // The rest of the code indexes with these values without checking them.
@@ -188,7 +190,7 @@ static gboolean gtab_tables_ok(INMD *inp, struct TableHead *th)
       if (phrno + 1 >= inp->phrnum)
         return FALSE;
     } else
-    if (!utf8_lead_ok(ch[0]))
+    if (!utf8_ch_ok(ch))
       return FALSE;
   }
 
@@ -340,7 +342,7 @@ void init_gtab(int inmdno)
   fread(inp->keyname, CH_SZ, th.KeyS, fp);
 
   for(i=0; i < th.KeyS; i++)
-    if (ttt[i] < 0 || !utf8_lead_ok(inp->keyname[i*CH_SZ]))
+    if (ttt[i] < 0 || !utf8_ch_ok((u_char *)&inp->keyname[i*CH_SZ]))
       goto bad_table;
 
   inp->WILD_QUES=th.KeyS+1;

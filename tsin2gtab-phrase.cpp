@@ -281,7 +281,10 @@ int main(int argc, char **argv)
     u_char clen;
     usecount_t usecount;
 
-    fread(&clen,1,1,fp);
+    if (fread(&clen,1,1,fp) != 1)
+      break;
+    if (clen > MAX_PHRASE_LEN)
+      p_err("%s: a phrase of %d characters, more than %d", fname, clen, MAX_PHRASE_LEN);
     fread(&usecount, sizeof(usecount_t), 1,fp);
     fread(phbuf,sizeof(phokey_t), clen, fp);
 
@@ -304,7 +307,7 @@ int main(int argc, char **argv)
       if (n<=0)
         goto stop;
 
-      int len=utf8_sz(ch);
+      int len=utf8_lead_sz(ch);
 
       fread(&ch[1], 1, len-1, fp);
 //      utf8_putchar(ch);
