@@ -66,6 +66,9 @@ if os.path.exists(ASAN_PREFIX + '/lib/gcin/mcbopomofo-module.so'):
         ('mcbopomofo', ';', {'__mcbopomofo': '1'}),
         ('mcbopomofo hsu', ';', {'__mcbopomofo': '1', 'phonetic-keyboard2': 'hsu asdfghjkl 1 1'}),
     ]
+# only when librime was found
+if os.path.exists(ASAN_PREFIX + '/lib/gcin/rime-module.so'):
+    IM_CASES += [('rime', "'", {'__rime': '1'})]
 
 
 def scaled(n):
@@ -128,6 +131,8 @@ class Daemon:
             self.gtab_list = (self.gtab_list or open(table, encoding='utf8').read()).replace('!新酷音', '新酷音')
         if conf.pop('__mcbopomofo', None):
             self.gtab_list = (self.gtab_list or open(table, encoding='utf8').read()).replace('!小麥注音', '小麥注音')
+        if conf.pop('__rime', None):
+            self.gtab_list = (self.gtab_list or open(table, encoding='utf8').read()).replace('!Rime', 'Rime')
         if self.gtab_list is not None:
             with open(self.home + '/.gcin/gtab.list', 'w', encoding='utf8') as f:
                 f.write(self.gtab_list)
@@ -204,14 +209,23 @@ class Client:
     def focus(self):
         self.s.sendall(req(FOCUS_IN, win=self.win))
 
+    def release(self, k, state=0):
+        if isinstance(k, str):
+            k = ord(k)
+        self.s.sendall(req(RELEASE, k, state, win=self.win))
+        flag, n = struct.unpack('<II', self.recvn(8))
+        return self.recvn(n).rstrip(b'\0').decode('utf8', 'replace') if n else ''
+
     def preedit(self):
+        """the text being composed"""
         self.s.sendall(req(GET_PREEDIT, win=self.win))
         n, = struct.unpack('<i', self.recvn(4))
-        self.recvn(n)
+        text = self.recvn(n).rstrip(b'\0').decode('utf8', 'replace')
         a, = struct.unpack('<i', self.recvn(4))
         if a > 0:
             self.recvn(a * 8)
         self.recvn(8)
+        return text
 
     def switch(self, im):
         if im != '6':

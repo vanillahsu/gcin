@@ -28,6 +28,7 @@ option(GCIN_USE_I18N "Translated messages" OFF)
 option(GCIN_USE_GCB "gcb, the copy-paste buffer" ON)
 option(GCIN_USE_ANTHY "Anthy input method, if found" ON)
 option(GCIN_USE_CHEWING "Chewing input method, if libchewing is found" ON)
+option(GCIN_USE_RIME "Rime input method, if librime is found" ON)
 option(GCIN_USE_INDICATOR "App indicator tray, if found" ON)
 option(GCIN_USE_GTK2_IM "GTK+ 2 immodule, if found" ON)
 option(GCIN_USE_GTK3_IM "GTK+ 3 immodule, if found" ON)
@@ -335,6 +336,22 @@ if(GCIN_USE_CHEWING)
   endif()
 endif()
 
+set(GCIN_HAVE_RIME OFF)
+if(GCIN_USE_RIME)
+  pkg_check_modules(RIME QUIET IMPORTED_TARGET rime)
+  if(RIME_FOUND)
+    # where the rime-data packages put the schemas
+    pkg_get_variable(GCIN_RIME_DATA_DIR rime pkgdatadir)
+    if(NOT GCIN_RIME_DATA_DIR)
+      set(GCIN_RIME_DATA_DIR "${RIME_PREFIX}/share/rime-data")
+    endif()
+    gcin_module(rime-module modules/rime.cpp)
+    target_compile_definitions(rime-module PRIVATE GCIN_RIME_DATA_DIR="${GCIN_RIME_DATA_DIR}")
+    target_link_libraries(rime-module PRIVATE PkgConfig::RIME)
+    set(GCIN_HAVE_RIME ON)
+  endif()
+endif()
+
 # McBopomofo (小麥注音) is built from fcitx5-mcbopomofo's source tree, which has
 # its engine and tables; fcitx itself is not needed:
 #   -DGCIN_MCBOPOMOFO_SOURCE=/path/to/fcitx5-mcbopomofo
@@ -549,5 +566,5 @@ install(FILES ${GCIN_MANPAGES} DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
   PERMISSIONS OWNER_READ GROUP_READ WORLD_READ)
 
 message(STATUS "gcin ${GCIN_VERSION}: XIM=${GCIN_USE_XIM} tray=${GCIN_USE_TRAY} indicator=${GCIN_HAVE_INDICATOR} "
-  "anthy=${GCIN_HAVE_ANTHY} chewing=${GCIN_HAVE_CHEWING} mcbopomofo=${GCIN_HAVE_MCBOPOMOFO} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
+  "anthy=${GCIN_HAVE_ANTHY} chewing=${GCIN_HAVE_CHEWING} mcbopomofo=${GCIN_HAVE_MCBOPOMOFO} rime=${GCIN_HAVE_RIME} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
   "qt5-im=${GCIN_HAVE_QT5_IM} qt6-im=${GCIN_HAVE_QT6_IM} i18n=${GCIN_HAVE_I18N}")

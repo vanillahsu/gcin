@@ -10,6 +10,7 @@ EN e !EN gcin_tray.png
 詞音/拼音 6 !TSIN tsin.png
 !新酷音 [ chewing-module.so chewing.png
 !小麥注音 ; mcbopomofo-module.so mcbopomofo.png
+!Rime ' rime-module.so rime.png
 #拼音 5 pinyin.gtab pinyin.png
 # gtab 拼音現在不用了，改用詞音的拼音
 
