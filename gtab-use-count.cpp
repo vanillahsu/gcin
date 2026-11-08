@@ -12,7 +12,7 @@ static FILE *fp_gtab_use_count;
 static void init_fp()
 {
   if (!fp_gtab_use_count) {
-    char fname[128];
+    char fname[GCIN_PATH_MAX];
     get_gcin_user_fname(gtab_use_count_file, fname);
 
     if (!(fp_gtab_use_count=fopen(fname, "rb+"))) {

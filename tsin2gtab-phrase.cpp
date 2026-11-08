@@ -266,7 +266,7 @@ int main(int argc, char **argv)
   }
 #endif
 
-  char fname[128];
+  char fname[GCIN_PATH_MAX];
   get_gcin_user_fname(tsin32_f, fname);
 
   FILE *fp;

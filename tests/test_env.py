@@ -82,6 +82,37 @@ class Environment(GcinTest):
             self.assertIsNone(sanitizer_report(text))
             self.assertIn('GCIN_TABLE_DIR', text)
 
+    def test_long_home(self):
+        """HOME and GCIN_TABLE_DIR used to be limited to 80 characters."""
+        d = Daemon()
+        d.home = d.top + '/' + 'h' * 120 + '/' + 'o' * 120
+        os.makedirs(d.home)
+        with d:
+            c = Client(d)
+            self.assertEqual(c.type('ej/ t/6') + c.key(ENTER), '工程')
+            c.switch('1')
+            self.assertEqual(c.type('b '), '月')
+            self.assertClean(d)
+            # the tools find the user's files there too
+            out = subprocess.run([ASAN_BUILD + '/tsd2a32', d.home + '/.gcin/tsin32', '-o', d.top + '/dump'], cwd=d.home,
+                                 env=dict(d.env(), NO_GTK_INIT=''), capture_output=True, timeout=60)
+            self.assertEqual(out.returncode, 0, out.stderr[-500:])
+            self.assertIsNone(sanitizer_report(out.stderr.decode('utf8', 'replace')))
+            self.assertGreater(os.path.getsize(d.top + '/dump'), 100000)
+
+    def test_long_table_directory_that_fits(self):
+        top = tempfile.mkdtemp(prefix='gcin-')
+        tables = top + '/' + 't' * 150 + '/' + 'a' * 150
+        shutil.copytree(ASAN_PREFIX + '/share/gcin/table', tables)
+        try:
+            with Daemon(env={'GCIN_TABLE_DIR': tables}) as d:
+                c = Client(d)
+                c.switch('1')
+                self.assertEqual(c.type('b '), '月')
+                self.assertClean(d)
+        finally:
+            shutil.rmtree(top, ignore_errors=True)
+
     def run_as_nobody(self, *cmd, env):
         self.needs('setpriv')
         if os.getuid() != 0:

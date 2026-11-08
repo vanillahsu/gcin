@@ -86,8 +86,8 @@ int main(int argc, char **argv)
   char *fname = NULL;
   char *fname_out = NULL;
   char *fname_out_save = NULL;
-  char fname_tmp[128];
-  char ts_user_fname[128];
+  char fname_tmp[GCIN_PATH_MAX];
+  char ts_user_fname[GCIN_PATH_MAX];
   gboolean no_pho = FALSE;
   int leq=0;
   gboolean pre2=FALSE,pre3=FALSE,pre4=FALSE,pre5=FALSE;

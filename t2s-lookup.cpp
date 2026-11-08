@@ -35,7 +35,7 @@ static int k_lookup(char *s, char out[])
 
 static int translate(char *fname, char *str, int strN, char **out)
 {
-  char fullname[128];
+  char fullname[GCIN_PATH_MAX];
 
   if (!strN) {
     *out = strdup(str);

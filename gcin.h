@@ -147,11 +147,9 @@ int utf8_str_N(char *str);
 void utf8cpyn(char *t, char *s, int n);
 void utf8cpy_bytes(char *t, char *s, int n);
 char *myfgets(char *buf, int bufN, FILE *fp);
-void get_gcin_dir(char *tt);
 #if UNIX
 Atom get_gcin_atom(Display *dpy);
 #endif
-void get_sys_table_file_name(char *name, char *fname);
 char *half_char_to_full_char(KeySym xkey);
 void send_text(char *text);
 void send_utf8_ch(char *bchar);

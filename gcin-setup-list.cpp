@@ -97,7 +97,6 @@ static int qcmp_key(const void *aa, const void *bb)
 }
 
 extern char *TableDir;
-void get_icon_path(char *iconame, char fname[]);
 
 static void
 add_items (void)
@@ -123,7 +122,7 @@ add_items (void)
     key[1]=0;
 
     foo.name = g_strdup(name);
-    char icon_path[128];
+    char icon_path[GCIN_PATH_MAX];
     get_icon_path(icon, icon_path);
     GError *err = NULL;
     foo.icon = gdk_pixbuf_new_from_file(icon_path, &err);
@@ -194,7 +193,7 @@ extern char gtab_list[];
 
 static void save_gtab_list()
 {
-  char ttt[128];
+  char ttt[GCIN_PATH_MAX];
   get_gcin_user_fname(gtab_list, ttt);
 
   FILE *fp;

@@ -16,9 +16,9 @@ TSIN_HANDLE *ts;
 gboolean b_contrib, b_contrib_en, b_en;
 void load_tsin_contrib_tsin(), load_tsin_contrib_en();
 
-char private_file_src[128];
-char contributed_file_src[128];
-char downloaded_file_src[128];
+char private_file_src[GCIN_PATH_MAX];
+char contributed_file_src[GCIN_PATH_MAX];
+char downloaded_file_src[GCIN_PATH_MAX];
 
 char txt[128];
 
@@ -35,7 +35,7 @@ gboolean load_tsin_db_ex(TSIN_HANDLE *ptsin_hand, char *infname, gboolean read_o
 
 GtkWidget *vbox_top;
 INMD *pinmd;
-char gtab_tsin_fname[256];
+char gtab_tsin_fname[GCIN_PATH_MAX];
 char is_gtab;
 
 char *phokey2pinyin(phokey_t k);
@@ -592,16 +592,17 @@ gboolean  cb_scroll_bar(GtkRange *range, GtkScrollType scroll,
   return TRUE;
 }
 
+// full_src holds GCIN_PATH_MAX bytes
 static void gen_bin(char *name, char *full_src, char *minus)
 {
   // doesn't have to use full path because chdir(gcin user dir)
   minus[0]=0;
   char src[128];
-  strcat(strcpy(src, name),".src");
+  snprintf(src, sizeof(src), "%s.src", name);
 
   dbg("gen_bin %s %s\n", name, src);
 
-  if (get_gcin_user_fname(src, full_src)) {
+  if (get_gcin_user_fname_(src, full_src)) {
     dbg("%s %s\n", name, full_src);
 #if UNIX
     putenv("GCIN_NO_RELOAD=");
@@ -634,11 +635,11 @@ void load_tsin_contrib(gboolean is_en, char *private_phrases, char *contributed_
   char minus_downloaded[128];
   gen_bin(downloaded_phrases, downloaded_file_src, minus_downloaded);
 
-  char sys_tsfname[128], contrib_temp[128];
+  char sys_tsfname[GCIN_PATH_MAX], contrib_temp[GCIN_PATH_MAX];
   get_sys_table_file_name(get_tag(), sys_tsfname);
   get_gcin_user_fname("contrib-temp", contrib_temp);
 
-  char ts_user_fname[128];
+  char ts_user_fname[GCIN_PATH_MAX];
   get_gcin_user_fname(get_tag(), ts_user_fname);
 
 #if UNIX
@@ -762,7 +763,7 @@ int main(int argc, char **argv)
   gtk_init (&argc, &argv);
   load_gtab_list(TRUE);
 
-  char gcin_dir[512];
+  char gcin_dir[GCIN_PATH_MAX];
   get_gcin_dir(gcin_dir);
 
   if (argc < 2) {
@@ -781,7 +782,7 @@ int main(int argc, char **argv)
 
 
   get_gcin_user_fname(b_en?DOWNLOADED_PHRASES_EN:DOWNLOADED_PHRASES, downloaded_file_src);
-  strcat(downloaded_file_src, ".src");
+  gcin_path_suffix(downloaded_file_src, downloaded_file_src, ".src");
 
   pinmd = &inmd[default_input_method];
 

@@ -20,7 +20,6 @@ void cb_update_menu_select(GtkWidget  *item,  gpointer data)
    set_tsin_pho_mode();
 }
 
-void get_icon_path(char *iconame, char fname[]);
 
 void create_inmd_switch()
 {
@@ -41,7 +40,7 @@ void create_inmd_switch()
     GtkWidget *item = gtk_image_menu_item_new_with_label (tt);
 #if !GTK_CHECK_VERSION(3,10,0)    
     if (inmd[i].icon) {
-      char fname[512];
+      char fname[GCIN_PATH_MAX];
       get_icon_path(inmd[i].icon, fname);
       GtkWidget *img = gtk_image_new_from_file(fname);
       if (img)

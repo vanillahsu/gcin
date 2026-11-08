@@ -47,7 +47,6 @@ static CH_ENT *find(char *ch)
 #include <sys/stat.h>
 
 void build_ts_gtab(int rebuild);
-void get_gcin_user_or_sys_fname(char *name, char fname[]);
 int load_ts_gtab(int idx, char *tstr, usecount_t *usecount);
 
 static void build_chs()
@@ -55,7 +54,7 @@ static void build_chs()
   if (!ts_gtabN)
     build_ts_gtab(0);
 
-  char fname[256];
+  char fname[GCIN_PATH_MAX];
   get_gcin_user_or_sys_fname("tsin-ch-idx", fname);
   struct stat st_gtab, st_tsin32;
   FILE *fp;

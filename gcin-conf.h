@@ -161,7 +161,35 @@ extern int gcin_edit_display;
 extern char *pho_kbm_name, *pho_selkey, *gcin_str_im_cycle;
 extern int pho_candicate_col_N, pho_candicate_R2L, pho_no_tone;
 
-gboolean get_gcin_user_fname(char *name, char fname[]);
+// Paths go into buffers of GCIN_PATH_MAX bytes; a longer one stops the program
+// with a message, as no file could be opened with it anyway. The macros check
+// the size of buffers that are arrays; code that has only a pointer calls the
+// functions with the trailing underscore and passes GCIN_PATH_MAX itself.
+#include <limits.h>
+#ifdef PATH_MAX
+#define GCIN_PATH_MAX PATH_MAX
+#else
+#define GCIN_PATH_MAX 4096
+#endif
+#define GCIN_PATH_BUF(b) ((void)sizeof(char[sizeof(b) >= GCIN_PATH_MAX ? 1 : -1]), (b))
+
+void get_gcin_dir_(char *tt);
+gboolean get_gcin_user_fname_(char *name, char fname[]);
+void get_gcin_conf_fname_(char *name, char fname[]);
+void get_gcin_user_or_sys_fname_(char *name, char fname[]);
+void get_sys_table_file_name_(char *name, char fname[]);
+#define get_gcin_dir(tt) get_gcin_dir_(GCIN_PATH_BUF(tt))
+#define get_gcin_user_fname(name, fname) get_gcin_user_fname_(name, GCIN_PATH_BUF(fname))
+#define get_gcin_conf_fname(name, fname) get_gcin_conf_fname_(name, GCIN_PATH_BUF(fname))
+#define get_gcin_user_or_sys_fname(name, fname) get_gcin_user_or_sys_fname_(name, GCIN_PATH_BUF(fname))
+#define get_sys_table_file_name(name, fname) get_sys_table_file_name_(name, GCIN_PATH_BUF(fname))
+// out = path + suffix, as for the .idx of a table; out may be path
+void gcin_path_suffix_(char out[], char *path, char *suffix);
+#define gcin_path_suffix(out, path, suffix) gcin_path_suffix_(GCIN_PATH_BUF(out), path, suffix)
+void sys_icon_fname_(char *iconame, char fname[]);
+void get_icon_path_(char *iconame, char fname[]);
+#define sys_icon_fname(name, fname) sys_icon_fname_(name, GCIN_PATH_BUF(fname))
+#define get_icon_path(name, fname) get_icon_path_(name, GCIN_PATH_BUF(fname))
 void get_gcin_conf_str(char *name, char **rstr, char *default_str);
 // rstr holds MAX_GCIN_STR bytes
 void get_gcin_conf_fstr(char *name, char rstr[], char *default_str);

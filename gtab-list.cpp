@@ -64,7 +64,7 @@ void free_gtab()
 
 void load_gtab_list(gboolean skip_disabled)
 {
-  char ttt[128];
+  char ttt[GCIN_PATH_MAX];
   FILE *fp;
 
   get_gcin_user_fname(gtab_list, ttt);

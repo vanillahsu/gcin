@@ -138,10 +138,10 @@ static void cb_ts_export()
                               NULL);
    if (gtk_dialog_run (GTK_DIALOG (file_selector)) == GTK_RESPONSE_ACCEPT) {
        gchar *selected_filename = gtk_file_chooser_get_filename (GTK_FILE_CHOOSER (file_selector));
-       char gcin_dir[512];
+       char gcin_dir[GCIN_PATH_MAX];
        get_gcin_dir(gcin_dir);
        char cmd[512];
-       char fname[256];
+       char fname[GCIN_PATH_MAX];
        char *filename=inmd[default_input_method].filename;
 
        if (inmd[default_input_method].method_type==method_type_TSIN)
@@ -149,9 +149,9 @@ static void cb_ts_export()
        else
        if (filename) {
          char tt[256];
-         strcat(strcpy(tt, filename), ".append.gtab.tsin-db");
+         snprintf(tt, sizeof(tt), "%s.append.gtab.tsin-db", filename);
          if (!get_gcin_user_fname(tt, fname)) {
-           strcat(strcpy(tt, filename), ".tsin-db");
+           snprintf(tt, sizeof(tt), "%s.tsin-db", filename);
            if (!get_gcin_user_fname(tt, fname))
              p_err("cannot find %s", fname);
          }
@@ -177,7 +177,7 @@ static void ts_import(const gchar *selected_filename)
    char cmd[256];
 #if UNIX
    if (inmd[default_input_method].method_type==method_type_TSIN) {
-     char gcin_dir[512];
+     char gcin_dir[GCIN_PATH_MAX];
      get_gcin_dir(gcin_dir);
      snprintf(cmd, sizeof(cmd), "import %s", selected_filename);
      char *argv[] = {"/bin/sh", "-c",
@@ -305,7 +305,7 @@ static void cb_ts_edit_en()
 static void cb_ts_import_sys()
 {
 #if UNIX
-  char gcin_dir[512];
+  char gcin_dir[GCIN_PATH_MAX];
   get_gcin_dir(gcin_dir);
   char *argv[] = {"/bin/sh", "-c",
      "cd \"$1\" && \"$2\"/tsd2a32 \"$3\" > tmpfile && \"$2\"/tsd2a32 \"$4/$3\" >> tmpfile && \"$2\"/tsa2d32 tmpfile",
@@ -339,12 +339,12 @@ static void cb_ts_contribute_en()
 static void cb_alt_shift()
 {
 #if UNIX
-  char tt[512];
+  char tt[GCIN_PATH_MAX];
   get_gcin_user_fname("phrase.table", tt);
   char *argv[] = {utf8_edit, tt, NULL};
   gcin_spawn_async(argv);
 #else
-  char fname[512];
+  char fname[GCIN_PATH_MAX];
   get_gcin_user_fname("phrase.table", fname);
   win32exec_script("utf8-edit.bat", fname);
 #endif
@@ -353,13 +353,13 @@ static void cb_alt_shift()
 
 static void cb_symbol_table()
 {
-  char tt[512];
+  char tt[GCIN_PATH_MAX];
 #if UNIX
   get_gcin_user_fname("symbol-table", tt);
   char *argv[] = {utf8_edit, tt, NULL};
   gcin_spawn_async(argv);
 #else
-  char fname[512];
+  char fname[GCIN_PATH_MAX];
   get_gcin_user_fname("symbol-table", fname);
   win32exec_script("utf8-edit.bat", fname);
 #endif

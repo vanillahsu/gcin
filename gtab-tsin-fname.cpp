@@ -9,27 +9,27 @@
 #include <io.h>
 #endif
 
-void get_gcin_user_or_sys_fname(char *name, char fname[]);
 
+// fname holds GCIN_PATH_MAX bytes
 gboolean init_tsin_table_fname(INMD *p, char *fname)
 {
-  char fname_idx[256], gtab_phrase_src[256], gtabfname[256];
+  char fname_idx[GCIN_PATH_MAX], gtab_phrase_src[GCIN_PATH_MAX], gtabfname[GCIN_PATH_MAX];
   if (p->filename_append) {
 //    dbg("filename_append %s\n",p->filename_append);
-    strcpy(fname, p->filename_append);
-    strcpy(gtabfname, fname);
+    g_strlcpy(gtabfname, p->filename_append, sizeof(gtabfname));
+    gcin_path_suffix_(fname, gtabfname, ".tsin-db");
   } else
   if (p->filename) {
-    get_gcin_user_fname(p->filename, fname);
+    get_gcin_user_fname_(p->filename, fname);
+    gcin_path_suffix_(fname, fname, ".tsin-db");
     get_gcin_user_or_sys_fname(p->filename, gtabfname);
   } else {
     dbg("no file name\n");
     return FALSE;
   }
 
-  strcat(fname, ".tsin-db");
-  strcat(strcpy(fname_idx, fname), ".idx");
-  strcat(strcpy(gtab_phrase_src, fname), ".src");
+  gcin_path_suffix(fname_idx, fname, ".idx");
+  gcin_path_suffix(gtab_phrase_src, fname, ".src");
 //  dbg("init_tsin_table %s\n", fname);
 
 #if UNIX
@@ -46,7 +46,7 @@ gboolean init_tsin_table_fname(INMD *p, char *fname)
   {
 #if UNIX
     if (p->phrase_txt) {
-      char phrase_txt[512];
+      char phrase_txt[GCIN_PATH_MAX];
       get_gcin_user_or_sys_fname(p->phrase_txt, phrase_txt);
       unix_exec("txt2gtab-phrase", phrase_txt, gtabfname, gtab_phrase_src, NULL);     
     } else {
@@ -56,7 +56,7 @@ gboolean init_tsin_table_fname(INMD *p, char *fname)
     unix_exec("tsa2d32", gtab_phrase_src, fname, NULL);
 #else
     if (p->phrase_txt) {
-      char phrase_txt[512];
+      char phrase_txt[GCIN_PATH_MAX];
       get_gcin_user_or_sys_fname(p->phrase_txt, phrase_txt);
       win32exec_va("txt2gtab-phrase", phrase_txt, gtabfname, gtab_phrase_src, NULL);
     } else {

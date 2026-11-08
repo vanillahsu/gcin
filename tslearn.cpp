@@ -17,7 +17,7 @@ gboolean init_tsin_table_fname(INMD *p, char *fname);
 void load_tsin_db0(char *infname, gboolean is_gtab_i);
 
 INMD *pinmd;
-char gtab_tsin_fname[256];
+char gtab_tsin_fname[GCIN_PATH_MAX];
 char is_gtab;
 
 char *phokey2pinyin(phokey_t k);

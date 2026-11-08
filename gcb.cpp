@@ -337,7 +337,6 @@ static void mouse_button_callback( GtkWidget *widget,GdkEventButton *event, gpoi
 }
 
 static int old_gcb_position=-1, old_gcb_position_x=-1, old_gcb_position_y=-1, old_gcb_enabled=-1;
-void sys_icon_fname(char *iconame, char fname[]);
 void gcb_main()
 {
 
@@ -397,7 +396,7 @@ void gcb_main()
   hist_window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
   gtk_window_set_has_resize_grip(GTK_WINDOW(hist_window), FALSE);
 
-  char icon_path[512];
+  char icon_path[GCIN_PATH_MAX];
   sys_icon_fname("gcb.png", icon_path);
   GtkWidget *win_icon=gtk_image_new_from_file(icon_path);
   gtk_window_set_icon(GTK_WINDOW(mainwin),

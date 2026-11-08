@@ -128,14 +128,14 @@ time_t file_mtime(char *fname)
 }
 
 
+// out_file holds GCIN_PATH_MAX bytes
 time_t find_tab_file(char *fname, char *out_file)
 {
-  get_gcin_user_fname(fname, out_file);
+  get_gcin_user_fname_(fname, out_file);
   time_t mtime = file_mtime(out_file);
 
   if (!mtime) {
-    strcat(strcpy(out_file,TableDir),"/");
-    strcat(out_file, fname);
+    get_sys_table_file_name_(fname, out_file);
     if (!(mtime = file_mtime(out_file))) {
       dbg("init_tab:1 err open %s\n", out_file);
       return 0;
@@ -200,7 +200,7 @@ static gboolean gtab_tables_ok(INMD *inp, struct TableHead *th)
 void init_gtab(int inmdno)
 {
   FILE *fp;
-  char ttt[MAX_GCIN_STR],uuu[MAX_GCIN_STR];
+  char ttt[GCIN_PATH_MAX],uuu[GCIN_PATH_MAX];
   int i;
   INMD *inp=&inmd[inmdno];
   struct TableHead th;
@@ -220,15 +220,15 @@ void init_gtab(int inmdno)
     return;
 
 
-  char append[64], append_user[MAX_GCIN_STR];
-  strcat(strcpy(append, inp->filename), ".append");
+  char append[64], append_user[GCIN_PATH_MAX];
+  snprintf(append, sizeof(append), "%s.append", inp->filename);
   get_gcin_user_fname(append, append_user);
   time_t mtime_append = file_mtime(append_user);
 
   if (mtime_append) {
-    char append_user_gtab[MAX_GCIN_STR+8];
+    char append_user_gtab[GCIN_PATH_MAX];
 
-    strcat(strcpy(append_user_gtab, append_user), ".gtab");
+    gcin_path_suffix(append_user_gtab, append_user, ".gtab");
     time_t mtime_append_gtab = file_mtime(append_user_gtab);
 
     if (mtime_append_gtab < mtime || mtime_append_gtab < mtime_append) {

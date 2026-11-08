@@ -19,7 +19,6 @@ extern int tsin_half_full, gb_output;
 extern int win32_tray_disabled;
 GtkStatusIcon *icon_main=NULL, *icon_state=NULL;
 
-void get_icon_path(char *iconame, char fname[]);
 
 void cb_trad_sim_toggle();
 
@@ -435,14 +434,14 @@ void load_tray_icon_win32()
   }
 
 //  dbg("iconame %s\n", iconame);
-  char fname[128];
+  char fname[GCIN_PATH_MAX];
   fname[0]=0;
   if (iconame)
     get_icon_path(iconame, fname);
 
 
   char *icon_st=NULL;
-  char fname_state[128];
+  char fname_state[GCIN_PATH_MAX];
 
 //  dbg("%d %d\n",current_CS->im_state,current_CS->b_half_full_char);
 

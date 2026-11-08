@@ -49,7 +49,6 @@ void (*f_app_indicator_set_icon)(AppIndicator *self, const gchar *icon_name);
 
 static AppIndicator *indicator_main, *indicator_state;
 
-void get_icon_path(char *iconame, char fname[]);
 
 
 void show_inmd_menu();
@@ -236,14 +235,14 @@ void load_tray_icon_indicator()
 
   dbg("iconame %s\n", iconame);
   
-  char fname[128];
+  char fname[GCIN_PATH_MAX];
   fname[0]=0;
   if (iconame)
     get_icon_path(iconame, fname);
 
 
   char *icon_st=NULL;
-  char fname_state[128];
+  char fname_state[GCIN_PATH_MAX];
 
 //  dbg("%d %d\n",current_CS->im_state,current_CS->b_half_full_char);
 

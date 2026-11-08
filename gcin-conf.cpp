@@ -24,9 +24,8 @@ void init_TableDir()
 {
   char *dname;
   if ((dname=getenv("GCIN_TABLE_DIR"))) {
-    // callers keep "<dir>/<table>" in path buffers of 128 bytes or more
-    if (strlen(dname) > 80)
-      p_err("GCIN_TABLE_DIR is longer than 80 characters");
+    if (strlen(dname) >= GCIN_PATH_MAX)
+      p_err("GCIN_TABLE_DIR is longer than %d bytes", GCIN_PATH_MAX - 1);
     TableDir = dname;
     return;
   }
@@ -42,65 +41,71 @@ void init_TableDir()
 }
 
 
-void get_gcin_dir(char *tt)
+// puts a path built by glib into a GCIN_PATH_MAX buffer
+static void put_path(char *out, gchar *path)
+{
+  if (strlen(path) >= GCIN_PATH_MAX)
+    p_err("the path is longer than %d bytes: %.200s...", GCIN_PATH_MAX - 1, path);
+  strcpy(out, path);
+  g_free(path);
+}
+
+void gcin_path_suffix_(char out[], char *path, char *suffix)
+{
+  put_path(out, g_strconcat(path, suffix, NULL));
+}
+
+void get_gcin_dir_(char *tt)
 {
 #if WIN32
-  SHGetFolderPathA(NULL,CSIDL_APPDATA, NULL, SHGFP_TYPE_CURRENT, tt);
-  strcat(tt,"\\gcin");
+  char appdata[MAX_PATH];
+  SHGetFolderPathA(NULL,CSIDL_APPDATA, NULL, SHGFP_TYPE_CURRENT, appdata);
+  put_path(tt, g_build_filename(appdata, "gcin", NULL));
 #else
-    // callers pass path buffers of 128 bytes or more for "<home>/.gcin/<name>"
-#define GCIN_MAX_HOME_LEN 80
-    char *home = getenv("HOME");
+    const char *home = getenv("HOME");
     if (!home || !home[0]) {
       struct passwd *pw = getpwuid(getuid());
       home = pw ? pw->pw_dir : NULL;
     }
 
-    if (!home || strlen(home) > GCIN_MAX_HOME_LEN)
-      p_err("HOME is unset or longer than %d characters", GCIN_MAX_HOME_LEN);
+    if (!home || !home[0])
+      p_err("HOME is unset");
 
-    strcpy(tt, home);
-    strcat(tt,"/.gcin");
+    put_path(tt, g_build_filename(home, ".gcin", NULL));
 #endif
 }
 
 
-gboolean get_gcin_user_fname(char *name, char fname[])
+gboolean get_gcin_user_fname_(char *name, char fname[])
 {
-  get_gcin_dir(fname);
+  get_gcin_dir_(fname);
+  put_path(fname, g_build_filename(fname, name, NULL));
 #if UNIX
-  strcat(strcat(fname,"/"),name);
   return access(fname, R_OK)==0;
 #else
-  strcat(strcat(fname,"\\"),name);
   return (_access(fname, 04) >=0);
 #endif
-//  dbg("get_gcin_user_fname %s %s\n", name, fname);
 }
 
-void get_gcin_conf_fname(char *name, char fname[])
+void get_gcin_conf_fname_(char *name, char fname[])
 {
-  get_gcin_dir(fname);
-#if UNIX
-  strcat(strcat(fname,"/config/"),name);
-#else
-  strcat(strcat(fname,"\\config\\"),name);
-#endif
+  get_gcin_dir_(fname);
+  put_path(fname, g_build_filename(fname, "config", name, NULL));
 }
 
-void get_gcin_user_or_sys_fname(char *name, char fname[])
+void get_gcin_user_or_sys_fname_(char *name, char fname[])
 {
   if (!getenv("GCIN_TABLE_DIR")) {
-    if (get_gcin_user_fname(name, fname))
+    if (get_gcin_user_fname_(name, fname))
       return;
   }
 
-  get_sys_table_file_name(name, fname);
+  get_sys_table_file_name_(name, fname);
 }
 
 void get_gcin_conf_str(char *name, char **rstr, char *default_str)
 {
-  char fname[MAX_GCIN_STR];
+  char fname[GCIN_PATH_MAX];
   char out[256];
 
   if (*rstr)
@@ -148,7 +153,7 @@ int get_gcin_conf_int(char *name, int default_value)
 void save_gcin_conf_str(char *name, char *str)
 {
   FILE *fp;
-  char fname[256];
+  char fname[GCIN_PATH_MAX];
 
   get_gcin_conf_fname(name, fname);
 
@@ -169,13 +174,9 @@ void save_gcin_conf_int(char *name, int val)
   save_gcin_conf_str(name, tt);
 }
 
-void get_sys_table_file_name(char *name, char *fname)
+void get_sys_table_file_name_(char *name, char fname[])
 {
-#if UNIX
-  sprintf(fname, "%s/%s", TableDir, name);
-#else
-  sprintf(fname, "%s\\%s", TableDir, name);
-#endif
+  put_path(fname, g_build_filename(TableDir, name, NULL));
 }
 #endif
 

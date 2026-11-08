@@ -21,7 +21,6 @@ char *current_tsin_fname;
 time_t current_modify_time;
 #endif
 
-void get_gcin_user_or_sys_fname(char *name, char fname[]);
 
 
 static void get_modify_time(TSIN_HANDLE *ptsin_hand)
@@ -135,12 +134,12 @@ static gboolean copy_file(char *from, char *to)
 // there is one (a per-table .tsin-db has none; it is rebuilt on the next start).
 static gboolean restore_corrupt_db(char *infname, char *tsidxfname)
 {
-  char bad[600];
+  char bad[GCIN_PATH_MAX];
 
   fprintf(stderr, "gcin: phrase database %s is corrupt, moving it to %s.corrupt\n", infname, infname);
-  snprintf(bad, sizeof(bad), "%s.corrupt", infname);
+  gcin_path_suffix(bad, infname, ".corrupt");
   rename(infname, bad);
-  snprintf(bad, sizeof(bad), "%s.corrupt", tsidxfname);
+  gcin_path_suffix(bad, tsidxfname, ".corrupt");
   rename(tsidxfname, bad);
 
   if (!TableDir)
@@ -149,9 +148,9 @@ static gboolean restore_corrupt_db(char *infname, char *tsidxfname)
   char *base = strrchr(infname, '/');
   base = base ? base + 1 : infname;
 
-  char sys[600], sys_idx[640];
-  snprintf(sys, sizeof(sys), "%s/%s", TableDir, base);
-  snprintf(sys_idx, sizeof(sys_idx), "%s.idx", sys);
+  char sys[GCIN_PATH_MAX], sys_idx[GCIN_PATH_MAX];
+  get_sys_table_file_name(base, sys);
+  gcin_path_suffix(sys_idx, sys, ".idx");
 
   return copy_file(sys, infname) && copy_file(sys_idx, tsidxfname);
 }
@@ -178,15 +177,11 @@ static gboolean open_empty_db(TSIN_HANDLE *th, char *infname)
 
 gboolean load_tsin_db_ex(TSIN_HANDLE *ptsin_hand, char *infname, gboolean read_only, gboolean use_idx)
 {
-  char tsidxfname[512];
+  char tsidxfname[GCIN_PATH_MAX];
   char *fmod = read_only?"rb":"rb+";
 //  dbg("cur %s %s\n", infname, current_tsin_fname);
 
-  if (strlen(infname) > sizeof(tsidxfname) - 5)
-    p_err("file name too long: %s", infname);
-
-  strcpy(tsidxfname, infname);
-  strcat(tsidxfname, ".idx");
+  gcin_path_suffix(tsidxfname, infname, ".idx");
 
   if (ptsin_hand->fph) {
     if (!strcmp(ptsin_hand->tsin_fname, infname)) {
@@ -357,7 +352,7 @@ void free_en()
 extern gboolean is_chs;
 void load_tsin_db()
 {
-  char tsfname[512];
+  char tsfname[GCIN_PATH_MAX];
   char *fname = tsin32_f;
 
   get_gcin_user_fname(fname, tsfname);
@@ -366,7 +361,7 @@ void load_tsin_db()
 
 void load_en_db()
 {
-  char tsfname[512];
+  char tsfname[GCIN_PATH_MAX];
 
   get_gcin_user_fname(TSIN_EN_FILE, tsfname);
   load_en_db0(tsfname);

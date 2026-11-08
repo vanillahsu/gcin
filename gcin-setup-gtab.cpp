@@ -140,7 +140,7 @@ static gboolean cb_gtab_edit_append( GtkWidget *widget,
   char append_fname[128];
 #if UNIX
   snprintf(append_fname, sizeof(append_fname), "%s.append", fname);
-  char user_fname[512];
+  char user_fname[GCIN_PATH_MAX];
   get_gcin_user_fname(append_fname, user_fname);
 
   char *prepare[] = {GCIN_SCRIPT_DIR"/gtab.append_prepare", user_fname, NULL};
@@ -150,7 +150,7 @@ static gboolean cb_gtab_edit_append( GtkWidget *widget,
   gcin_spawn_wait(edit, FALSE);
 #else
   strcat(strcpy(append_fname, fname), ".append");
-  char user_fname[512];
+  char user_fname[GCIN_PATH_MAX];
   get_gcin_user_fname(append_fname, user_fname);
   if (GetFileAttributesA(user_fname) == INVALID_FILE_ATTRIBUTES)
     win32exec_script("gtab.append_prepare.bat", user_fname);

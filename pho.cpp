@@ -714,7 +714,7 @@ void load_tab_pho_file()
   for(i=MAX_HASH_PHO; i >= 0 && !hash_pho[i];  i--)
     hash_pho[i]=idxnum_pho;
 
-  char kbmfname[MAX_GCIN_STR];
+  char kbmfname[GCIN_PATH_MAX];
   FILE *fr;
 
   free(pin_juyin);

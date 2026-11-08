@@ -28,21 +28,16 @@ static int idx;
 
 extern char *TableDir;
 
-void get_gcin_user_or_sys_fname(char *name, char fname[]);
 
 FILE *watch_fopen(char *filename, time_t *pfile_modify_time)
 {
   FILE *fp;
-  char fname[256];
+  char fname[GCIN_PATH_MAX];
 
   get_gcin_user_or_sys_fname(filename, fname);
 
   if ((fp=fopen(fname, "rb"))==NULL) {
-#if UNIX
-    strcat(strcat(strcpy(fname, TableDir), "/"), filename);
-#else
-    strcat(strcat(strcpy(fname, TableDir), "\\"), filename);
-#endif
+    get_sys_table_file_name(filename, fname);
 
     if ((fp=fopen(fname, "rb"))==NULL)
      return NULL;

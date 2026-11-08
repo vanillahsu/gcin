@@ -1094,7 +1094,7 @@ gboolean init_tsin_table_fname(INMD *p, char *fname);
 
 void init_tsin_table()
 {
-  char fname[256];
+  char fname[GCIN_PATH_MAX];
   if (!current_CS)
     return;
 

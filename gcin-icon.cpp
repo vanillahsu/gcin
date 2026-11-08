@@ -3,39 +3,32 @@
 #include <io.h>
 #endif
 
-void sys_icon_fname(char *iconame, char fname[])
+void sys_icon_fname_(char *iconame, char fname[])
 {
 #if WIN32
-  sprintf(fname, "%s\\icons\\%s",gcin_program_files_path, iconame);
+  gchar *path = g_build_filename(gcin_program_files_path, "icons", iconame, NULL);
 #else
-  sprintf(fname, GCIN_ICON_DIR"/%s", iconame);
+  gchar *path = g_build_filename(GCIN_ICON_DIR, iconame, NULL);
 #endif
+  g_strlcpy(fname, path, GCIN_PATH_MAX);
+  g_free(path);
 }
 
-void get_icon_path(char *iconame, char fname[])
+void get_icon_path_(char *iconame, char fname[])
 {
-  char uu[128];
-#if UNIX
-  snprintf(uu, sizeof(uu), "icons/%s", iconame);
-#else
-  sprintf(uu, "icons\\%s", iconame);
-#endif
-  get_gcin_user_fname(uu, fname);
+  gchar *uu = g_build_filename("icons", iconame, NULL);
+  gboolean found = get_gcin_user_fname_(uu, fname);
+  g_free(uu);
 
-#if UNIX
-  if (access(fname, R_OK)) {
-#else
-  if (_access(fname, 04)) {
-#endif
-    sys_icon_fname(iconame, fname);
-  }
+  if (!found)
+    sys_icon_fname_(iconame, fname);
 }
 
 
 void set_window_gcin_icon(GtkWidget *window)
 {
 #if WIN32
-  char tt[128];
+  char tt[GCIN_PATH_MAX];
   sys_icon_fname("gcin.png", tt);
   gtk_window_set_icon_from_file(GTK_WINDOW(window), tt, NULL);
 #else

@@ -19,9 +19,9 @@ int gcin_copy_file(char *from, char *to)
 void update_table_file(char *name, int version)
 {
 #if UNIX
-  char fname_user[PATH_MAX];
-  char fname_version[PATH_MAX];
-  char fname_sys[PATH_MAX];
+  char fname_user[GCIN_PATH_MAX];
+  char fname_version[GCIN_PATH_MAX];
+  char fname_sys[GCIN_PATH_MAX];
   char version_name[PATH_MAX];
 
   strcat(strcpy(version_name, name), ".version");

@@ -7,7 +7,7 @@
 #endif
 
 
-char phofname[MAX_GCIN_STR]="";
+char phofname[GCIN_PATH_MAX]="";
 extern char *TableDir;
 u_short idxnum_pho;
 PHO_IDX *idx_pho;
@@ -98,8 +98,8 @@ void pho_load()
     // A bad copy would stop every use of phonetic input until it is removed.
     // Keep it for the user; the system's table is copied in below.
     if (!access(phofname, R_OK) && !pho_file_ok(phofname)) {
-      char bad[sizeof(phofname)+16];
-      snprintf(bad, sizeof(bad), "%s.corrupt", phofname);
+      char bad[GCIN_PATH_MAX];
+      gcin_path_suffix(bad, phofname, ".corrupt");
       fprintf(stderr, "gcin: %s is corrupt, moving it to %s\n", phofname, bad);
       rename(phofname, bad);
     }
@@ -109,7 +109,7 @@ void pho_load()
 #else
     if (_access(phofname, 02) < 0){
 #endif
-      char sys_file[256];
+      char sys_file[GCIN_PATH_MAX];
 
       get_sys_table_file_name(pho_tab, sys_file);
 #if UNIX

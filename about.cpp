@@ -37,7 +37,6 @@ static void callback_url( GtkWidget *widget, gpointer   data)
 
 
 
-void sys_icon_fname(char *iconame, char fname[]);
 void create_about_window()
 {
     if (about_window) {
@@ -138,7 +137,7 @@ static struct {
 #if UNIX
     image = gtk_image_new_from_file (SYS_ICON_DIR"/hicolor/64x64/apps/gcin.png");
 #else
-    char gcin_png[128];
+    char gcin_png[GCIN_PATH_MAX];
     sys_icon_fname("gcin.png", gcin_png);
     image = gtk_image_new_from_file (gcin_png);
 #endif

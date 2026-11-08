@@ -123,7 +123,7 @@ extern int text_pho_N;
 void load_pin_juyin()
 {
   text_pho_N = 6;
-  char pinfname[128];
+  char pinfname[GCIN_PATH_MAX];
 
   get_sys_table_file_name("pin-juyin.xlt", pinfname);
   dbg("pinyin kbm %s\n", pinfname);

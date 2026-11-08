@@ -176,7 +176,6 @@ void update_tray_icon()
   gtk_widget_queue_draw(da);
 }
 
-void get_icon_path(char *iconame, char fname[]);
 
 void load_tray_icon()
 {
@@ -188,7 +187,7 @@ void load_tray_icon()
     create_tray(NULL);
 
   char *iconame = inmd[current_CS->in_method].icon;
-  char fname[512];
+  char fname[GCIN_PATH_MAX];
 
   fname[0]=0;
 
@@ -206,7 +205,7 @@ void load_tray_icon()
 //  dbg("load_tray_icon w:h %d,%d\n", dw,dh);
 
   if (!pixbuf || gdk_pixbuf_get_width (pixbuf) != dw || gdk_pixbuf_get_height (pixbuf) != dh) {
-    char icon_fname[128];
+    char icon_fname[GCIN_PATH_MAX];
     get_icon_path(GCIN_TRAY_PNG, icon_fname);
     GError *err = NULL;
     dbg("icon_name %s\n", icon_fname);
@@ -396,7 +395,7 @@ gboolean create_tray(gpointer data)
   if (pixbuf)
     g_object_unref(pixbuf);
 
-  char icon_fname[128];
+  char icon_fname[GCIN_PATH_MAX];
   get_icon_path(GCIN_TRAY_PNG, icon_fname);
   pixbuf = gdk_pixbuf_new_from_file(icon_fname, &err);
   int pwidth = gdk_pixbuf_get_width (pixbuf);
