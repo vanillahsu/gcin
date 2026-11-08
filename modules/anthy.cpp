@@ -684,7 +684,7 @@ static void disp_convert()
   dbg("disp_convert cursor %d\n", cursor);
   for(i=0; i < segN; i++) {
     char tt[256];
-    strcpy(tt, gtk_label_get_text(GTK_LABEL(seg[i].label)));
+    g_strlcpy(tt, gtk_label_get_text(GTK_LABEL(seg[i].label)), sizeof(tt));
 
     if (i==cursor && segN > 1)
       cursor_markup(i, tt);

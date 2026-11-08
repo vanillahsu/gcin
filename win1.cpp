@@ -512,6 +512,8 @@ static void set_wselkey_str(char *s)
       free(wselkey);
     wselkey = strdup(s);
     wselkeyN = strlen(s);
+    if (wselkeyN > SELEN)   // the labels hold SELEN keys
+      wselkey[wselkeyN = SELEN] = 0;
     recreate_win1_if_nessary();
     dbg("set_wselkey %s\n", s);
   }

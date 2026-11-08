@@ -366,7 +366,9 @@ static void set_kbm_key(KeySym keysym, char *str)
   char tt[64];
 
   if (t && strcmp(t, str)) {
-    strcat(strcpy(tt, t), str);
+    // several keys of a table can land on one key of the keyboard window
+    g_strlcpy(tt, t, sizeof(tt));
+    g_strlcat(tt, str, sizeof(tt));
     str = tt;
   }
 

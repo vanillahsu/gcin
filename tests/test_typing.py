@@ -72,3 +72,64 @@ class Typing(GcinTest):
 
     def test_chewing_backspace_deletes_then_passes(self):
         self.assertEqual(self.chewing([self.GONG, self.CHENG, 0xff08, ENTER]), self.chewing([self.GONG, ENTER]))
+
+    CHARS = '一二三四五六七八九十百千萬億兆京垓秭穰溝'
+
+    def table(self, selkey, patch=None, phrase=True):
+        """A daemon with a table of twenty candidates for the key a, on ctrl-alt-5."""
+        cin = ('%ename many\n%cname many\n%selkey ' + selkey + '\n%keyname begin\na 日\nb 月\n%keyname end\n'
+               '%chardef begin\n' + ''.join('a %s\n' % ch for ch in self.CHARS) + ('b 日月\n' if phrase else '') + '%chardef end\n')
+
+        def setup(d):
+            with open(d.home + '/.gcin/many.cin', 'w', encoding='utf8') as f:
+                f.write(cin)
+            run_tool(ASAN_BUILD + '/gcin2tab', ['many.cin'], d.home + '/.gcin')
+            if patch:
+                with open(d.home + '/.gcin/many.gtab', 'r+b') as f:
+                    patch(f)
+
+        with open(ASAN_PREFIX + '/share/gcin/table/gtab.list', encoding='utf8') as f:
+            gtab_list = f.read() + 'many 5 many.gtab cj.png\n'
+        return Daemon(gtab_list=gtab_list, setup=setup)
+
+    def test_table_without_phrases(self):
+        # gcin2tab writes no phrase section then
+        with self.table('1234567890', phrase=False) as d:
+            c = Client(d)
+            c.switch('5')
+            self.assertEqual(c.type('a') + c.key(ord('3')), self.CHARS[2])
+            self.assertClean(d)
+
+    def test_table_with_fifteen_selection_keys(self):
+        # the keys after the twelfth are kept in selkey2
+        sel = '1234567890!@#$%'
+        with self.table(sel) as d:
+            c = Client(d)
+            c.switch('5')
+            self.assertEqual(c.type('a') + c.key(ord(sel[-1])), self.CHARS[len(sel) - 1])
+            self.assertClean(d)
+
+    def test_gcin2tab_refuses_too_many_selection_keys(self):
+        d = tempfile.mkdtemp(prefix='gcin-')
+        with open(d + '/many.cin', 'w', encoding='utf8') as f:
+            f.write('%ename many\n%cname many\n%selkey 1234567890!@#$%^\n%keyname begin\na 日\n%keyname end\n'
+                    '%chardef begin\na 日\n%chardef end\n')
+        self.assertEqual(run_tool(ASAN_BUILD + '/gcin2tab', ['many.cin'], d), (None, False))
+        self.assertFalse(os.path.exists(d + '/many.gtab'))
+        shutil.rmtree(d, ignore_errors=True)
+
+    def test_table_with_a_bad_selection_count(self):
+        # M_DUP_SEL follows version, flag, cname[32], selkey[12], space_style, KeyS and MaxPress
+        for dup in (0, -1, 40, 1 << 30):
+            def patch(f):
+                f.seek(64)
+                self.assertEqual(struct.unpack('<i', f.read(4))[0], 10)
+                f.seek(64)
+                f.write(struct.pack('<i', dup))
+            with self.subTest(dup=dup), self.table('1234567890', patch) as d:
+                c = Client(d)
+                c.switch('5')
+                out = c.type('a') + c.key(ord('1'))
+                self.assertIsNone(d.p.poll(), d.problem())
+                self.assertEqual(out, self.CHARS[0])
+                self.assertClean(d)

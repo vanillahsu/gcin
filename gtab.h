@@ -46,6 +46,9 @@ enum {
 
 
 #define MAX_SELKEY 16
+// seltab needs one more entry than the keys when space picks the first
+// candidate, and win1 shows SELEN (15) of them
+#define MAX_TABLE_SELKEY (MAX_SELKEY - 1)
 
 struct TableHead {
   int version;

@@ -161,7 +161,7 @@ static gboolean gtab_head_ok(struct TableHead *th, gint64 file_size)
 
   gint64 item_sz = th->MaxPress * th->keybits > 32 ? sizeof(ITEM64):sizeof(ITEM);
   gint64 need = (gint64)sizeof(*th) + th->KeyS + (gint64)th->KeyS * CH_SZ +
-    (gint64)(th->KeyS + 1) * sizeof(gtab_idx1_t) + th->DefC * item_sz + sizeof(int);
+    (gint64)(th->KeyS + 1) * sizeof(gtab_idx1_t) + th->DefC * item_sz;  // the phrase count is optional
   return need <= file_size;
 }
 
@@ -393,18 +393,24 @@ void init_gtab(int inmdno)
   inp->DefChars=th.DefC;
   free(inp->selkey);
 
-  if (th.selkey[sizeof(th.selkey)-1]) {
-    char tt[32];
-    bzero(tt, sizeof(tt));
-    memcpy(tt,th.selkey, sizeof(th.selkey));
-    strcat(tt, th.selkey2);
-    inp->selkey = strdup(tt);
-  } else
-    inp->selkey = strdup(th.selkey);
+  {
+  // selkey2 continues selkey when it is full; neither has to end in the file
+  char tt[sizeof(th.selkey) + sizeof(th.selkey2) + 1];
+  bzero(tt, sizeof(tt));
+  memcpy(tt, th.selkey, sizeof(th.selkey));
+  if (th.selkey[sizeof(th.selkey)-1])
+    memcpy(tt + sizeof(th.selkey), th.selkey2, sizeof(th.selkey2));
+  tt[MAX_TABLE_SELKEY] = 0;
+  inp->selkey = strdup(tt);
 
   dbg("selkey %s\n", inp->selkey);
 
-  inp->M_DUP_SEL=th.M_DUP_SEL;
+  // the candidate arrays hold MAX_SELKEY entries, and pages divide by it
+  int selkeyN = strlen(inp->selkey);
+  if (!selkeyN)
+    goto bad_table;
+  inp->M_DUP_SEL = th.M_DUP_SEL < 1 || th.M_DUP_SEL > selkeyN ? selkeyN : th.M_DUP_SEL;
+  }
   inp->space_style=th.space_style;
   inp->flag=th.flag;
   free(inp->cname);
@@ -493,20 +499,18 @@ void init_gtab(int inmdno)
     memcpy(inp->qkeys, &th.qkeys, sizeof(th.qkeys));
   }
 
+  // gcin2tab writes no phrase section for a table without phrases
   if (fread(&inp->phrnum, sizeof(int), 1, fp) != 1)
-    goto bad_table;
+    inp->phrnum = 0;
+#if NEED_SWAP
+  swap_byte_4(&inp->phrnum);
+#endif
 
   rest = file_size - ftell(fp);
   if (inp->phrnum < 0 || inp->phrnum > rest / (long)sizeof(int)) {
     inp->phrnum = 0;
     goto bad_table;
   }
-#if NEED_SWAP
-    swap_byte_4(&inp->phrnum);
-    for(i=0; i < inp->phrnum; i++) {
-      swap_byte_4(&inp->phrnum);
-    }
-#endif
   dbg("inp->phrnum: %d\n", inp->phrnum);
   free(inp->phridx);
   inp->phridx = tmalloc(int, inp->phrnum + 1);

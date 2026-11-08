@@ -259,6 +259,9 @@ int main(int argc, char **argv)
     p_err("%d:  %%selkey select_key_list expected", lineno);
 
 
+  if (strlen(arg) > MAX_TABLE_SELKEY)
+    p_err("%d:  %%selkey is longer than %d keys", lineno, MAX_TABLE_SELKEY);
+
   if (strlen(arg) >= sizeof(th.selkey)) {
     memcpy(th.selkey, arg, sizeof(th.selkey));
     strcpy(th.selkey2, arg+sizeof(th.selkey));
@@ -280,6 +283,8 @@ int main(int argc, char **argv)
 
   for(;;) {
     if (sequ(cmd,"%endkey")) {
+      if (strlen(arg) >= sizeof(th.endkey))
+        p_err("%d:  %%endkey is longer than %d keys", lineno, (int)sizeof(th.endkey) - 1);
       strcpy(th.endkey, arg);
       cmd_arg(&cmd, &arg);
     } else

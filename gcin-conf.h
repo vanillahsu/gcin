@@ -163,6 +163,7 @@ extern int pho_candicate_col_N, pho_candicate_R2L, pho_no_tone;
 
 gboolean get_gcin_user_fname(char *name, char fname[]);
 void get_gcin_conf_str(char *name, char **rstr, char *default_str);
+// rstr holds MAX_GCIN_STR bytes
 void get_gcin_conf_fstr(char *name, char rstr[], char *default_str);
 void save_gcin_conf_str(char *name, char *str);
 void save_gcin_conf_int(char *name, int val);

@@ -96,8 +96,8 @@ static gboolean cb_appearance_conf_ok( GtkWidget *widget,
   save_gcin_conf_int(GCIN_FONT_SIZE, font_size);
 
 #if GTK_CHECK_VERSION(2,4,0)
-  char fname[128];
-  strcpy(fname, gtk_font_button_get_font_name(GTK_FONT_BUTTON(font_sel)));
+  char fname[MAX_GCIN_STR];
+  g_strlcpy(fname, gtk_font_button_get_font_name(GTK_FONT_BUTTON(font_sel)), sizeof(fname));
   int len = strlen(fname)-1;
 
   while (len > 0 && isdigit(fname[len])) {

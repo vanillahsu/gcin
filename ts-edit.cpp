@@ -384,7 +384,7 @@ if (b_contrib) {
 static void cb_button_find_ok(GtkButton *button, gpointer user_data)
 {
   txt[0]=0;
-  strcpy(txt, gtk_entry_get_text(GTK_ENTRY(find_textentry)));
+  g_strlcpy(txt, gtk_entry_get_text(GTK_ENTRY(find_textentry)), sizeof(txt));
 //  gtk_widget_destroy(last_row);
 //  last_row = NULL;
   if (!txt[0])

@@ -129,7 +129,7 @@ void get_gcin_conf_fstr(char *name, char rstr[], char *default_str)
 {
   char *tt = NULL;
   get_gcin_conf_str(name, &tt, default_str);
-  strcpy(rstr, tt);
+  g_strlcpy(rstr, tt, MAX_GCIN_STR);
   free(tt);
 }
 

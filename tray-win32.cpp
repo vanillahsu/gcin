@@ -175,7 +175,7 @@ extern gboolean win_kbm_inited, stat_enabled;
 
 void fast_phonetic_kbd_switch()
 {
-  char bak[128], cur[128];
+  char bak[MAX_GCIN_STR], cur[MAX_GCIN_STR];
   get_gcin_conf_fstr(PHONETIC_KEYBOARD, cur, "");
   get_gcin_conf_fstr(PHONETIC_KEYBOARD_BAK, bak, "");
 
