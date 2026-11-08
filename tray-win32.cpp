@@ -35,12 +35,14 @@ void cb_trad2sim(GtkCheckMenuItem *checkmenuitem, gpointer dat)
 #else
 void cb_sim2trad(GtkCheckMenuItem *checkmenuitem, gpointer dat)
 {
-  system(GCIN_BIN_DIR"/sim2trad &");
+  char *argv[] = {GCIN_BIN_DIR"/sim2trad", NULL};
+  gcin_spawn_async(argv);
 }
 
 void cb_trad2sim(GtkCheckMenuItem *checkmenuitem, gpointer dat)
 {
-  system(GCIN_BIN_DIR"/trad2sim &");
+  char *argv[] = {GCIN_BIN_DIR"/trad2sim", NULL};
+  gcin_spawn_async(argv);
 }
 #endif
 

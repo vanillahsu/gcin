@@ -965,12 +965,10 @@ gboolean module_feedkey(int kv, int kvstate)
       disp_input();
       return TRUE;
     case XK_F11:
-      if (system("kasumi &") < 0)  {
-      }   
+      g_spawn_command_line_async("kasumi", NULL);
       return TRUE;
     case XK_F12:
-      if (system("kasumi -a &") < 0) {
-      }
+      g_spawn_command_line_async("kasumi -a", NULL);
       return TRUE;
     case XK_Up:
       if (b_is_empty)

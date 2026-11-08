@@ -52,7 +52,8 @@ static void cb_kbm()
 static void cb_tslearn()
 {
 #if UNIX
-  system("tslearn &");
+  char *argv[] = {GCIN_BIN_DIR"/tslearn", NULL};
+  gcin_spawn_async(argv);
 #else
   win32exec("tslearn.exe");
 #endif
@@ -283,7 +284,8 @@ static void cb_ts_import()
 static void cb_ts_edit()
 {
 #if UNIX
-  system(GCIN_BIN_DIR"/ts-edit");
+  char *argv[] = {GCIN_BIN_DIR"/ts-edit", NULL};
+  gcin_spawn_wait(argv, FALSE);
 #else
   win32exec("ts-edit.exe");
 #endif
@@ -292,7 +294,8 @@ static void cb_ts_edit()
 static void cb_ts_edit_en()
 {
 #if UNIX
-  system(GCIN_BIN_DIR"/ts-edit-en");
+  char *argv[] = {GCIN_BIN_DIR"/ts-edit-en", NULL};
+  gcin_spawn_wait(argv, FALSE);
 #else
   win32exec("ts-edit-en.exe");
 #endif
@@ -302,11 +305,12 @@ static void cb_ts_edit_en()
 static void cb_ts_import_sys()
 {
 #if UNIX
-  char tt[512];
-  sprintf(tt, "cd ~/.gcin && "GCIN_BIN_DIR"/tsd2a32 %s > tmpfile && "GCIN_BIN_DIR"/tsd2a32 %s/%s >> tmpfile && "GCIN_BIN_DIR"/tsa2d32 tmpfile",
-    tsin32_f, GCIN_TABLE_DIR, tsin32_f);
-  dbg("exec %s\n", tt);
-  system(tt);
+  char gcin_dir[512];
+  get_gcin_dir(gcin_dir);
+  char *argv[] = {"/bin/sh", "-c",
+     "cd \"$1\" && \"$2\"/tsd2a32 \"$3\" > tmpfile && \"$2\"/tsd2a32 \"$4/$3\" >> tmpfile && \"$2\"/tsa2d32 tmpfile",
+     "sh", gcin_dir, GCIN_BIN_DIR, tsin32_f, GCIN_TABLE_DIR, NULL};
+  spawn_wait(argv);
 #else
   win32exec_script("ts-import-sys.bat", tsin32_f);
 #endif
@@ -315,7 +319,8 @@ static void cb_ts_import_sys()
 static void cb_ts_contribute()
 {
 #if UNIX
-  system(GCIN_BIN_DIR"/ts-contribute &");
+  char *argv[] = {GCIN_BIN_DIR"/ts-contribute", NULL};
+  gcin_spawn_async(argv);
 #else
   win32exec("ts-contribute.exe");
 #endif
@@ -324,7 +329,8 @@ static void cb_ts_contribute()
 static void cb_ts_contribute_en()
 {
 #if UNIX
-  system(GCIN_BIN_DIR"/ts-contribute-en &");
+  char *argv[] = {GCIN_BIN_DIR"/ts-contribute-en", NULL};
+  gcin_spawn_async(argv);
 #else
   win32exec("ts-contribute-en.exe");
 #endif
@@ -334,8 +340,9 @@ static void cb_alt_shift()
 {
 #if UNIX
   char tt[512];
-  sprintf(tt, "( cd ~/.gcin && %s phrase.table ) &", utf8_edit);
-  system(tt);
+  get_gcin_user_fname("phrase.table", tt);
+  char *argv[] = {utf8_edit, tt, NULL};
+  gcin_spawn_async(argv);
 #else
   char fname[512];
   get_gcin_user_fname("phrase.table", fname);
@@ -348,8 +355,9 @@ static void cb_symbol_table()
 {
   char tt[512];
 #if UNIX
-  sprintf(tt, "( cd ~/.gcin && %s symbol-table ) &", utf8_edit);
-  system(tt);
+  get_gcin_user_fname("symbol-table", tt);
+  char *argv[] = {utf8_edit, tt, NULL};
+  gcin_spawn_async(argv);
 #else
   char fname[512];
   get_gcin_user_fname("symbol-table", fname);
@@ -402,7 +410,8 @@ static void cb_gb_translate_toggle()
 #if WIN32
   win32exec("sim2trad.exe");
 #else
-  system(GCIN_BIN_DIR"/sim2trad &");
+  char *argv[] = {GCIN_BIN_DIR"/sim2trad", NULL};
+  gcin_spawn_async(argv);
 #endif
   exit(0);
 }
@@ -413,7 +422,8 @@ static void cb_juying_learn()
 #if WIN32
   win32exec("juyin-learn.exe");
 #else
-  system(GCIN_BIN_DIR"/juyin-learn &");
+  char *argv[] = {GCIN_BIN_DIR"/juyin-learn", NULL};
+  gcin_spawn_async(argv);
 #endif
   exit(0);
 }

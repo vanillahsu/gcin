@@ -37,6 +37,7 @@ inline void *GDK_DISPLAY() { return NULL;}
 typedef char unich_t;
 void unix_exec(char *prog,...);
 void gcin_spawn_wait(char **argv, int no_dialog);
+void gcin_spawn_async(char **argv);
 int gcin_copy_file(char *from, char *to);
 #define _L(x) x
 #include <X11/Xlib.h>

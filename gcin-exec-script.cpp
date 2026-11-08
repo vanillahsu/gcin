@@ -4,12 +4,13 @@
 #include "gcin.h"
 
 #if UNIX
-static void exec_script(char *name)
+static void exec_script(char *name, char *arg1, char *arg2)
 {
   char scr[512];
 
-  sprintf(scr, GCIN_SCRIPT_DIR"/%s", name);
-  system(scr);
+  snprintf(scr, sizeof(scr), GCIN_SCRIPT_DIR"/%s", name);
+  char *argv[] = {scr, arg1, arg2, NULL};
+  gcin_spawn_wait(argv, FALSE);
 }
 #endif
 
@@ -38,6 +39,6 @@ for(int i=0; i < sizeof(files)/sizeof(files[0]); i++) {
 	CopyFileA(src, dest, true);
 }
 #else
-  exec_script("gcin-user-setup "GCIN_TABLE_DIR" "GCIN_BIN_DIR);
+  exec_script("gcin-user-setup", GCIN_TABLE_DIR, GCIN_BIN_DIR);
 #endif
 }

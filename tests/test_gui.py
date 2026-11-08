@@ -94,6 +94,88 @@ class Gui(GcinTest):
                 shutil.rmtree(d.top, ignore_errors=True)
 
 
+def fake_program(bindir, name, log):
+    """A program on PATH that records how it was started."""
+    with open(bindir + '/' + name, 'w') as f:
+        f.write('#!/bin/sh\necho "$0 $*" >> \'%s\'\n' % log)
+    os.chmod(bindir + '/' + name, 0o755)
+
+
+def wait_for(cond, timeout=10):
+    end = time.time() + timeout
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(.2)
+    return False
+
+
+class Spawn(GcinTest):
+    """gcin starts other programs with argument lists, not through a shell."""
+
+    def setUp(self):
+        self.top = tempfile.mkdtemp(prefix='gcin-spawn ')   # a space a shell would split on
+        self.home, self.bin, self.log = self.top + '/home', self.top + '/bin', self.top + '/started'
+        os.makedirs(self.home)
+        os.makedirs(self.bin)
+        for name in ('gedit', 'kasumi'):
+            fake_program(self.bin, name, self.log)
+
+    def tearDown(self):
+        subprocess.run(['pkill', '-f', KILL], capture_output=True)
+        shutil.rmtree(self.top, ignore_errors=True)
+
+    def started(self):
+        if not os.path.exists(self.log):
+            return ''
+        with open(self.log) as f:
+            return f.read()
+
+    def test_tools_buttons(self):
+        self.needs('gdb')
+        env = dict(os.environ, HOME=self.home, DISPLAY=DISPLAY, NO_AT_BRIDGE='1', LC_ALL='zh_TW.UTF-8',
+                   PATH=self.bin + ':' + os.environ['PATH'], GCIN_IM_CLIENT_NO_AUTO_EXEC='1',
+                   LD_LIBRARY_PATH=ASAN_PREFIX + '/lib/gcin', **SAN_OPTIONS)
+        # the buttons' callbacks, called once the window is up
+        calls = ['cb_alt_shift', 'cb_symbol_table', 'cb_ts_import_sys', 'cb_ts_contribute', 'cb_juying_learn']
+        cmd = ['gdb', '-q', '-batch', '-ex', 'set breakpoint pending on', '-ex', 'break gtk_main', '-ex', 'run']
+        for c in calls:
+            cmd += ['-ex', 'call (void)%s()' % c]
+        cmd += ['--args', ASAN_BUILD + '/gcin-tools']
+        # to a file: the programs it starts hold on to its output
+        with open(self.top + '/gdb.log', 'w') as f:
+            subprocess.run(cmd, cwd=self.home, env=env, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=180)
+        with open(self.top + '/gdb.log', errors='replace') as f:
+            out = f.read()
+        # gcin-tools copies the tables into a new home through gcin-user-setup
+        self.assertTrue(os.path.exists(self.home + '/.gcin/pho.tab2'), out[-3000:])
+        self.assertTrue(wait_for(lambda: self.started().count('gedit') == 2), out[-3000:])
+        self.assertIn('gedit %s/.gcin/phrase.table\n' % self.home, self.started())
+        self.assertIn('gedit %s/.gcin/symbol-table\n' % self.home, self.started())
+        # tsd2a32 dumps the user's and the system's phrases, tsa2d32 rebuilds tsin32 from them
+        self.assertTrue(os.path.getsize(self.home + '/.gcin/tmpfile') > 0, out[-3000:])
+        for prog in ('ts-contribute', 'juyin-learn'):
+            self.assertTrue(wait_for(lambda: subprocess.run(['pgrep', '-f', ASAN_PREFIX + '/bin/' + prog],
+                                                            capture_output=True).returncode == 0), prog)
+        self.assertIsNone(sanitizer_report(out), out[-3000:])
+
+    def test_anthy_dictionary_tool(self):
+        if 'anthy' not in [c[0] for c in IM_CASES]:
+            self.skipTest('built without anthy')
+        with Daemon(conf={'__anthy': '1'}, env={'PATH': self.bin + ':' + os.environ['PATH']}) as d:
+            c = Client(d)
+            c.switch('=')
+            # the keys work while there is something to convert
+            c.type('ka')
+            c.key(0xffc8)   # F11
+            c.type('ka')
+            c.key(0xffc9)   # F12
+            self.assertTrue(wait_for(lambda: self.started().count('kasumi') == 2), d.problem())
+            self.assertIn('kasumi \n', self.started())
+            self.assertIn('kasumi -a\n', self.started())
+            self.assertClean(d)
+
+
 class Gcb(GcinTest):
     def clip(self, text, sel):
         f = tempfile.NamedTemporaryFile('w', delete=False)

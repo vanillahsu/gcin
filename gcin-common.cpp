@@ -98,7 +98,9 @@ void exec_gcin_setup()
 #endif
 
 #if UNIX
-  system(GCIN_BIN_DIR"/gcin-tools &");
+  // called directly: the Makefile links this file into tools without unix-exec.o
+  char *argv[] = {GCIN_BIN_DIR"/gcin-tools", NULL};
+  g_spawn_async(NULL, argv, NULL, (GSpawnFlags)0, NULL, NULL, NULL, NULL);
 #else
   win32exec("gcin-tools.exe");
 #endif
