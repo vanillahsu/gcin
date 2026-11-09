@@ -186,6 +186,8 @@ class Typing(GcinTest):
         self.assertNotEqual(second, first)
         # the next page, then back to the first
         self.assertEqual(self.guanyinma([self.GONG, ' ', PAGE_DOWN, PAGE_UP, '2', ENTER]), second)
+        # the arrow moves the highlight, Enter takes the highlighted one and Enter commits
+        self.assertEqual(self.guanyinma([self.GONG, ' ', DOWN, ENTER, ENTER]), second)
 
     def test_guanyinma_backspace_deletes_then_passes(self):
         # a whole reading at a time

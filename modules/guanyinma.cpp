@@ -29,6 +29,7 @@ static char *text;          // the composition with the reading being typed
 static int cursor;          // in characters
 static json_object *cands;  // the candidates of the page, or NULL
 static int page, page_count;
+static int highlight;       // in cands, or -1
 
 static void show_state();
 
@@ -89,6 +90,7 @@ static void take(const char *json)
   cursor = json_object_object_get_ex(root, "cursor", &v) ? json_object_get_int(v) : 0;
   page = json_object_object_get_ex(root, "page", &v) ? json_object_get_int(v) : 0;
   page_count = json_object_object_get_ex(root, "page_count", &v) ? json_object_get_int(v) : 0;
+  highlight = json_object_object_get_ex(root, "highlight", &v) && v ? json_object_get_int(v) : -1;
 
   if (cands)
     json_object_put(cands);
@@ -277,9 +279,16 @@ static void show_candidates()
     return;
   }
 
+  // the selection window marks tsin's menu index, which the highlight borrows
+  TSIN_ST *tss = gmf.mf_tss;
+  int sel_pho = tss->sel_pho, menu_idx = tss->pho_menu_idx;
+  tss->sel_pho = highlight >= 0;
+  tss->pho_menu_idx = highlight;
   int i, n = json_object_array_length(cands);
   for (i = 0; i < n; i++)
     gmf.mf_set_sele_text(i, (char *)json_object_get_string(json_object_array_get_idx(cands, i)), -1);
+  tss->sel_pho = sel_pho;
+  tss->pho_menu_idx = menu_idx;
   if (page > 0)
     gmf.mf_disp_arrow_up();
   if (page + 1 < page_count)
