@@ -445,7 +445,7 @@ if(GCIN_USE_GUANYINMA)
     COMMENT "Building Guanyinma with cargo" USES_TERMINAL VERBATIM)
   add_custom_target(guanyinma-core DEPENDS "${GY_LIB}")
 
-  gcin_module(guanyinma-module modules/guanyinma.cpp)
+  gcin_module(guanyinma-module modules/guanyinma.cpp modules/guanyinma-conf.cpp modules/gcin-setup-guanyinma.cpp)
   add_dependencies(guanyinma-module guanyinma-core)
   target_include_directories(guanyinma-module PRIVATE "${GY_CORE}/include")
   target_compile_definitions(guanyinma-module PRIVATE GCIN_GUANYINMA_DATA_DIR="${GCIN_DATA_DIR}/guanyinma")

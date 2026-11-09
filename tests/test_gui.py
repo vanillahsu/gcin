@@ -1,4 +1,6 @@
 """Clicks on the daemon's windows and the tools, and the clipboard buffer."""
+import json
+
 from harness import *
 
 KILL = 'gcin-tools|ts-edit|ts-contribute|sim2trad|trad2sim|juyin-learn|tslearn|kasumi|error-dialog'
@@ -157,6 +159,36 @@ class Spawn(GcinTest):
         for prog in ('ts-contribute', 'juyin-learn'):
             self.assertTrue(wait_for(lambda: subprocess.run(['pgrep', '-f', ASAN_PREFIX + '/bin/' + prog],
                                                             capture_output=True).returncode == 0), prog)
+        self.assertIsNone(sanitizer_report(out), out[-3000:])
+
+    def test_guanyinma_setup_window(self):
+        # gcin-tools has a button for 好打注音's window, which writes back what it showed
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/guanyinma-module.so'):
+            self.skipTest('built without GCIN_USE_GUANYINMA')
+        self.needs('gdb')
+        os.makedirs(self.home + '/.gcin/config')
+        with open(ASAN_PREFIX + '/share/gcin/table/gtab.list', encoding='utf8') as f:
+            gtab_list = f.read().replace('!好打注音', '好打注音')
+        with open(self.home + '/.gcin/gtab.list', 'w', encoding='utf8') as f:
+            f.write(gtab_list)
+        conf = self.home + '/.gcin/config/guanyinma.json'
+        with open(conf, 'w') as f:
+            f.write('{"method": "traditional", "learning": false, "max_completed_syllables": 15}')
+        env = dict(os.environ, HOME=self.home, DISPLAY=DISPLAY, NO_AT_BRIDGE='1', LC_ALL='zh_TW.UTF-8',
+                   GCIN_IM_CLIENT_NO_AUTO_EXEC='1', LD_LIBRARY_PATH=ASAN_PREFIX + '/lib/gcin', **SAN_OPTIONS)
+        cmd = ['gdb', '-q', '-batch', '-ex', 'set breakpoint pending on', '-ex', 'break gtk_main', '-ex', 'run',
+               '-ex', 'call (void)module_setup_window_create()',
+               '-ex', "call (void)'gcin-setup-guanyinma.cpp'::cb_ok(0, 0)",
+               '--args', ASAN_BUILD + '/gcin-tools']
+        with open(self.top + '/gdb.log', 'w') as f:
+            subprocess.run(cmd, cwd=self.home, env=env, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=180)
+        with open(self.top + '/gdb.log', errors='replace') as f:
+            out = f.read()
+        with open(conf) as f:
+            saved = json.load(f)
+        self.assertEqual(saved, {'method': 'traditional', 'learning': False, 'space_opens_candidates': True,
+                                 'candidate_cursor_at_end': False, 'selection_returns_to_end': False,
+                                 'clear_composing_with_escape': False, 'max_completed_syllables': 15}, out[-3000:])
         self.assertIsNone(sanitizer_report(out), out[-3000:])
 
     def test_anthy_dictionary_tool(self):

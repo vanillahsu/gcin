@@ -8,6 +8,8 @@
 // It is compiled as C, as gcin's other modules are, and uses only what gcin
 // passes in GCIN_module_main_functions, so that gcin-tools can load it too.
 
+#include <sys/stat.h>
+#include <unistd.h>
 #include <X11/keysym.h>
 #include <json-c/json.h>
 #include <guanyinma.h>
@@ -19,9 +21,12 @@
 #include "win1.h"
 #include "gcin-module.h"
 #include "gcin-module-cb.h"
+#include "guanyinma-conf.h"
 
 static GCIN_module_main_functions gmf;
 static GuanyinmaSession *session;
+// when the settings the session was opened with were written
+static time_t conf_mtime, kbm_mtime;
 static GtkWidget *win, *label_text;
 
 // what the last answer showed
@@ -164,6 +169,35 @@ static const char *layout_name(const char *kbm)
   return "standard";
 }
 
+static time_t mtime(const char *path)
+{
+  struct stat st;
+  return stat(path, &st) ? 0 : st.st_mtime;
+}
+
+static char *kbm_path()
+{
+  const char *home = getenv("HOME") ? getenv("HOME") : "";
+  return g_build_filename(home, ".gcin", "config", PHONETIC_KEYBOARD, NULL);
+}
+
+// What it learned goes, with SQLite's files beside it, when the setup window asks.
+static void reset_learning(const char *user)
+{
+  char *mark = guanyinma_home_path(GUANYINMA_RESET_LEARNING);
+  if (!access(mark, F_OK)) {
+    static const char *const ext[] = { "", "-wal", "-shm", "-journal" };
+    int i;
+    for (i = 0; i < 4; i++) {
+      char *f = g_strconcat(user, ext[i], NULL);
+      unlink(f);
+      g_free(f);
+    }
+    unlink(mark);
+  }
+  g_free(mark);
+}
+
 static gboolean session_open()
 {
   const char *model = GCIN_GUANYINMA_DATA_DIR "/KeyKey.db";
@@ -174,7 +208,8 @@ static gboolean session_open()
 
   const char *home = getenv("HOME") ? getenv("HOME") : "";
   // "zo 123456789 1 1": gcin's phonetic keyboard and its selection keys
-  char *path = g_build_filename(home, ".gcin", "config", PHONETIC_KEYBOARD, NULL);
+  char *path = kbm_path();
+  kbm_mtime = mtime(path);
   char kbm[32] = "zo", keys[33] = "123456789";
   FILE *fp = fopen(path, "r");
   if (fp) {
@@ -190,20 +225,33 @@ static gboolean session_open()
   g_mkdir_with_parents(dir, 0700);
   char *user = g_build_filename(dir, "guanyinma-user.db", NULL);
   g_free(dir);
+  reset_learning(user);
+
+  GuanyinmaConf conf;
+  char *conf_path = guanyinma_conf_path();
+  conf_mtime = mtime(conf_path);
+  g_free(conf_path);
+  guanyinma_conf_load(&conf);
 
   json_object *config = json_object_new_object();
-  json_object_object_add(config, "method", json_object_new_string("smart"));
+  json_object_object_add(config, "method", json_object_new_string(conf.traditional ? "traditional" : "smart"));
   json_object_object_add(config, "profile", json_object_new_string("desktop"));
   json_object_object_add(config, "layout", json_object_new_string(layout_name(kbm)));
   json_object_object_add(config, "user_database", json_object_new_string(user));
   json_object *learning = json_object_new_object();
-  json_object_object_add(learning, "user_phrases", json_object_new_boolean(1));
-  json_object_object_add(learning, "candidate_overrides", json_object_new_boolean(1));
-  json_object_object_add(learning, "bigrams", json_object_new_boolean(1));
+  json_object_object_add(learning, "user_phrases", json_object_new_boolean(conf.learning));
+  json_object_object_add(learning, "candidate_overrides", json_object_new_boolean(conf.learning));
+  json_object_object_add(learning, "bigrams", json_object_new_boolean(conf.learning));
   json_object_object_add(config, "learning", learning);
   json_object *smart = json_object_new_object();
   json_object_object_add(smart, "candidate_selection_keys", json_object_new_string(keys));
+  json_object_object_add(smart, "space_opens_candidates", json_object_new_boolean(conf.space_opens_candidates));
+  json_object_object_add(smart, "candidate_cursor_at_end", json_object_new_boolean(conf.candidate_cursor_at_end));
+  json_object_object_add(smart, "selection_returns_to_end", json_object_new_boolean(conf.selection_returns_to_end));
+  json_object_object_add(smart, "clear_composing_with_escape", json_object_new_boolean(conf.clear_composing_with_escape));
+  json_object_object_add(smart, "max_completed_syllables", json_object_new_int(conf.max_completed_syllables));
   json_object_object_add(config, "smart", smart);
+  json_object_object_add(config, "traditional_selection_keys", json_object_new_string(keys));
   g_free(user);
 
   const char *json = json_object_to_json_string_ext(config, JSON_C_TO_STRING_PLAIN);
@@ -362,8 +410,28 @@ static int keypad_char(int kv)
   return 0;
 }
 
+// Between compositions, a session opened with what gcin-tools has since changed is
+// opened again. A stat or three a key is cheap next to the engine's work.
+static void reload_if_changed()
+{
+  if (!session || composing())
+    return;
+  char *conf_path = guanyinma_conf_path(), *kbm = kbm_path();
+  char *mark = guanyinma_home_path(GUANYINMA_RESET_LEARNING);
+  gboolean changed = mtime(conf_path) != conf_mtime || mtime(kbm) != kbm_mtime || !access(mark, F_OK);
+  g_free(conf_path);
+  g_free(kbm);
+  g_free(mark);
+  if (!changed)
+    return;
+  guanyinma_session_close(&session);
+  session = NULL;
+  session_open();
+}
+
 gboolean module_feedkey(int kv, int kvstate)
 {
+  reload_if_changed();
   if (!session)
     return FALSE;
 

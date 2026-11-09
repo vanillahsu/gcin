@@ -221,6 +221,65 @@ class Typing(GcinTest):
             self.assertClean(d)
         self.assertEqual(os.stat(model).st_mtime, before)
 
+    def guanyinma_daemon(self, conf=None):
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/guanyinma-module.so'):
+            self.skipTest('built without GCIN_USE_GUANYINMA')
+        d = Daemon(conf=dict(conf or {}, __guanyinma='1'))
+        return d
+
+    def guanyinma_settings(self, d, text, later=1):
+        """Writes what gcin-tools' window would, newer than what the session read."""
+        path = d.home + '/.gcin/config/guanyinma.json'
+        with open(path, 'w') as f:
+            f.write(text)
+        t = time.time() + later
+        os.utime(path, (t, t))
+
+    def test_guanyinma_traditional(self):
+        # picking each character: a selection key commits it at once
+        out = self.guanyinma([self.GONG, '2'], {'guanyinma.json': '{"method": "traditional"}'})
+        self.assertEqual(len(out), 1, out)
+
+    def test_guanyinma_learning(self):
+        # ㄋㄧˇ is taken as 你; once 妳 has been picked it is taken as 妳, unless learning is off
+        for conf, after in (({}, '妳'), ({'guanyinma.json': '{"learning": false}'}, '你')):
+            with self.guanyinma_daemon(conf) as d:
+                c = Client(d)
+                c.switch("'")
+                self.assertEqual(self.guanyinma_pick_ni(c), '妳')
+                self.assertEqual(c.type(self.NI) + c.key(ENTER), after, conf)
+                self.assertClean(d)
+
+    NI = 'su3'
+
+    def guanyinma_pick_ni(self, c):
+        self.assertEqual(c.type(self.NI) + c.key(ENTER), '你')
+        c.type(self.NI + ' ')
+        return c.type('2') + c.key(ENTER)
+
+    def test_guanyinma_settings_are_read_again(self):
+        # what gcin-tools saves takes effect at the next composition
+        with self.guanyinma_daemon() as d:
+            c = Client(d)
+            c.switch("'")
+            self.assertEqual(c.type(self.GONG) + c.key(ENTER), '工')
+            self.guanyinma_settings(d, '{"method": "traditional"}')
+            self.assertEqual(len(c.type(self.GONG + '2')), 1)
+            self.assertClean(d)
+
+    def test_guanyinma_reset_learning(self):
+        # gcin-tools leaves a mark, and the module drops what it learned
+        with self.guanyinma_daemon() as d:
+            c = Client(d)
+            c.switch("'")
+            self.assertEqual(self.guanyinma_pick_ni(c), '妳')
+            self.assertEqual(c.type(self.NI) + c.key(ENTER), '妳')
+            mark = d.home + '/.gcin/guanyinma/reset-learning'
+            open(mark, 'w').close()
+            self.assertEqual(c.type(self.NI) + c.key(ENTER), '你')
+            self.assertFalse(os.path.exists(mark))
+            self.assertClean(d)
+
     CHARS = '一二三四五六七八九十百千萬億兆京垓秭穰溝'
 
     def table(self, selkey, patch=None, phrase=True):
