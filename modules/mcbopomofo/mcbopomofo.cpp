@@ -192,9 +192,17 @@ static void show_candidates()
     return;
   }
 
+  // the selection window marks tsin's menu index, which the highlight borrows
+  TSIN_ST *tss = gmf.mf_tss;
+  int sel_pho = tss->sel_pho, menu_idx = tss->pho_menu_idx;
+  int highlight = mcb_candidate_highlight(core);
+  tss->sel_pho = highlight >= 0 && highlight < n;
+  tss->pho_menu_idx = highlight;
   int i;
   for (i = 0; i < n; i++)
     gmf.mf_set_sele_text(i, (char *)mcb_candidate(core, i), -1);
+  tss->sel_pho = sel_pho;
+  tss->pho_menu_idx = menu_idx;
   if (mcb_has_prev_page(core))
     gmf.mf_disp_arrow_up();
   if (mcb_has_next_page(core))

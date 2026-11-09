@@ -134,6 +134,27 @@ class Typing(GcinTest):
         self.assertEqual(self.mcbopomofo([self.GONG, DOWN, ' ', PAGE_UP, '2', ENTER]), second)
         # Esc leaves the candidates as they were
         self.assertEqual(self.mcbopomofo([self.GONG, DOWN, ESC, ENTER]), first)
+        # Right (0xff53) moves the highlight, Enter takes the highlighted one and Enter commits
+        self.assertEqual(self.mcbopomofo([self.GONG, DOWN, 0xff53, ENTER, ENTER]), second)
+
+    def test_mcbopomofo_no_private_use_candidates(self):
+        # data.txt has the Apple logo, U+F8FF, for ㄆㄧㄥˊ-ㄍㄨㄛˇ; no font has it
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/mcbopomofo-module.so'):
+            self.skipTest('built without GCIN_USE_MCBOPOMOFO')
+        with Daemon(conf={'__mcbopomofo': '1'}) as d:
+            c = Client(d)
+            c.switch(';')
+            seen = set()
+            for page in range(3):
+                for k in '123456789':
+                    c.type('qu/6eji3')
+                    c.key(DOWN)
+                    for _ in range(page):
+                        c.key(PAGE_DOWN)
+                    seen.add(c.type(k) + c.key(ENTER) + c.key(ESC) + c.key(ENTER))
+            self.assertIn('蘋果', seen)
+            self.assertFalse([t for t in seen if '\uf8ff' in t], seen)
+            self.assertClean(d)
 
     def test_mcbopomofo_backspace_deletes_then_passes(self):
         self.assertEqual(self.mcbopomofo([self.GONG, self.CHENG, BACKSPACE, ENTER]), self.mcbopomofo([self.GONG, ENTER]))

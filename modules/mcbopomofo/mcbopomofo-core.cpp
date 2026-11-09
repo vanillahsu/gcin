@@ -9,7 +9,9 @@
 
 #include "mcbopomofo-core.h"
 
+#include <cstdint>
 #include <exception>
+#include <typeinfo>
 #include <memory>
 #include <string>
 
@@ -90,6 +92,24 @@ bool is_unsupported(InputState *s) {
 
 }  // namespace
 
+// characters of the private use areas, which the fonts do not have, as the
+// Apple logo data.txt gives for ㄆㄧㄥˊ-ㄍㄨㄛˇ
+static bool has_private_use(const std::string &s) {
+  for (size_t i = 0; i < s.size();) {
+    unsigned char b = s[i];
+    size_t n = b < 0x80 ? 1 : b < 0xe0 ? 2 : b < 0xf0 ? 3 : 4;
+    if (i + n > s.size())
+      break;
+    uint32_t c = n == 1 ? b : b & (0x7f >> n);
+    for (size_t k = 1; k < n; k++)
+      c = (c << 6) | (s[i + k] & 0x3f);
+    if ((c >= 0xe000 && c <= 0xf8ff) || c >= 0xf0000)
+      return true;
+    i += n;
+  }
+  return false;
+}
+
 struct McbCore {
   std::shared_ptr<LanguageModelLoader> loader;
   std::shared_ptr<KeyHandler> handler;
@@ -141,7 +161,16 @@ struct McbCore {
     if (auto *c = dynamic_cast<InputStates::ChoosingCandidate *>(next.get())) {
       page = 0;
       highlight = 0;
-      (void)c;
+      // the punctuation lists are left as they are
+      if (typeid(*c) == typeid(InputStates::ChoosingCandidate)) {
+        std::vector<InputStates::ChoosingCandidate::Candidate> shown;
+        for (const auto &cand : c->candidates)
+          if (!has_private_use(cand.value))
+            shown.push_back(cand);
+        if (shown.size() != c->candidates.size())
+          next = std::make_unique<InputStates::ChoosingCandidate>(c->composingBuffer, c->cursorIndex,
+                                                                   c->originalCursor, std::move(shown));
+      }
     }
     state = std::move(next);
   }
