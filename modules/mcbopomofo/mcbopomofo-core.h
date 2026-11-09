@@ -41,6 +41,32 @@ void mcb_set_layout(McbCore *core, const char *gcin_kbm_name);
 // the keys that pick the candidates of a page, which has as many
 void mcb_set_selection_keys(McbCore *core, const char *keys);
 
+// what gcin-tools' window sets; McBopomofo's defaults are all 0 but the first
+typedef struct {
+  int choose_candidate_using_space;   // Space opens the candidates, Shift-Space types a space
+  int select_phrase_after_cursor;     // the candidates replace the phrase after the cursor
+  int move_cursor_after_selection;    // and the cursor goes after it
+  int esc_clears_buffer;
+  int keep_invalid_syllable;          // a reading that is no syllable stays, to be mended
+  int put_lowercase_to_buffer;        // Shift with a letter puts it in lowercase in the buffer
+  int half_width_punctuation;
+  int repeated_punctuation_selects;   // the punctuation key again picks the next candidate
+  int ctrl_enter;                     // what Ctrl-Enter commits; MCB_CTRL_ENTER_*
+} McbOptions;
+
+enum {
+  MCB_CTRL_ENTER_DISABLED,
+  MCB_CTRL_ENTER_BPMF_READING,
+  MCB_CTRL_ENTER_HTML_RUBY,
+  MCB_CTRL_ENTER_HANYU_PINYIN,
+  MCB_CTRL_ENTER_BRAILLE_UNICODE,
+  MCB_CTRL_ENTER_BRAILLE_ASCII,
+  MCB_CTRL_ENTER_N,
+};
+
+void mcb_default_options(McbOptions *options);
+void mcb_set_options(McbCore *core, const McbOptions *options);
+
 // 1 if the key was used
 int mcb_key(McbCore *core, int name, int ascii, int shift, int ctrl, int numpad);
 

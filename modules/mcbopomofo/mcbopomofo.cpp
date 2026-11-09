@@ -6,6 +6,7 @@
 // It is compiled as C, as gcin's other modules are, and uses only what gcin
 // passes in GCIN_module_main_functions, so that gcin-tools can load it too.
 
+#include <sys/stat.h>
 #include <X11/keysym.h>
 
 #include "gcin.h"
@@ -16,6 +17,7 @@
 #include "gcin-module.h"
 #include "gcin-module-cb.h"
 #include "mcbopomofo-core.h"
+#include "mcbopomofo-conf.h"
 
 static GCIN_module_main_functions gmf;
 static McbCore *core;
@@ -45,10 +47,26 @@ static void next_page()
   show_state();
 }
 
-// "zo 123456789 1 1": gcin's phonetic keyboard and its selection keys
+// when the settings in use were written
+static time_t conf_mtime, kbm_mtime;
+
+static time_t mtime(const char *path)
+{
+  struct stat st;
+  return stat(path, &st) ? 0 : st.st_mtime;
+}
+
+static char *kbm_path()
+{
+  return g_build_filename(getenv("HOME") ? getenv("HOME") : "", ".gcin", "config", PHONETIC_KEYBOARD, NULL);
+}
+
+// "zo 123456789 1 1": gcin's phonetic keyboard and its selection keys, and
+// what gcin-tools' window sets
 static void load_settings()
 {
-  char *path = g_build_filename(getenv("HOME") ? getenv("HOME") : "", ".gcin", "config", PHONETIC_KEYBOARD, NULL);
+  char *path = kbm_path();
+  kbm_mtime = mtime(path);
   char kbm[32] = "zo", keys[32] = "123456789";
   FILE *fp = fopen(path, "r");
   if (fp) {
@@ -60,6 +78,24 @@ static void load_settings()
   g_free(path);
   mcb_set_layout(core, kbm);
   mcb_set_selection_keys(core, keys);
+
+  McbOptions options;
+  char *conf = mcbopomofo_conf_path();
+  conf_mtime = mtime(conf);
+  g_free(conf);
+  mcbopomofo_conf_load(&options);
+  mcb_set_options(core, &options);
+}
+
+// A stat or two a key, between compositions, for what gcin-tools has changed
+static void reload_settings_if_changed()
+{
+  char *conf = mcbopomofo_conf_path(), *kbm = kbm_path();
+  gboolean changed = mtime(conf) != conf_mtime || mtime(kbm) != kbm_mtime;
+  g_free(conf);
+  g_free(kbm);
+  if (changed)
+    load_settings();
 }
 
 static gboolean core_init()
@@ -264,8 +300,10 @@ gboolean module_feedkey(int kv, int kvstate)
     name = MCB_KEY_OTHER;
   }
 
-  if (mcb_is_empty(core))
+  if (mcb_is_empty(core)) {
+    reload_settings_if_changed();
     mcb_reload_user_phrases(core);
+  }
 
   // a printable key comes as its character; Shift only matters for the others
   int shift = (kvstate & ShiftMask) && !(name == MCB_KEY_ASCII && ascii > 32 && ascii < 127);

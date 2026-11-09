@@ -348,6 +348,33 @@ void mcb_set_selection_keys(McbCore *core, const char *keys) {
   core->selection_keys = keys && *keys ? keys : "123456789";
 }
 
+void mcb_default_options(McbOptions *o) {
+  *o = McbOptions();
+  o->choose_candidate_using_space = 1;
+}
+
+void mcb_set_options(McbCore *core, const McbOptions *o) {
+  static const KeyHandlerCtrlEnter ctrl_enter[MCB_CTRL_ENTER_N] = {
+    KeyHandlerCtrlEnter::Disabled,
+    KeyHandlerCtrlEnter::OutputBpmfReadings,
+    KeyHandlerCtrlEnter::OutputHTMLRubyText,
+    KeyHandlerCtrlEnter::OutputHanyuPinyin,
+    KeyHandlerCtrlEnter::OutputTaiwanBrailleUnicode,
+    KeyHandlerCtrlEnter::OutputTaiwanBrailleAscii,
+  };
+  KeyHandler *h = core->handler.get();
+  h->setChooseCandidateUsingSpace(o->choose_candidate_using_space);
+  h->setSelectPhraseAfterCursorAsCandidate(o->select_phrase_after_cursor);
+  h->setMoveCursorAfterSelection(o->move_cursor_after_selection);
+  h->setEscKeyClearsEntireComposingBuffer(o->esc_clears_buffer);
+  h->setKeepInvalidSyllableForFurtherInput(o->keep_invalid_syllable);
+  h->setPutLowercaseLettersToComposingBuffer(o->put_lowercase_to_buffer);
+  h->setHalfWidthPunctuationEnabled(o->half_width_punctuation);
+  h->setRepeatedPunctuationToSelectCandidateEnabled(o->repeated_punctuation_selects);
+  int c = o->ctrl_enter;
+  h->setCtrlEnterKeyBehavior(ctrl_enter[c >= 0 && c < MCB_CTRL_ENTER_N ? c : 0]);
+}
+
 int mcb_key(McbCore *core, int name, int ascii, int shift, int ctrl, int numpad) {
   GUARD(core, 1, {
     Key key = make_key(name, ascii, shift, ctrl, numpad);

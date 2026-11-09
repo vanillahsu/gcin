@@ -386,8 +386,10 @@ if(GCIN_USE_MCBOPOMOFO)
   target_compile_options(mcbopomofo-engine PRIVATE -w)
   target_link_libraries(mcbopomofo-engine PUBLIC PkgConfig::MCB_DEPS)
 
-  add_library(mcbopomofo-module MODULE modules/mcbopomofo/mcbopomofo.cpp)
-  gcin_c_sources(modules/mcbopomofo/mcbopomofo.cpp)
+  set(MCB_MODULE_SOURCES modules/mcbopomofo/mcbopomofo.cpp modules/mcbopomofo/mcbopomofo-conf.cpp
+    modules/mcbopomofo/gcin-setup-mcbopomofo.cpp)
+  add_library(mcbopomofo-module MODULE ${MCB_MODULE_SOURCES})
+  gcin_c_sources(${MCB_MODULE_SOURCES})
   set_target_properties(mcbopomofo-module PROPERTIES
     PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/modules LINKER_LANGUAGE CXX)
   target_compile_definitions(mcbopomofo-module PRIVATE

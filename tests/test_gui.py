@@ -161,35 +161,52 @@ class Spawn(GcinTest):
                                                             capture_output=True).returncode == 0), prog)
         self.assertIsNone(sanitizer_report(out), out[-3000:])
 
-    def test_guanyinma_setup_window(self):
-        # gcin-tools has a button for 好打注音's window, which writes back what it showed
-        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/guanyinma-module.so'):
-            self.skipTest('built without GCIN_USE_GUANYINMA')
+    def setup_window(self, module, cname, conf_name, conf_text, source):
+        """Opens a module's window in gcin-tools and clicks OK; what it wrote back."""
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/%s-module.so' % module):
+            self.skipTest('built without ' + module)
         self.needs('gdb')
         os.makedirs(self.home + '/.gcin/config')
         with open(ASAN_PREFIX + '/share/gcin/table/gtab.list', encoding='utf8') as f:
-            gtab_list = f.read().replace('!好打注音', '好打注音')
+            gtab_list = f.read().replace('!' + cname, cname)
         with open(self.home + '/.gcin/gtab.list', 'w', encoding='utf8') as f:
             f.write(gtab_list)
-        conf = self.home + '/.gcin/config/guanyinma.json'
+        conf = self.home + '/.gcin/config/' + conf_name
         with open(conf, 'w') as f:
-            f.write('{"method": "traditional", "learning": false, "max_completed_syllables": 15}')
+            f.write(conf_text)
         env = dict(os.environ, HOME=self.home, DISPLAY=DISPLAY, NO_AT_BRIDGE='1', LC_ALL='zh_TW.UTF-8',
                    GCIN_IM_CLIENT_NO_AUTO_EXEC='1', LD_LIBRARY_PATH=ASAN_PREFIX + '/lib/gcin', **SAN_OPTIONS)
         cmd = ['gdb', '-q', '-batch', '-ex', 'set breakpoint pending on', '-ex', 'break gtk_main', '-ex', 'run',
                '-ex', 'call (void)module_setup_window_create()',
-               '-ex', "call (void)'gcin-setup-guanyinma.cpp'::cb_ok(0, 0)",
+               '-ex', "call (void)'%s'::cb_ok(0, 0)" % source,
                '--args', ASAN_BUILD + '/gcin-tools']
         with open(self.top + '/gdb.log', 'w') as f:
             subprocess.run(cmd, cwd=self.home, env=env, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=180)
         with open(self.top + '/gdb.log', errors='replace') as f:
             out = f.read()
+        self.assertIsNone(sanitizer_report(out), out[-3000:])
         with open(conf) as f:
-            saved = json.load(f)
+            return json.load(f), out[-3000:]
+
+    def test_guanyinma_setup_window(self):
+        # gcin-tools has a button for 好打注音's window, which writes back what it showed
+        saved, out = self.setup_window('guanyinma', '好打注音', 'guanyinma.json',
+                                       '{"method": "traditional", "learning": false, "max_completed_syllables": 15}',
+                                       'gcin-setup-guanyinma.cpp')
         self.assertEqual(saved, {'method': 'traditional', 'learning': False, 'space_opens_candidates': True,
                                  'candidate_cursor_at_end': False, 'selection_returns_to_end': False,
-                                 'clear_composing_with_escape': False, 'max_completed_syllables': 15}, out[-3000:])
-        self.assertIsNone(sanitizer_report(out), out[-3000:])
+                                 'clear_composing_with_escape': False, 'max_completed_syllables': 15}, out)
+
+    def test_mcbopomofo_setup_window(self):
+        saved, out = self.setup_window('mcbopomofo', '小麥注音', 'mcbopomofo.json',
+                                       '{"choose_candidate_using_space": false, "half_width_punctuation": true,'
+                                       ' "ctrl_enter": "hanyu_pinyin"}',
+                                       'gcin-setup-mcbopomofo.cpp')
+        self.assertEqual(saved, {'choose_candidate_using_space': False, 'select_phrase_after_cursor': False,
+                                 'move_cursor_after_selection': False, 'esc_clears_buffer': False,
+                                 'keep_invalid_syllable': False, 'put_lowercase_to_buffer': False,
+                                 'half_width_punctuation': True, 'repeated_punctuation_selects': False,
+                                 'ctrl_enter': 'hanyu_pinyin'}, out)
 
     def test_anthy_dictionary_tool(self):
         if 'anthy' not in [c[0] for c in IM_CASES]:

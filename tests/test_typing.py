@@ -1,4 +1,6 @@
 """Text that must come out right, through the client protocol."""
+import json
+
 from harness import *
 
 DOWN, PAGE_UP, PAGE_DOWN, BACKSPACE = 0xff54, 0xff55, 0xff56, 0xff08
@@ -147,6 +149,30 @@ class Typing(GcinTest):
             c.switch(';')
             self.assertEqual(c.type(self.GONG + self.CHENG), '')
             self.assertEqual(c.key(ord('6'), CTRL | ALT), '工程')
+            self.assertClean(d)
+
+    def test_mcbopomofo_settings(self):
+        # what gcin-tools' window writes
+        conf = lambda **kw: {'mcbopomofo.json': json.dumps(kw)}
+        self.assertEqual(self.mcbopomofo([self.GONG, (ENTER, CTRL)], conf(ctrl_enter='bpmf_reading')), 'ㄍㄨㄥ')
+        self.assertEqual(self.mcbopomofo([self.GONG, self.CHENG, ESC, ENTER], conf(esc_clears_buffer=True)), '')
+        self.assertEqual(self.mcbopomofo(['<', ENTER]), '，')
+        self.assertEqual(self.mcbopomofo(['<', ENTER], conf(half_width_punctuation=True)), ',')
+
+    def test_mcbopomofo_settings_are_read_again(self):
+        # what gcin-tools saves takes effect at the next composition
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/mcbopomofo-module.so'):
+            self.skipTest('built without GCIN_USE_MCBOPOMOFO')
+        with Daemon(conf={'__mcbopomofo': '1'}) as d:
+            c = Client(d)
+            c.switch(';')
+            self.assertEqual(c.type('<') + c.key(ENTER), '，')
+            path = d.home + '/.gcin/config/mcbopomofo.json'
+            with open(path, 'w') as f:
+                f.write('{"half_width_punctuation": true}')
+            t = time.time() + 1
+            os.utime(path, (t, t))
+            self.assertEqual(c.type('<') + c.key(ENTER), ',')
             self.assertClean(d)
 
     def guanyinma(self, steps, conf=None):
