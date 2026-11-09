@@ -18,6 +18,10 @@ MCB=()
 if [ -f /opt/fcitx5-mcbopomofo/src/KeyHandler.cpp ]; then
   MCB=(-DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/opt/fcitx5-mcbopomofo)
 fi
+# and Guanyinma, whose crates the image has fetched
+if [ -f /opt/keykey/Source/Guanyinma/Cargo.toml ]; then
+  MCB+=(-DGCIN_USE_GUANYINMA=ON -DGCIN_GUANYINMA_SOURCE=/opt/keykey "-DGCIN_CARGO_ARGS=--locked;--offline")
+fi
 
 echo "== sanitizer build"
 cmake -S "$SRC" -B "$DIR/asan" ${MCB[@]+"${MCB[@]}"} -DCMAKE_BUILD_TYPE=None -DGCIN_HARDENING=OFF -DGCIN_USE_QT5=OFF -DGCIN_USE_QT6=OFF \

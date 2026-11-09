@@ -149,6 +149,76 @@ class Typing(GcinTest):
             self.assertEqual(c.key(ord('6'), CTRL | ALT), '工程')
             self.assertClean(d)
 
+    def guanyinma(self, steps, conf=None):
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/guanyinma-module.so'):
+            self.skipTest('built without GCIN_USE_GUANYINMA')
+        with Daemon(conf=dict(conf or {}, __guanyinma='1')) as d:
+            c = Client(d)
+            c.switch("'")
+            self.assertIn('guanyinma-module', open('/proc/%d/maps' % d.p.pid).read(), 'Guanyinma was not loaded')
+            out = ''
+            for st in steps:
+                if isinstance(st, str):
+                    out += c.type(st)
+                elif isinstance(st, tuple):
+                    out += c.key(*st)
+                else:
+                    out += c.key(st)
+            self.assertClean(d)
+            return out
+
+    def test_guanyinma_phrase(self):
+        self.assertEqual(self.guanyinma([self.GONG, self.CHENG, ENTER]), '工程')
+
+    def test_guanyinma_sentence(self):
+        self.assertEqual(self.guanyinma([self.JIN, 'wu0 wu0 fu4cp3cl3', ENTER]), '今天天氣很好')
+
+    def test_guanyinma_hsu(self):
+        # 許氏: ㄍㄨㄥ is gxl and a space, ㄔㄥˊ is vld
+        self.assertEqual(self.guanyinma(['gxl vld', ENTER], {'phonetic-keyboard2': 'hsu asdfghjkl 1 1'}), '工程')
+
+    def test_guanyinma_candidates(self):
+        # Space after a whole reading shows the candidates; a selection key picks one
+        first = self.guanyinma([self.GONG, ' ', '1', ENTER])
+        self.assertEqual(len(first), 1, first)
+        second = self.guanyinma([self.GONG, ' ', '2', ENTER])
+        self.assertEqual(len(second), 1, second)
+        self.assertNotEqual(second, first)
+        # the next page, then back to the first
+        self.assertEqual(self.guanyinma([self.GONG, ' ', PAGE_DOWN, PAGE_UP, '2', ENTER]), second)
+
+    def test_guanyinma_backspace_deletes_then_passes(self):
+        # a whole reading at a time
+        self.assertEqual(self.guanyinma([self.GONG, self.CHENG, BACKSPACE, ENTER]), self.guanyinma([self.GONG, ENTER]))
+        # with nothing being composed, the keys go to the application
+        self.assertEqual(self.guanyinma([BACKSPACE, ENTER, 'a']), '')
+
+    def test_guanyinma_commits_on_switch(self):
+        # leaving the input method commits what is being composed
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/guanyinma-module.so'):
+            self.skipTest('built without GCIN_USE_GUANYINMA')
+        with Daemon(conf={'__guanyinma': '1'}) as d:
+            c = Client(d)
+            c.switch("'")
+            self.assertEqual(c.type(self.GONG + self.CHENG), '')
+            self.assertEqual(c.key(ord('6'), CTRL | ALT), '工程')
+            self.assertClean(d)
+
+    def test_guanyinma_learns_into_the_home(self):
+        # what it learns is kept in ~/.gcin/guanyinma, and the model is left as it was
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/guanyinma-module.so'):
+            self.skipTest('built without GCIN_USE_GUANYINMA')
+        model = ASAN_PREFIX + '/share/gcin/guanyinma/KeyKey.db'
+        before = os.stat(model).st_mtime
+        with Daemon(conf={'__guanyinma': '1'}) as d:
+            c = Client(d)
+            c.switch("'")
+            self.assertEqual(c.type(self.GONG + ' 2'), '')
+            c.key(ENTER)
+            self.assertTrue(os.path.exists(d.home + '/.gcin/guanyinma/guanyinma-user.db'))
+            self.assertClean(d)
+        self.assertEqual(os.stat(model).st_mtime, before)
+
     CHARS = '一二三四五六七八九十百千萬億兆京垓秭穰溝'
 
     def table(self, selkey, patch=None, phrase=True):

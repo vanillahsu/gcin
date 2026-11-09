@@ -66,6 +66,12 @@ if os.path.exists(ASAN_PREFIX + '/lib/gcin/mcbopomofo-module.so'):
         ('mcbopomofo', ';', {'__mcbopomofo': '1'}),
         ('mcbopomofo hsu', ';', {'__mcbopomofo': '1', 'phonetic-keyboard2': 'hsu asdfghjkl 1 1'}),
     ]
+# only when built with GCIN_USE_GUANYINMA
+if os.path.exists(ASAN_PREFIX + '/lib/gcin/guanyinma-module.so'):
+    IM_CASES += [
+        ('guanyinma', "'", {'__guanyinma': '1'}),
+        ('guanyinma hsu', "'", {'__guanyinma': '1', 'phonetic-keyboard2': 'hsu asdfghjkl 1 1'}),
+    ]
 
 
 def scaled(n):
@@ -128,6 +134,8 @@ class Daemon:
             self.gtab_list = (self.gtab_list or open(table, encoding='utf8').read()).replace('!新酷音', '新酷音')
         if conf.pop('__mcbopomofo', None):
             self.gtab_list = (self.gtab_list or open(table, encoding='utf8').read()).replace('!小麥注音', '小麥注音')
+        if conf.pop('__guanyinma', None):
+            self.gtab_list = (self.gtab_list or open(table, encoding='utf8').read()).replace('!好打注音', '好打注音')
         if self.gtab_list is not None:
             with open(self.home + '/.gcin/gtab.list', 'w', encoding='utf8') as f:
                 f.write(self.gtab_list)

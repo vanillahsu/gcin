@@ -8,6 +8,9 @@
 #
 # McBopomofo needs fcitx5-mcbopomofo's source tree, so it is off unless asked for:
 #   -DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/path/to/fcitx5-mcbopomofo
+# 好打注音 (Guanyinma) needs chichi77 KeyKey's source tree and cargo, so it is too:
+#   -DGCIN_USE_GUANYINMA=ON -DGCIN_GUANYINMA_SOURCE=/path/to/KeyKey
+# GCIN_CARGO_ARGS passes cargo more arguments, such as --offline.
 
 # 3.20: the LANGUAGE property makes the compiler treat a .cpp file as C (CMP0119)
 cmake_minimum_required(VERSION 3.20)
@@ -32,6 +35,7 @@ option(GCIN_USE_GCB "gcb, the copy-paste buffer" ON)
 option(GCIN_USE_ANTHY "Anthy input method, if found" ON)
 option(GCIN_USE_CHEWING "Chewing input method, if libchewing is found" ON)
 option(GCIN_USE_MCBOPOMOFO "McBopomofo input method, from GCIN_MCBOPOMOFO_SOURCE" OFF)
+option(GCIN_USE_GUANYINMA "Guanyinma (好打注音), from GCIN_GUANYINMA_SOURCE" OFF)
 option(GCIN_USE_INDICATOR "App indicator tray, if found" ON)
 option(GCIN_USE_GTK2_IM "GTK+ 2 immodule, if found" ON)
 option(GCIN_USE_GTK3_IM "GTK+ 3 immodule, if found" ON)
@@ -44,6 +48,8 @@ option(GCIN_HARDENING "Stack protector, FORTIFY_SOURCE, RELRO and PIE" ON)
 
 set(GCIN_LIB_DIR "${CMAKE_INSTALL_FULL_LIBDIR}/gcin" CACHE PATH "Runtime directory of gcin's shared libraries")
 set(GCIN_MCBOPOMOFO_SOURCE "" CACHE PATH "fcitx5-mcbopomofo source tree, for GCIN_USE_MCBOPOMOFO")
+set(GCIN_GUANYINMA_SOURCE "" CACHE PATH "chichi77 KeyKey source tree, for GCIN_USE_GUANYINMA")
+set(GCIN_CARGO_ARGS "--locked" CACHE STRING "More arguments of cargo build, for GCIN_USE_GUANYINMA")
 set(GCIN_GTK2_IM_DIR "${CMAKE_INSTALL_FULL_LIBDIR}/gtk-2.0/immodules" CACHE PATH "Install directory of the GTK+ 2 immodule")
 set(GCIN_GTK3_IM_DIR "${CMAKE_INSTALL_FULL_LIBDIR}/gtk-3.0/immodules" CACHE PATH "Install directory of the GTK+ 3 immodule")
 
@@ -402,6 +408,64 @@ if(GCIN_USE_MCBOPOMOFO)
   set(GCIN_HAVE_MCBOPOMOFO ON)
 endif()
 
+# 好打注音 is Guanyinma's, the Rust input core of chichi77 KeyKey (琦琦輸入法).
+# Cargo builds it from KeyKey's source tree into a static library, and its model,
+# KeyKey.db, is installed from there. Asked for, it must build.
+set(GCIN_HAVE_GUANYINMA OFF)
+if(NOT GCIN_USE_GUANYINMA AND GCIN_GUANYINMA_SOURCE)
+  message(WARNING "GCIN_GUANYINMA_SOURCE is set but GCIN_USE_GUANYINMA is OFF; Guanyinma is not built")
+endif()
+if(GCIN_USE_GUANYINMA)
+  set(GY "${GCIN_GUANYINMA_SOURCE}")
+  if(NOT GY)
+    message(FATAL_ERROR "GCIN_USE_GUANYINMA needs GCIN_GUANYINMA_SOURCE, a chichi77 KeyKey source tree")
+  endif()
+  set(GY_CORE "${GY}/Source/Guanyinma")
+  set(GY_MODEL "${GY}/Source/Distributions/Takao/CookedDatabase/KeyKey.db")
+  if(NOT EXISTS "${GY_CORE}/Cargo.toml" OR NOT EXISTS "${GY_CORE}/include/guanyinma.h" OR NOT EXISTS "${GY_MODEL}")
+    message(FATAL_ERROR "GCIN_GUANYINMA_SOURCE=${GY} is not a chichi77 KeyKey source tree with Guanyinma")
+  endif()
+  find_program(GCIN_CARGO cargo)
+  if(NOT GCIN_CARGO)
+    message(FATAL_ERROR "GCIN_USE_GUANYINMA needs cargo, Rust's build tool")
+  endif()
+  pkg_check_modules(GY_DEPS REQUIRED IMPORTED_TARGET sqlite3 json-c)
+  find_package(Threads REQUIRED)
+
+  # cargo runs in the build directory, so that rustup does not install the
+  # toolchain KeyKey's rust-toolchain.toml names; any Rust of rust-version will do
+  set(GY_TARGET "${CMAKE_BINARY_DIR}/guanyinma")
+  set(GY_LIB "${GY_TARGET}/release/${CMAKE_STATIC_LIBRARY_PREFIX}guanyinma${CMAKE_STATIC_LIBRARY_SUFFIX}")
+  file(GLOB GY_SOURCES CONFIGURE_DEPENDS "${GY_CORE}/src/*.rs" "${GY}/Source/Shared/Cangjie*.h")
+  add_custom_command(OUTPUT "${GY_LIB}"
+    COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${GY_TARGET}
+      ${GCIN_CARGO} build --release ${GCIN_CARGO_ARGS} --manifest-path "${GY_CORE}/Cargo.toml"
+    DEPENDS ${GY_SOURCES} "${GY_CORE}/Cargo.toml" "${GY_CORE}/Cargo.lock" "${GY_CORE}/build.rs"
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+    COMMENT "Building Guanyinma with cargo" USES_TERMINAL VERBATIM)
+  add_custom_target(guanyinma-core DEPENDS "${GY_LIB}")
+
+  gcin_module(guanyinma-module modules/guanyinma.cpp)
+  add_dependencies(guanyinma-module guanyinma-core)
+  target_include_directories(guanyinma-module PRIVATE "${GY_CORE}/include")
+  target_compile_definitions(guanyinma-module PRIVATE GCIN_GUANYINMA_DATA_DIR="${GCIN_DATA_DIR}/guanyinma")
+  target_link_libraries(guanyinma-module PRIVATE "${GY_LIB}" PkgConfig::GY_DEPS Threads::Threads ${CMAKE_DL_LIBS} m)
+  # nothing of Rust's is exported from the module
+  include(CheckLinkerFlag)
+  check_linker_flag(C "-Wl,--exclude-libs,ALL" GCIN_LINKER_EXCLUDE_LIBS)
+  if(GCIN_LINKER_EXCLUDE_LIBS)
+    target_link_options(guanyinma-module PRIVATE "-Wl,--exclude-libs,ALL")
+  endif()
+
+  install(FILES "${GY_MODEL}" DESTINATION ${CMAKE_INSTALL_DATADIR}/gcin/guanyinma)
+  install(FILES modules/guanyinma.png DESTINATION ${GCIN_ICON_DIR})
+  # the notices its binary distribution must carry
+  install(FILES "${GY}/LICENSING.md" "${GY}/LICENSE.txt" DESTINATION ${GCIN_DOC_DIR}/guanyinma)
+  install(DIRECTORY "${GY_CORE}/LICENSES/" DESTINATION ${GCIN_DOC_DIR}/guanyinma/LICENSES)
+  install(FILES "${GY_CORE}/LICENSE.txt" RENAME LICENSE-Guanyinma.txt DESTINATION ${GCIN_DOC_DIR}/guanyinma)
+  set(GCIN_HAVE_GUANYINMA ON)
+endif()
+
 # ---- GTK immodules, one source tree built against each GTK
 function(gcin_gtk_im name gtk_target dest)
   add_library(${name} MODULE gtk-im/imgcin.c gtk-im/gtkimcontextgcin.c)
@@ -559,5 +623,5 @@ install(FILES ${GCIN_MANPAGES} DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
   PERMISSIONS OWNER_READ GROUP_READ WORLD_READ)
 
 message(STATUS "gcin ${GCIN_VERSION}: XIM=${GCIN_USE_XIM} tray=${GCIN_USE_TRAY} indicator=${GCIN_HAVE_INDICATOR} "
-  "anthy=${GCIN_HAVE_ANTHY} chewing=${GCIN_HAVE_CHEWING} mcbopomofo=${GCIN_HAVE_MCBOPOMOFO} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
+  "anthy=${GCIN_HAVE_ANTHY} chewing=${GCIN_HAVE_CHEWING} mcbopomofo=${GCIN_HAVE_MCBOPOMOFO} guanyinma=${GCIN_HAVE_GUANYINMA} gtk2-im=${GCIN_HAVE_GTK2_IM} gtk3-im=${GCIN_USE_GTK3_IM} gtk4-im=${GCIN_HAVE_GTK4_IM} "
   "qt5-im=${GCIN_HAVE_QT5_IM} qt6-im=${GCIN_HAVE_QT6_IM} i18n=${GCIN_HAVE_I18N}")

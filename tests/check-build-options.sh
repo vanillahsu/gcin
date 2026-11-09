@@ -32,7 +32,7 @@ for o in "" --use_xim=N --use_tray=N --use_gcb=N "--use_tray=N --use_gcb=N" --us
   { cd "$DIR/s" && ./configure --prefix=/usr $o && make -j"$JOBS"; } > "$DIR.log" 2>&1
   report "configure $o" $? "$DIR.log"
 done
-# McBopomofo is only built when asked for, and then must build; these only configure
+# McBopomofo and Guanyinma are only built when asked for, and then must build; these only configure
 expect() {
   rm -rf "$DIR/m"
   cmake -S "$SRC" -B "$DIR/m" "${@:3}" > "$DIR.log" 2>&1
@@ -53,6 +53,13 @@ expect works "GCIN_USE_MCBOPOMOFO is OFF" -DGCIN_MCBOPOMOFO_SOURCE=/nonexistent
 expect works "mcbopomofo=OFF" 
 if [ -f /opt/fcitx5-mcbopomofo/src/KeyHandler.cpp ]; then
   expect works "mcbopomofo=ON" -DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/opt/fcitx5-mcbopomofo
+fi
+expect fails "needs GCIN_GUANYINMA_SOURCE" -DGCIN_USE_GUANYINMA=ON
+expect fails "is not a chichi77 KeyKey source tree" -DGCIN_USE_GUANYINMA=ON -DGCIN_GUANYINMA_SOURCE=/nonexistent
+expect works "GCIN_USE_GUANYINMA is OFF" -DGCIN_GUANYINMA_SOURCE=/nonexistent
+expect works "guanyinma=OFF" 
+if [ -f /opt/keykey/Source/Guanyinma/Cargo.toml ]; then
+  expect works "guanyinma=ON" -DGCIN_USE_GUANYINMA=ON -DGCIN_GUANYINMA_SOURCE=/opt/keykey "-DGCIN_CARGO_ARGS=--locked;--offline"
 fi
 
 exit $FAILED
