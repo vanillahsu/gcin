@@ -3,8 +3,7 @@
 #
 # GTK immodules go to <libdir>/gtk-N.0/immodules unless overridden. GTK only loads
 # them from its own directory, so packagers usually set GCIN_GTK2_IM_DIR and
-# GCIN_GTK3_IM_DIR, and GCIN_GTK4_IM_DIR with a prefix other than /usr. The Qt3
-# and Qt4 immodules are only available from ./configure.
+# GCIN_GTK3_IM_DIR, and GCIN_GTK4_IM_DIR with a prefix other than /usr.
 #
 # McBopomofo needs fcitx5-mcbopomofo's source tree, so it is off unless asked for:
 #   -DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/path/to/fcitx5-mcbopomofo
@@ -74,7 +73,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
-# Debian's CMake defaults this to ON; keep the mode the Makefiles install with
+# Debian's CMake defaults this to ON; install shared libraries executable, as elsewhere
 set(CMAKE_INSTALL_SO_NO_EXE OFF)
 
 # The phrase tables store a negative length in a plain char.
