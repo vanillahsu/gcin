@@ -617,7 +617,7 @@ install(PROGRAMS
 file(GLOB ICON_FILES CONFIGURE_DEPENDS icons/*.png icons/30x30/*.png)
 install(FILES ${ICON_FILES} DESTINATION ${GCIN_ICON_DIR})
 install(FILES gcin.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/64x64/apps)
-install(FILES README.html Changelog.html DESTINATION ${GCIN_DOC_DIR})
+install(FILES README.md Changelog.html DESTINATION ${GCIN_DOC_DIR})
 install(FILES menu/gcin-tools.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 
 file(GLOB GCIN_MANPAGES man/*.1)

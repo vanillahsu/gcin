@@ -118,7 +118,7 @@ if [ $1 -eq 0 ]; then
 fi
 
 %files
-%doc AUTHORS COPYING Changelog.html README.html
+%doc AUTHORS COPYING Changelog.html README.md
 %config %{_sysconfdir}/X11/xinit/xinput.d/gcin.conf
 %{_bindir}/gcin*
 %{_bindir}/gtab*

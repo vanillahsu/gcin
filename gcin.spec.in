@@ -43,7 +43,7 @@ rm -rf $RPM_BUILD_ROOT
 
 %files
 %defattr(-,root,root,0755)
-%doc README.html Changelog.html AUTHORS
+%doc README.md Changelog.html AUTHORS
 %{_bindir}/*
 %{_datadir}/gcin/*
 %{_datadir}/icons/*

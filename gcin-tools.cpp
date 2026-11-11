@@ -371,11 +371,11 @@ int html_browser(char *fname);
 static void cb_help()
 {
 #if UNIX
-  html_browser(DOC_DIR"/README.html");
+  html_browser(DOC_DIR"/README.md");
 #else
   char fname[512];
   strcpy(fname, gcin_program_files_path);
-  strcat(fname, "\\README.html");
+  strcat(fname, "\\README.md");
   html_browser(fname);
 #endif
 }
