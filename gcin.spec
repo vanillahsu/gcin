@@ -1,153 +1,149 @@
 Name:           gcin
-Version:        2.9.3
-Release:        liu%{?dist}
+Version:        2.9.4
+Release:        1%{?dist}
 Summary:        Input method for Traditional Chinese
 
-Group:          System Environment/Libraries
-License:        LGPLv2
-URL:            http://cle.linux.org.tw/gcin/
-##Got a request to get new gcin source from the following link
-##original source url is not opening since last few months.
-Source0:        http://www.csie.nctu.edu.tw/~cp76/gcin/download/%{name}-%{version}.tar.xz
-#Source0:        %{name}-%{version}.tar.xz
-Source1:        gcin.conf
+License:        LGPL-2.1-only
+URL:            https://github.com/vanillahsu/gcin
+# git archive --prefix=gcin-2.9.4/ -o gcin-2.9.4.tar.gz HEAD
+Source0:        %{name}-%{version}.tar.gz
 
-BuildRequires:  qt-devel, gtk3-devel, gtk2-devel, desktop-file-utils
-BuildRequires:  libXtst-devel
-BuildRequires:  anthy-devel
-Requires:       im-chooser, imsettings, gcin-gtk2
-Requires(post): %{_sbindir}/alternatives
-Requires(preun): %{_sbindir}/alternatives
+BuildRequires:  cmake >= 3.20
+BuildRequires:  gcc
+BuildRequires:  gcc-c++
+BuildRequires:  gettext
+BuildRequires:  desktop-file-utils
+BuildRequires:  pkgconfig(gtk+-2.0)
+BuildRequires:  pkgconfig(gtk+-3.0)
+BuildRequires:  pkgconfig(gtk4)
+BuildRequires:  pkgconfig(x11)
+BuildRequires:  pkgconfig(xtst)
+BuildRequires:  pkgconfig(libcurl)
+BuildRequires:  pkgconfig(anthy-unicode)
+BuildRequires:  pkgconfig(chewing)
+BuildRequires:  qt5-qtbase-private-devel
+BuildRequires:  qt6-qtbase-private-devel
+Requires:       %{name}-im_client%{?_isa} = %{version}-%{release}
 
 %description
 Gcin is an input method for Traditional Chinese with a GTK user interface.
 
 %package im_client
-Summary: gcin im client library 
-Group:  Applications/System
-Requires: gtk2
-Requires: %{name} = %{version}-%{release}
+Summary:        gcin IM client library
 
 %description im_client
-gcin im client
+The library the gcin GTK and Qt input method modules talk to gcin with.
 
 %package gtk2
-Summary: Gtk2 support for gcin
-Group:  Applications/System
-Requires: gtk2 gcin-im_client
-Requires: %{name} = %{version}-%{release}
+Summary:        GTK 2 input method module for gcin
+Requires:       %{name}-im_client%{?_isa} = %{version}-%{release}
 
 %description gtk2
-gtk2 support for gcin.
+GTK 2 support for gcin.
 
 %package gtk3
-Summary: Gtk3 support for gcin
-Group:  Applications/System
-Requires: gtk3 gcin-im_client
-Requires: %{name} = %{version}-%{release}
+Summary:        GTK 3 input method module for gcin
+Requires:       %{name}-im_client%{?_isa} = %{version}-%{release}
 
 %description gtk3
-gtk3 support for gcin.
+GTK 3 support for gcin.
 
-%package qt4
-Summary: Qt support for gcin
-Group:   Applications/System
-Requires: qt4 gcin-im_client
-Requires: %{name} = %{version}-%{release}
+%package gtk4
+Summary:        GTK 4 input method module for gcin
+Requires:       %{name}-im_client%{?_isa} = %{version}-%{release}
 
-%description qt4
-qt4 support for gcin.
+%description gtk4
+GTK 4 support for gcin.
+
+%package qt5
+Summary:        Qt 5 input method module for gcin
+Requires:       %{name}-im_client%{?_isa} = %{version}-%{release}
+
+%description qt5
+Qt 5 support for gcin.
+
+%package qt6
+Summary:        Qt 6 input method module for gcin
+Requires:       %{name}-im_client%{?_isa} = %{version}-%{release}
+
+%description qt6
+Qt 6 support for gcin.
+
+%package anthy
+Summary:        Anthy (Japanese) module for gcin
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+
+%description anthy
+Japanese input in gcin with Anthy.
+
+%package chewing
+Summary:        Chewing module for gcin
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+
+%description chewing
+Chewing (新酷音) input in gcin with libchewing.
 
 %prep
-%setup -q
-sed -i.strip -e 's|install[ \t][ \t]*-s|install|' Makefile
+%autosetup
 
 %build
-%configure
-perl -pi -e "s/^(OPTFLAGS.*=)/\1 %{optflags} /" config.mak
-# fixme: explain how %%{?_smp_mflags} breaks build?
-make
+%cmake \
+  -DGCIN_DOC_VERSION_DIR=OFF \
+  -DGCIN_HARDENING=OFF \
+  -DGCIN_GTK2_IM_DIR=%{_libdir}/gtk-2.0/2.10.0/immodules \
+  -DGCIN_GTK3_IM_DIR=%{_libdir}/gtk-3.0/3.0.0/immodules
+%cmake_build
 
 %install
-make install DESTDIR=$RPM_BUILD_ROOT INSTALL="install -p"
-mkdir -p $RPM_BUILD_ROOT/%{_sysconfdir}/X11/xinit/xinput.d
-install -m 644 -p %{SOURCE1} $RPM_BUILD_ROOT/%{_sysconfdir}/X11/xinit/xinput.d/gcin.conf
-# devel files {
-rm -f $RPM_BUILD_ROOT/%{_includedir}/gcin-im-client.h
-rm -f $RPM_BUILD_ROOT/%{_libdir}/libgcin-im-client.so
-# }
-rm -f $RPM_BUILD_ROOT/%{_docdir}/gcin-%{version}/Changelog
-rm -f $RPM_BUILD_ROOT/%{_docdir}/gcin-%{version}/README
-desktop-file-install \
-  --delete-original \
-  --vendor fedora \
-  --dir ${RPM_BUILD_ROOT}/%{_datadir}/applications \
-  --add-category X-Fedora \
-  ${RPM_BUILD_ROOT}/%{_datadir}/applications/gcin-tools.desktop
-
-%post
-/sbin/ldconfig
-update-desktop-database %{_datadir}/applications >/dev/null 2>&1 || :
-%{_sbindir}/alternatives --install %{_sysconfdir}/X11/xinit/xinputrc xinputrc %{_sysconfdir}/X11/xinit/xinput.d/gcin.conf 40
-
-%post gtk2
-if [ $1 -eq 1 ] ; then
-    # For upgrades, the cache will be regenerated by the new package's %%postun
-    gtk-query-immodules-2.0-%{__isa_bits} > /etc/gtk-2.0/%{_arch}-redhat-linux-gnu/gtk.immodules || :
-fi
-
-%post gtk3
-if [ $1 -eq 1 ] ; then
-    # For upgrades, the cache will be regenerated by the new package's %%postun
-    gtk-query-immodules-3.0-%{__isa_bits} --update-cache &> /dev/null || :
-fi
-
-%postun
-/sbin/ldconfig
-update-desktop-database %{_datadir}/applications >/dev/null 2>&1 || :
-
-%postun gtk2
-gtk-query-immodules-2.0-%{__isa_bits} > /etc/gtk-2.0/%{_arch}-redhat-linux-gnu/gtk.immodules || :
-
-%postun gtk3
-gtk-query-immodules-3.0-%{__isa_bits} --update-cache &> /dev/null || :
-
-%preun
-if [ $1 -eq 0 ]; then
-    %{_sbindir}/alternatives --remove xinputrc %{_sysconfdir}/X11/xinit/xinput.d/gcin.conf >/dev/null 2>&1 || :
-fi
+%cmake_install
+# the header is for gcin-dev on Debian; nothing here builds against it
+rm -f %{buildroot}%{_includedir}/gcin-im-client.h
+rm -rf %{buildroot}%{_docdir}/gcin
+desktop-file-validate %{buildroot}%{_datadir}/applications/gcin-tools.desktop
 
 %files
-%doc AUTHORS COPYING Changelog.html README.md
-%config %{_sysconfdir}/X11/xinit/xinput.d/gcin.conf
-%{_bindir}/gcin*
-%{_bindir}/gtab*
-%{_bindir}/juyin-learn
-%{_bindir}/pho*
-%{_bindir}/sim2trad
-%{_bindir}/trad2sim
-%{_bindir}/ts*
-%{_bindir}/txt2gtab-phrase
-%{_datadir}/applications/fedora-gcin-tools.desktop
+%license COPYING
+%doc AUTHORS Changelog.html README.md
+%{_bindir}/*
+%{_datadir}/applications/gcin-tools.desktop
 %{_datadir}/gcin/
-%{_datadir}/icons/*
-%{_libdir}/gcin/*module.so
+%{_datadir}/icons/gcin/
+%{_datadir}/icons/hicolor/64x64/apps/gcin.png
+%{_mandir}/man1/*
+%dir %{_libdir}/gcin
 %{_libdir}/gcin/gcin*.so
+%{_libdir}/gcin/intcode-module.so
 
 %files im_client
-%{_libdir}/gcin/libgcin*.so*
+%dir %{_libdir}/gcin
+%{_libdir}/gcin/libgcin-im-client.so*
 
 %files gtk2
-%{_libdir}/gtk-2.0/immodules/im-gcin.so
+%{_libdir}/gtk-2.0/2.10.0/immodules/im-gcin.so
 
 %files gtk3
-%{_libdir}/gtk-3.0/immodules/im-gcin.so
+%{_libdir}/gtk-3.0/3.0.0/immodules/im-gcin.so
 
-%files qt4
-%{_libdir}/qt4/plugins/inputmethods/im-gcin.so
+%files gtk4
+%{_libdir}/gtk-4.0/4.0.0/immodules/libim-gcin.so
+
+%files qt5
+%{_qt5_plugindir}/platforminputcontexts/libgcinplatforminputcontextplugin.so
+
+%files qt6
+%{_qt6_plugindir}/platforminputcontexts/libgcinplatforminputcontextplugin.so
+
+%files anthy
+%{_libdir}/gcin/anthy-module.so
+
+%files chewing
+%{_libdir}/gcin/chewing-module.so
 
 %changelog
-* Tue Dec 12 2011 Edward Liu - 2.5.1
+* Thu Nov 12 2026 Vanilla Hsu <vanillahsu@gmail.com> - 2.9.4-1
+- Build with CMake; add the GTK 4, Qt 6 and Chewing packages; drop Qt 4
+
+* Mon Dec 12 2011 Edward Liu - 2.5.1
 * Tue Dec 06 2011 Adam Jackson <ajax@redhat.com> - 1.6.1-2
 - Rebuild for new libpng
 

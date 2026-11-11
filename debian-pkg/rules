@@ -4,36 +4,24 @@
 # Uncomment this to turn on verbose mode.
 # export DH_VERBOSE=1
 
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+include /usr/share/dpkg/architecture.mk
+
 GTK2VER = $(shell pkg-config --variable=gtk_binary_version gtk+-2.0)
 GTK3VER = $(shell pkg-config --variable=gtk_binary_version gtk+-3.0)
-
-export DEB_BUILD_MAINT_OPTIONS = hardening=+all
-DPKG_EXPORT_BUILDFLAGS = 1
-include /usr/share/dpkg/buildflags.mk
+LIBDIR = /usr/lib/$(DEB_HOST_MULTIARCH)
 
 %:
-	dh $@ 
+	dh $@ --buildsystem=cmake
 
+# dpkg-buildflags already adds the hardening flags.
 override_dh_auto_configure:
 	dh_auto_configure -- \
-		--gcinlibdir=/usr/lib/$(DEB_BUILD_MULTIARCH)/gcin --doc_version_dir=N
-
-override_dh_auto_clean:
-	make clean
- 
-override_dh_auto_install:
-	make install DESTDIR=$(CURDIR)/debian/tmp
-	# move libraries to the correspond gtk version
-	mkdir -p debian/tmp/usr/lib/$(DEB_BUILD_MULTIARCH)/gtk-2.0/$(GTK2VER)
-	mv debian/tmp/usr/lib/gtk-2.0/immodules debian/tmp/usr/lib/$(DEB_BUILD_MULTIARCH)/gtk-2.0/$(GTK2VER)/
-	mkdir -p debian/tmp/usr/lib/gtk-3.0/$(GTK3VER)
-	cp -a debian/tmp/usr/lib/gtk-3.0/immodules debian/tmp/usr/lib/gtk-3.0/$(GTK3VER)/
-	mkdir -p debian/tmp/usr/lib/$(DEB_BUILD_MULTIARCH)/gtk-3.0/$(GTK3VER)
-	mv debian/tmp/usr/lib/gtk-3.0/immodules debian/tmp/usr/lib/$(DEB_BUILD_MULTIARCH)/gtk-3.0/$(GTK3VER)/
-
-	if [ -d debian/tmp/usr/lib/gtk-4.0 ]; then \
-		mv debian/tmp/usr/lib/gtk-4.0 debian/tmp/usr/lib/$(DEB_BUILD_MULTIARCH)/; \
-	fi
+		-DGCIN_DOC_VERSION_DIR=OFF \
+		-DGCIN_HARDENING=OFF \
+		-DGCIN_LIB_DIR=$(LIBDIR)/gcin \
+		-DGCIN_GTK2_IM_DIR=$(LIBDIR)/gtk-2.0/$(GTK2VER)/immodules \
+		-DGCIN_GTK3_IM_DIR=$(LIBDIR)/gtk-3.0/$(GTK3VER)/immodules
 
 override_dh_installchangelogs:
 	dh_installchangelogs Changelog.html
