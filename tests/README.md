@@ -31,8 +31,7 @@ The easiest way to get the dependencies is the container, which has no network:
 | `test_apps` | real GTK, Qt and XIM applications typing through the modules |
 | `test_gui` | clicks on the daemon and tool windows; gcb copy and paste back |
 
-`tests/check-build-options.sh` builds every optional feature turned off, with both
-build systems.
+`tests/check-build-options.sh` builds every optional feature turned off.
 
 Two groups of tests only run when told they are safe:
 

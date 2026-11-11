@@ -8,7 +8,7 @@ GTK 2/3/4、Qt 5/6 的 input method module 或 XIM 連到 gcin。
 
 - GTK 4 與 Qt 6 的 input method module，並修正 Wayland、HiDPI 與密碼欄位的問題。
 - 新酷音（libchewing）、小麥注音（McBopomofo）與好打注音（Guanyinma）模組，各有自己的設定視窗。
-- CMake 建置，原本的 `./configure` 仍然可以用。
+- 改用 CMake 建置，拿掉原本的 `./configure`，以及 Qt 3、Qt 4 與 Windows 的建置。
 - 一套在 Xvfb 裡實際打字的測試，見 [tests/README.md](tests/README.md)。
 - 許多記憶體安全、卡住與當掉問題的修正。
 
@@ -32,7 +32,7 @@ GTK 2/3/4、Qt 5/6 的 input method module 或 XIM 連到 gcin。
 
 各發行版內附的是上游的 gcin，不含本文提到的新模組與修正。
 
-### 1.3. 從原始碼編譯（CMake）
+### 1.3. 從原始碼編譯
 
 需要 CMake 3.20 以上、pkg-config、GTK+ 3、libX11、libXtst 與 libcurl 的開發套件。
 GTK+ 2、GTK 4、Qt 5、Qt 6、Anthy、libchewing 與 App Indicator 有裝就會用。
@@ -79,19 +79,11 @@ $ cmake -S . -B build -DGCIN_USE_GUANYINMA=ON -DGCIN_GUANYINMA_SOURCE=/path/to/K
 
 `GCIN_CARGO_ARGS` 可以傳給 cargo 更多參數，例如 `--offline`。
 
-### 1.4. 從原始碼編譯（configure）
+### 1.4. 自己打包
 
-Qt 3 與 Qt 4 的 module 只有這種方式能編。
-
-```sh
-$ ./configure --prefix=/usr/local
-$ make
-# make install
-```
-
-`./configure --help` 會列出可以關掉的功能，例如 `--use_anthy=N`、`--use_qt6=N`。
-
-用 `/usr/local` 以外的 prefix 時，table 目錄是 `<prefix>/share/gcin/table`。
+- **Debian：** 把 `debian-pkg` 複製成 `debian`，再執行 `dpkg-buildpackage -b -us -uc`。
+- **RPM：** 用 `git archive --prefix=gcin-2.9.4/ -o gcin-2.9.4.tar.gz HEAD` 做出原始碼壓縮檔，放到
+  `~/rpmbuild/SOURCES`，再執行 `rpmbuild -bb gcin.spec`。
 
 ## 2. 讓應用程式使用 gcin
 
@@ -516,8 +508,6 @@ $ gdb $HOME/gcin-debug/bin/gcin
 ...在應用程式中打字，直到 gcin 當掉...
 (gdb) bt
 ```
-
-用 `./configure` 編譯的話，可以在原始碼目錄執行 `./tgdb`。
 
 ## 5. 注意事項
 

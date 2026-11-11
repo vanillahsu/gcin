@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds every optional feature turned off, with both build systems.
+# Builds every optional feature turned off.
 set -u
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 DIR=${GCIN_TEST_DIR:-/tmp/gcin-options}
@@ -24,14 +24,6 @@ for o in "" -DGCIN_USE_XIM=OFF -DGCIN_USE_TRAY=OFF -DGCIN_USE_GCB=OFF "-DGCIN_US
   report "cmake $o" $? "$DIR.log"
 done
 
-for o in "" --use_xim=N --use_tray=N --use_gcb=N "--use_tray=N --use_gcb=N" --use_i18n=Y --use_anthy=N --use_chewing=N --use_qt5=N \
-    --use_qt6=N --use_gtk3=N --use_gtk4=N --use_uigtk3=N --use_hardening=N; do
-  rm -rf "$DIR/s"
-  mkdir -p "$DIR"
-  cp -a "$SRC" "$DIR/s"
-  { cd "$DIR/s" && ./configure --prefix=/usr $o && make -j"$JOBS"; } > "$DIR.log" 2>&1
-  report "configure $o" $? "$DIR.log"
-done
 # McBopomofo and Guanyinma are only built when asked for, and then must build; these only configure
 expect() {
   rm -rf "$DIR/m"
