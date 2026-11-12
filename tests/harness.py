@@ -86,8 +86,9 @@ def sanitizer_report(text):
     """The first sanitizer finding in a log, or None."""
     m = re.search(r'ERROR: AddressSanitizer: ([\w-]+)', text)
     if m:
-        frames = re.findall(r'#\d+ 0x[0-9a-f]+ in (\S+) \S*?([\w.-]+:\d+)', text)
-        return 'ASan %s: %s' % (m.group(1), ' < '.join('%s %s' % f for f in frames[:4]))
+        # frames in libraries without debug information name the library instead of a line
+        frames = re.findall(r'#\d+ 0x[0-9a-f]+ in (\S+) \(?\S*?([\w.+-]+:\d+|[\w.-]+\.so[\w.]*)', text)
+        return 'ASan %s: %s' % (m.group(1), ' < '.join('%s %s' % f for f in frames[:8]))
     found = sorted(set(re.findall(r'([\w.-]+:\d+):\d+: runtime error: ([^\n]{0,70})', text)))
     if found:
         return 'UBSan ' + '; '.join('%s: %s' % f for f in found[:8])
