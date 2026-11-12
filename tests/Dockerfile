@@ -15,12 +15,20 @@ RUN git clone -q https://github.com/openvanilla/fcitx5-mcbopomofo.git /opt/fcitx
     && git -C /opt/fcitx5-mcbopomofo checkout -q ${MCBOPOMOFO_COMMIT}
 # Guanyinma (好打注音) from chichi77 KeyKey: only the core, the shared Cangjie
 # headers, the model and the notices of the large repository. The crates are
-# fetched here, since the tests run without a network.
+# fetched here, since the tests run without a network. A cargo older than the
+# rust-version it names (Debian 12 has 1.65) cannot build it, so the tests then
+# run without it.
 ARG KEYKEY_COMMIT=0f99c2ff90a64701af6e257bf68107c51fac12fc
 RUN git init -q /opt/keykey && cd /opt/keykey \
     && git remote add origin https://github.com/polobread/KeyKey.git \
     && git sparse-checkout set --no-cone /LICENSE.txt /LICENSING.md /Source/Guanyinma/ /Source/Shared/Cangjie*.h \
          /Source/Distributions/Takao/CookedDatabase/KeyKey.db \
     && git fetch -q --depth 1 --filter=blob:none origin ${KEYKEY_COMMIT} && git checkout -q FETCH_HEAD \
-    && cargo fetch --locked --manifest-path /opt/keykey/Source/Guanyinma/Cargo.toml
+    && need=$(sed -n 's/^rust-version *= *"\(.*\)"/\1/p' Source/Guanyinma/Cargo.toml) \
+    && have=$(cargo --version | cut -d' ' -f2) \
+    && if dpkg --compare-versions "$have" ge "$need"; then \
+         cargo fetch --locked --manifest-path /opt/keykey/Source/Guanyinma/Cargo.toml; \
+       else \
+         echo "cargo $have is older than $need: the tests run without Guanyinma"; rm -rf /opt/keykey; \
+       fi
 ENV GCIN_TEST_CONTAINER=1 GCIN_TEST_NO_NETWORK=1

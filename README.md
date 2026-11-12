@@ -73,7 +73,8 @@ GTK 只從自己的目錄載入 input method module。安裝路徑不是 `/usr` 
 # 小麥注音：需要 fcitx5-mcbopomofo 的原始碼，以及 ICU、json-c、fmt
 $ cmake -S . -B build -DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=/path/to/fcitx5-mcbopomofo
 
-# 好打注音：需要 KeyKey 的原始碼、cargo，以及 SQLite、json-c
+# 好打注音：需要 KeyKey 的原始碼、Rust 1.85 以上的 cargo，以及 SQLite、json-c
+# （Debian 12 內附的 cargo 是 1.65，太舊）
 $ cmake -S . -B build -DGCIN_USE_GUANYINMA=ON -DGCIN_GUANYINMA_SOURCE=/path/to/KeyKey
 ```
 
