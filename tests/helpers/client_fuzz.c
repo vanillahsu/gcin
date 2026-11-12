@@ -1,5 +1,4 @@
 /* Runs every client call against a server that test_client makes hostile. */
-#define UNIX 1
 #include <X11/Xlib.h>
 #include <stdio.h>
 #include <stdlib.h>

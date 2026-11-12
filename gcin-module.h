@@ -1,5 +1,5 @@
 // optional functions/data for gcin module to use, please refer to anthy.cpp
-#if UNIX && defined(__cplusplus)
+#if defined(__cplusplus)
 extern "C" {
 #endif
 typedef struct {
@@ -59,13 +59,8 @@ typedef struct {
 
 #endif  
   
-#if WIN32
-  int *mf_test_mode;
-  void (*mf_win32_init_win)(GtkWidget *);
-  char *(*mf__utf16_8)(wchar_t *s);
-#endif
 } GCIN_module_main_functions;
-#if UNIX && defined(__cplusplus)
+#if defined(__cplusplus)
 }
 #endif
 

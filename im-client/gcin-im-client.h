@@ -3,12 +3,7 @@
 struct GCIN_PASSWD;
 
 typedef struct GCIN_client_handle_S {
-#if UNIX
   int fd;
-#else
-  HANDLE fd;               // <=0 ; connection is not established
-  int server_idx;
-#endif
   Window client_win;	/* client window */
   u_int	input_style;	/* input style */
   XPoint spot_location; /* spot location */
@@ -55,10 +50,6 @@ int gcin_im_client_forward_key_press(GCIN_client_handle *handle,
 int gcin_im_client_forward_key_release(GCIN_client_handle *handle,
                                           KeySym key, u_int state,
                                           char **rstr);
-#if WIN32
-bool gcin_im_client_key_eaten(GCIN_client_handle *handle, int press_release,
-                                          KeySym key, u_int state);
-#endif
 
 void gcin_im_client_set_flags(GCIN_client_handle *handle, int flags, int *ret_flags);
 void gcin_im_client_clear_flags(GCIN_client_handle *handle, int flags, int *ret_flags);
@@ -69,12 +60,7 @@ void gcin_im_client_message(GCIN_client_handle *handle, char *message);
 #include "gcin-im-client-attr.h"
 int gcin_im_client_get_preedit(GCIN_client_handle *handle, char **str, GCIN_PREEDIT_ATTR att[], int *cursor, int *sub_comp_len);
 
-#if UNIX
 Window find_gcin_window(Display *dpy);
-#else
-HWND find_gcin_window();
-void gcin_im_client_set_tsin_pho_mode(GCIN_client_handle *handle, int pho_mode);
-#endif
 
 
 #ifdef __cplusplus

@@ -470,9 +470,7 @@ Display *dpy;
 void do_exit()
 {
   send_gcin_message(
-#if UNIX
 	  dpy,
-#endif
 	  RELOAD_TSIN_DB);
 
   exit(0);
@@ -480,10 +478,6 @@ void do_exit()
 
 void load_tsin_db();
 void set_window_gcin_icon(GtkWidget *window);
-#if WIN32
-void init_gcin_program_files();
-#pragma comment(linker, "/subsystem:\"windows\" /entry:\"mainCRTStartup\"")
-#endif
 
 gboolean is_pinyin_kbm();
 
@@ -523,9 +517,7 @@ int main(int argc, char **argv)
 
   dbg("ph_key_sz: %d\n", tsin_hand.ph_key_sz);
 
-#if UNIX
   dpy = GDK_DISPLAY();
-#endif
 
   mainwin = gtk_window_new (GTK_WINDOW_TOPLEVEL);
   gtk_window_set_has_resize_grip(GTK_WINDOW(mainwin), FALSE);
@@ -549,11 +541,7 @@ int main(int argc, char **argv)
 
   buffer = gtk_text_view_get_buffer (GTK_TEXT_VIEW (view));
 
-#if UNIX
   char *text = _(_L("按滑鼠中鍵, 貼上你要 tslearn 學習的文章。"));
-#else
-  char *text = _(_L("按 ctrl-V, 貼上你要 tslearn 學習的文章。"));
-#endif
 
   gtk_text_buffer_set_text (buffer, text, -1);
 
@@ -595,9 +583,6 @@ int main(int argc, char **argv)
   all_wrap();
 
   gtk_widget_show_all(mainwin);
-#if WIN32
-  gtk_window_present(GTK_WINDOW(mainwin));
-#endif
 
   gtk_main();
   return 0;

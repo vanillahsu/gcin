@@ -2,9 +2,6 @@
 #include "pho.h"
 #include <sys/stat.h>
 #include <stdlib.h>
-#if WIN32
-#include <io.h>
-#endif
 
 
 char phofname[GCIN_PATH_MAX]="";
@@ -104,19 +101,11 @@ void pho_load()
       rename(phofname, bad);
     }
 
-#if UNIX
     if (access(phofname, W_OK) < 0){
-#else
-    if (_access(phofname, 02) < 0){
-#endif
       char sys_file[GCIN_PATH_MAX];
 
       get_sys_table_file_name(pho_tab, sys_file);
-#if UNIX
       gcin_copy_file(sys_file, phofname);
-#else
-      CopyFileA(sys_file, phofname, FALSE);
-#endif
     }
   } else {
     get_sys_table_file_name(pho_tab, phofname);

@@ -18,11 +18,7 @@ char **seltab;
 extern gboolean test_mode;
 extern char *fullchar[];
 INMD *cur_inmd;
-#if UNIX
 GTAB_ST ggg = {.sel1st_i=MAX_SELKEY - 1};
-#else
-GTAB_ST ggg;
-#endif
 
 /* for array30-like quick code */
 static char keyrow[]=
@@ -41,10 +37,8 @@ return val;
 gboolean gtab_phrase_on()
 {
   gboolean val = gtab_phrase_on_();
-#if UNIX && 1
   if (en_pre_select)
 	val = TRUE;
-#endif
 return val;
 }
 
@@ -232,17 +226,9 @@ void init_gtab(int inmdno)
     time_t mtime_append_gtab = file_mtime(append_user_gtab);
 
     if (mtime_append_gtab < mtime || mtime_append_gtab < mtime_append) {
-#if WIN32
-      char exe[1024];
-      sprintf(exe, "\"%s\" \"%s\" \"%s\"", ttt, append_user, append_user_gtab);
-      dbg("exe %s\n", exe);
-      win32exec_para("gtab-merge.exe", exe);
-      Sleep(1000);
-#else
       // a mistake in the user's file must not leave a dialog that blocks the daemon
       char *argv[] = {GCIN_BIN_DIR"/gtab-merge", ttt, append_user, append_user_gtab, NULL};
       gcin_spawn_wait(argv, TRUE);
-#endif
 
       mtime_append_gtab = file_mtime(append_user_gtab);
     }

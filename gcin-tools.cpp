@@ -1,9 +1,7 @@
 #include "gcin.h"
 #include "gtab.h"
 #include "config.h"
-#if UNIX
 #include <signal.h>
-#endif
 #if GCIN_i18n_message
 #include <libintl.h>
 #endif
@@ -11,9 +9,7 @@
 
 extern gboolean is_chs;
 
-#if UNIX
 char utf8_edit[]=GCIN_SCRIPT_DIR"/utf8-edit";
-#endif
 
 static GtkWidget *check_button_root_style_use,
                  *check_button_gcin_pop_up_win,
@@ -51,12 +47,8 @@ static void cb_kbm()
 
 static void cb_tslearn()
 {
-#if UNIX
   char *argv[] = {GCIN_BIN_DIR"/tslearn", NULL};
   gcin_spawn_async(argv);
-#else
-  win32exec("tslearn.exe");
-#endif
   exit(0);
 }
 
@@ -68,13 +60,11 @@ static void cb_ret(GtkWidget *widget, gpointer user_data)
 
 #include <string.h>
 
-#if UNIX
 // File names reach the program as arguments, so a shell never interprets them.
 static void spawn_wait(char **argv)
 {
   g_spawn_sync(NULL, argv, NULL, (GSpawnFlags)0, NULL, NULL, NULL, NULL, NULL, NULL);
 }
-#endif
 
 static void create_result_win(int res, char *cmd)
 {
@@ -156,18 +146,12 @@ static void cb_ts_export()
              p_err("cannot find %s", fname);
          }
        }
-#if UNIX
        snprintf(cmd, sizeof(cmd), GCIN_BIN_DIR"/tsd2a32 %s -o \"%s\"", fname, selected_filename);
        dbg("exec %s\n", cmd);
        char *argv[] = {GCIN_BIN_DIR"/tsd2a32", fname, "-o", (char *)selected_filename, NULL};
        spawn_wait(argv);
        int res = 0; // some problem in system(), the exit code is not reliable
        create_result_win(res, cmd);
-#else
-	   char para[256];
-       sprintf_s(para, sizeof(para), "\"%s\" -o \"%s\"", fname, selected_filename);
-	   win32exec_para("tsd2a32.exe", para);
-#endif
    }
    gtk_widget_destroy (file_selector);
 }
@@ -175,7 +159,6 @@ static void cb_ts_export()
 static void ts_import(const gchar *selected_filename)
 {
    char cmd[256];
-#if UNIX
    if (inmd[default_input_method].method_type==method_type_TSIN) {
      char gcin_dir[GCIN_PATH_MAX];
      get_gcin_dir(gcin_dir);
@@ -191,13 +174,6 @@ static void ts_import(const gchar *selected_filename)
         (char *)selected_filename, NULL};
      spawn_wait(argv);
    }
-#else
-   if (inmd[default_input_method].method_type==method_type_TSIN)
-     win32exec_script_va("ts-import.bat", (char *)selected_filename, tsin32_f, NULL);
-   else {
-     win32exec_script_va("ts-gtab-import.bat", inmd[default_input_method].filename,  selected_filename, NULL);
-   }
-#endif
 }
 
 #if !GTK_CHECK_VERSION(2,4,0)
@@ -283,86 +259,54 @@ static void cb_ts_import()
 
 static void cb_ts_edit()
 {
-#if UNIX
   char *argv[] = {GCIN_BIN_DIR"/ts-edit", NULL};
   gcin_spawn_wait(argv, FALSE);
-#else
-  win32exec("ts-edit.exe");
-#endif
 }
 
 static void cb_ts_edit_en()
 {
-#if UNIX
   char *argv[] = {GCIN_BIN_DIR"/ts-edit-en", NULL};
   gcin_spawn_wait(argv, FALSE);
-#else
-  win32exec("ts-edit-en.exe");
-#endif
 }
 
 
 static void cb_ts_import_sys()
 {
-#if UNIX
   char gcin_dir[GCIN_PATH_MAX];
   get_gcin_dir(gcin_dir);
   char *argv[] = {"/bin/sh", "-c",
      "cd \"$1\" && \"$2\"/tsd2a32 \"$3\" > tmpfile && \"$2\"/tsd2a32 \"$4/$3\" >> tmpfile && \"$2\"/tsa2d32 tmpfile",
      "sh", gcin_dir, GCIN_BIN_DIR, tsin32_f, GCIN_TABLE_DIR, NULL};
   spawn_wait(argv);
-#else
-  win32exec_script("ts-import-sys.bat", tsin32_f);
-#endif
 }
 
 static void cb_ts_contribute()
 {
-#if UNIX
   char *argv[] = {GCIN_BIN_DIR"/ts-contribute", NULL};
   gcin_spawn_async(argv);
-#else
-  win32exec("ts-contribute.exe");
-#endif
 }
 
 static void cb_ts_contribute_en()
 {
-#if UNIX
   char *argv[] = {GCIN_BIN_DIR"/ts-contribute-en", NULL};
   gcin_spawn_async(argv);
-#else
-  win32exec("ts-contribute-en.exe");
-#endif
 }
 
 static void cb_alt_shift()
 {
-#if UNIX
   char tt[GCIN_PATH_MAX];
   get_gcin_user_fname("phrase.table", tt);
   char *argv[] = {utf8_edit, tt, NULL};
   gcin_spawn_async(argv);
-#else
-  char fname[GCIN_PATH_MAX];
-  get_gcin_user_fname("phrase.table", fname);
-  win32exec_script("utf8-edit.bat", fname);
-#endif
 }
 
 
 static void cb_symbol_table()
 {
   char tt[GCIN_PATH_MAX];
-#if UNIX
   get_gcin_user_fname("symbol-table", tt);
   char *argv[] = {utf8_edit, tt, NULL};
   gcin_spawn_async(argv);
-#else
-  char fname[GCIN_PATH_MAX];
-  get_gcin_user_fname("symbol-table", fname);
-  win32exec_script("utf8-edit.bat", fname);
-#endif
 }
 
 
@@ -370,14 +314,7 @@ int html_browser(char *fname);
 
 static void cb_help()
 {
-#if UNIX
   html_browser(DOC_DIR"/README.md");
-#else
-  char fname[512];
-  strcpy(fname, gcin_program_files_path);
-  strcat(fname, "\\README.md");
-  html_browser(fname);
-#endif
 }
 
 void create_appearance_conf_window();
@@ -398,33 +335,23 @@ static void cb_gtab_conf()
 static void cb_gb_output_toggle()
 {
   send_gcin_message(
-#if UNIX
 	  GDK_DISPLAY(),
-#endif
 	  GB_OUTPUT_TOGGLE);
   exit(0);
 }
 
 static void cb_gb_translate_toggle()
 {
-#if WIN32
-  win32exec("sim2trad.exe");
-#else
   char *argv[] = {GCIN_BIN_DIR"/sim2trad", NULL};
   gcin_spawn_async(argv);
-#endif
   exit(0);
 }
 
 
 static void cb_juying_learn()
 {
-#if WIN32
-  win32exec("juyin-learn.exe");
-#else
   char *argv[] = {GCIN_BIN_DIR"/juyin-learn", NULL};
   gcin_spawn_async(argv);
-#endif
   exit(0);
 }
 
@@ -432,11 +359,7 @@ static void cb_juying_learn()
 int gcin_pid;
 static void cb_gcin_exit()
 {
-#if UNIX
   kill(gcin_pid, 9);
-#else
-  TerminateProcess(
-#endif
 }
 #endif
 
@@ -662,10 +585,6 @@ static void create_main_win()
 
 
 void init_TableDir(), exec_setup_scripts();
-#if WIN32
-void init_gcin_program_files();
-#pragma comment(linker, "/subsystem:\"windows\" /entry:\"mainCRTStartup\"")
-#endif
 
 
 int main(int argc, char **argv)
@@ -680,10 +599,8 @@ int main(int argc, char **argv)
   set_is_chs();
 
 
-#if UNIX
   setenv("GCIN_BIN_DIR", GCIN_BIN_DIR, TRUE);
   setenv("UTF8_EDIT", utf8_edit, TRUE);
-#endif
 
   exec_setup_scripts();
 

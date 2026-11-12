@@ -1,6 +1,5 @@
 /* Drives the client library against a server the test can stop or kill.
    usage: client_probe type | stop <pid> | kill <pid> | open */
-#define UNIX 1
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
 #include <signal.h>

@@ -57,10 +57,6 @@ void set_tsin_pho_mode0(ClientState *cs, gboolean tsin_pho_mode)
 
 void set_tsin_pho_mode()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   set_tsin_pho_mode0(current_CS, TRUE);
   show_tsin_stat();
   set_wselkey();
@@ -208,10 +204,6 @@ static void putbuf(int len)
 {
   u_char tt[CH_SZ * (MAX_PH_BF_EXT+1) + 1];
   int i,idx;
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
 //  dbg("putbuf:%d\n", len);
 #if 1
@@ -375,10 +367,6 @@ void compact_win0();
 
 void tsin_reset_in_pho0()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 //  prbuf();
   clr_in_area_pho_tsin();
   close_selection_win();
@@ -399,10 +387,6 @@ void tsin_reset_in_pho()
 void flush_tsin_buffer()
 {
   dbg("flush_tsin_buffer\n");
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   tsin_reset_in_pho();
 
   if (gcin_pop_up_win)
@@ -551,10 +535,6 @@ gboolean is_legal_en_char(char *ch)
 
 void save_phrase(int save_frm, int len)
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   int save_to = save_frm + len -1;
   if (len <= 0 || len > MAX_PHRASE_LEN)
@@ -1124,10 +1104,6 @@ void disp_pre_sel_page()
 static void close_selection_win()
 {
 //  dbg("close_selection_win\n");
-#if WIN32
-  if (test_mode)
-	  return;
-#endif
   hide_selections_win();
   tss.current_page=tss.sel_pho=tss.ctrl_pre_sel = 0;
   tss.pre_selN = 0;
@@ -1138,10 +1114,6 @@ void show_button_pho(gboolean bshow);
 void tsin_set_eng_ch(int nmod)
 {
 //  dbg("tsin_set_eng_ch %d\n", nmod);
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   if (current_CS) {
     current_CS->tsin_pho_mode = nmod;
     save_CS_current_to_temp();
@@ -1259,10 +1231,6 @@ void set_chpho_ch(CHPHO *pchpho, char *utf8, int len, gboolean is_pho_phrase)
 gboolean add_to_tsin_buf(char *str, phokey_t *pho, int len, gboolean str_only)
 {
     int i;
-#if WIN32
-  if (test_mode)
-    return FALSE;
-#endif
 
     if (tss.c_idx < 0 || tss.c_len + len >= MAX_PH_BF_EXT)
       return 0;
@@ -1962,12 +1930,6 @@ int feedkey_tsin(KeySym xkey, int kbstate)
    }
    }
 
-#if WIN32
-   if (test_mode && (xkey==XK_Shift_L||xkey==XK_Shift_R)) {
-	   return 1;
-   }
-#endif
-
    if (!tsin_pho_mode() && !tss.c_len && gcin_pop_up_win && xkey!=XK_Caps_Lock) {
 //     hide_win0();
      gboolean is_ascii = (xkey>=' ' && xkey<0x7f) && !ctrl_m;
@@ -2036,9 +1998,7 @@ int feedkey_tsin(KeySym xkey, int kbstate)
           return 1;
         }
      case XK_Home:
-#if UNIX
      case XK_KP_Home:
-#endif
         if (tss.sel_pho) {
           tss.pho_menu_idx=0;
           disp_current_sel_page();
@@ -2054,9 +2014,7 @@ int feedkey_tsin(KeySym xkey, int kbstate)
         drawcursor();
         return 1;
      case XK_End:
-#if UNIX
      case XK_KP_End:
-#endif
         if (tss.sel_pho) {
           tss.pho_menu_idx=tsin_sel_max_N()-1;
           disp_current_sel_page();
@@ -2069,9 +2027,7 @@ int feedkey_tsin(KeySym xkey, int kbstate)
         move_cursor_end();
         return 1;
      case XK_Left:
-#if UNIX
      case XK_KP_Left:
-#endif
         if (tss.sel_pho) {
 #if 0
 		  pho_menu_idx_left();
@@ -2082,9 +2038,7 @@ int feedkey_tsin(KeySym xkey, int kbstate)
         } else
           return cursor_left();
      case XK_Right:
-#if UNIX
      case XK_KP_Right:
-#endif
         if (tss.sel_pho) {
 #if 0
 		  pho_menu_idx_right();
@@ -2098,11 +2052,7 @@ int feedkey_tsin(KeySym xkey, int kbstate)
         if (caps_eng_tog) {
 #if 0
           close_selection_win();
-#if UNIX
           tsin_toggle_eng_ch();
-#else
-		  tsin_set_eng_ch(!(kbstate&LockMask));
-#endif
 #endif
           return 1;
         } else
@@ -2130,16 +2080,12 @@ tab_phrase_end:
         }
         return 0;
      case XK_Delete:
-#if UNIX
      case XK_KP_Delete:
-#endif
         return cursor_delete();
      case XK_BackSpace:
 		return cursor_backspace();
      case XK_Up:
-#if UNIX
      case XK_KP_Up:
-#endif
        if (!tss.sel_pho) {
          if (tsin_use_pho_near && tss.c_len && tss.c_idx == tss.c_len) {
            int idx = tss.c_len-1;
@@ -2160,9 +2106,7 @@ tab_phrase_end:
        disp_current_sel_page();
        return 1;
      case XK_Prior:
-#if UNIX
      case XK_KP_Prior:
-#endif
      case XK_KP_Subtract:
        if (!tss.sel_pho && tss.c_len && xkey == XK_KP_Subtract) {
          add_to_tsin_buf_str("-");
@@ -2201,9 +2145,7 @@ send_space:
        if (!tsin_pho_mode())
            goto asc_char;
      case XK_Down:
-#if UNIX
      case XK_KP_Down:
-#endif
        if (xkey==XK_space && !poo.ityp3_pho && (poo.typ_pho[0]||poo.typ_pho[1]||poo.typ_pho[2])) {
          kno=0;
 #if 1
@@ -2233,9 +2175,7 @@ change_char:
        }
        return 1;
      case XK_Next:
-#if UNIX
      case XK_KP_Next:
-#endif
      case XK_KP_Add:
        if (!tss.sel_pho && tss.c_len && xkey == XK_KP_Add) {
          add_to_tsin_buf_str("+");
@@ -2419,10 +2359,6 @@ asc_char:
           }
         }
 
-#if WIN32
-		if (test_mode)
-			return 1;
-#endif
         char tstr[CH_SZ + 1];
         bzero(tstr, sizeof(tstr));
 
@@ -2731,9 +2667,6 @@ int tsin_get_preedit(char *str, GCIN_PREEDIT_ATTR attr[], int *cursor, int *comp
   int i;
   int tn=0;
   int attrN=0;
-#if DEBUG && 0
-  dbg("tsin_get_preedit\n");
-#endif
 
   gboolean ap_only = gcin_edit_display_ap_only();
 
@@ -2754,9 +2687,6 @@ fin:
   if (i==tss.c_idx && gcin_display_on_the_spot_key())
     get_in_area_pho_tsin_str(str+tn);
 
-#if DEBUG && 0
-  dbg("'%s'\n", str);
-#endif
   if (tss.c_len) {
     attr[0].flag=GCIN_PREEDIT_ATTR_FLAG_UNDERLINE;
     attr[0].ofs0=0;
@@ -2774,14 +2704,12 @@ fin:
   }
 
   *cursor = tss.c_idx;
-#if WIN32 || 1
   *comp_flag = !typ_pho_empty();
   if (gwin1 && GTK_WIDGET_VISIBLE(gwin1))
     *comp_flag|=2;
 #if 1
   if (tss.c_len && !ap_only)
 	*comp_flag|=4;
-#endif
 #endif
 
   dbg("tsin_get_preedit %s\n", str);
@@ -2792,10 +2720,8 @@ fin:
 int tsin_reset()
 {
   dbg("tsin_reset\n");
-#if UNIX
   if (!gwin0)
     return 0;
-#endif
   int v = tss.c_len > 0;
   tsin_reset_in_pho0();
   clear_tsin_buffer();
@@ -2807,38 +2733,3 @@ int tsin_reset()
 }
 
 
-#if WIN32
-static TSIN_ST temp_st;
-static PRE_SEL *temp_pre_sel;
-static CHPHO *temp_chpho;
-void pho_save_gst(),pho_restore_gst();
-
-void tsin_save_gst()
-{
-  if (!tss.chpho)
-	  return;
-  pho_save_gst();
-
-  if (!temp_pre_sel)
-    temp_pre_sel=tzmalloc(PRE_SEL, 10);
-
-  if (!temp_chpho)
-    temp_chpho=tzmalloc(CHPHO, MAX_PH_BF_EXT);
-
-
-  temp_st = tss;
-  memcpy(temp_chpho, tss.chpho, sizeof(CHPHO) * MAX_PH_BF_EXT);
-  memcpy(temp_pre_sel, tss.pre_sel, sizeof(PRE_SEL) * 10);
-}
-
-void  tsin_restore_gst()
-{
-  if (!tss.chpho)
-	  return;
-  pho_restore_gst();
-
-  tss = temp_st;
-  memcpy(tss.chpho, temp_chpho, sizeof(CHPHO) * MAX_PH_BF_EXT);
-  memcpy(tss.pre_sel, temp_pre_sel, sizeof(PRE_SEL) * 10);
-}
-#endif

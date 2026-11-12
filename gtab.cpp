@@ -261,10 +261,6 @@ void disp_gtab_sel(char *s);
 
 void ClrSelArea()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   disp_gtab_sel("");
   minimize_win_gtab();
 //  hide_gtab_pre_sel();
@@ -287,10 +283,6 @@ static void clr_seltab()
 void clear_gtab_in_area(), hide_win_gtab();
 void ClrIn()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   bzero(ggg.inch,sizeof(ggg.inch));
   clr_seltab();
@@ -329,10 +321,6 @@ extern int win_gtab_max_key_press;
 static void DispInArea()
 {
   int i;
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
 //  hide_gtab_pre_sel();
 
@@ -424,10 +412,6 @@ void set_wselkey();
 
 static void putstr_inp(char *p)
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   clear_page_label();
 
@@ -576,10 +560,6 @@ static char* load_tblidx(int tblidx)
 void set_gtab_input_error_color();
 static void bell_err()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   bell();
   set_gtab_input_error_color();
 }
@@ -641,10 +621,6 @@ static void g_string_append_escaped(GString *out, char *s)
 
 void disp_selection0(gboolean phrase_selected, gboolean force_disp)
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   char pgstr[32];
   pgstr[0]=0;
@@ -740,10 +716,6 @@ void disp_selection(gboolean phrase_selected)
 
 void wildcard()
 {
-#if WIN32
-  if (test_mode)
-	  return;
-#endif
   int i,t, wild_ofs=0;
   int found=0;
   regex_t reg;
@@ -864,10 +836,6 @@ static gboolean has_wild_card()
 
 static void proc_wild_disp()
 {
-#if WIN32
-   if (test_mode)
-	   return;
-#endif
    DispInArea();
    ggg.wild_page = 0;
    wildcard();
@@ -1221,9 +1189,7 @@ shift_proc:
         return TRUE;
       return FALSE;
     case XK_Down:
-#if UNIX
     case XK_KP_Down:
-#endif
 
       if (AUTO_SELECT_BY_PHRASE)
         return show_buf_select();
@@ -1271,9 +1237,7 @@ shift_proc:
         return 0;
       }
     case XK_Prior:
-#if UNIX
     case XK_KP_Prior:
-#endif
     case XK_KP_Subtract:
       if (ggg.wild_mode) {
         if (ggg.wild_page >= cur_inmd->M_DUP_SEL) ggg.wild_page-=cur_inmd->M_DUP_SEL;
@@ -1298,9 +1262,7 @@ shift_proc:
 
       return win_sym_page_up();
     case XK_Next:
-#if UNIX
     case XK_KP_Next:
-#endif
     case XK_KP_Add:
       if (ggg.more_pg) {
         if (ggg.gtab_buf_select) {
@@ -1456,10 +1418,6 @@ direct_select:
 		  return TRUE;
 	  }
       if (ggg.ci< cur_inmd->MaxPress) {
-#if WIN32
-		  if (test_mode)
-			  return 1;
-#endif
         ggg.inch[ggg.ci++]=inkey;
         DispInArea();
 
@@ -1474,29 +1432,19 @@ direct_select:
       }
       return 0;
     case XK_Left:
-#if UNIX
     case XK_KP_Left:
-#endif
       return gbuf_cursor_left();
     case XK_Right:
-#if UNIX
     case XK_KP_Right:
-#endif
       return gbuf_cursor_right();
     case XK_Home:
-#if UNIX
     case XK_KP_Home:
-#endif
       return gbuf_cursor_home();
     case XK_End:
-#if UNIX
     case XK_KP_End:
-#endif
       return gbuf_cursor_end();
     case XK_Delete:
-#if UNIX
     case XK_KP_Delete:
-#endif
       return gtab_buf_delete();
     case XK_Shift_L:
     case XK_Shift_R:
@@ -1508,9 +1456,6 @@ direct_select:
       return 0;
     case '`':
       if (!cur_inmd->keymap[key]) {
-#if WIN32
-		if (!test_mode)
-#endif
 		{
 			poo.same_pho_query_state = SAME_PHO_QUERY_gtab_input;
 			disp_gtab_sel("輸入要查的同音字，接著在注音視窗選字");
@@ -1544,9 +1489,6 @@ next:
         } else {
           if (!ggg.ci) {
             if (ggg.gbufN) {
-#if WIN32
-			  if (!test_mode)
-#endif
 				insert_gbuf_cursor_char(key - XK_KP_0 + '0');
               return 1;
             } else
@@ -1565,9 +1507,6 @@ keypad_proc:
       if (keypad) {
         if (!ggg.ci) {
           if (ggg.gbufN) {
-#if WIN32
-			if (!test_mode)
-#endif
 				insert_gbuf_cursor_char(keypad);
             return 1;
           } else
@@ -1582,10 +1521,6 @@ keypad_proc:
 
       if (!pselkey && (key < 32 || key > 0x7e) && (gtab_full_space_auto_first || ggg.spc_pressed)) {
 //        dbg("%x %x ggg.sel1st_i:%d  '%c'\n", pselkey, key, ggg.sel1st_i, seltab[ggg.sel1st_i][0]);
-#if WIN32
-		  if (test_mode)
-			  return 0;
-#endif
         if (seltab[ggg.sel1st_i][0]) {
           if (gtab_phrase_on_() && poo.same_pho_query_state != SAME_PHO_QUERY_gtab_input)
             insert_gbuf_cursor1_cond(seltab[ggg.sel1st_i], gkeys[ggg.sel1st_i], ggg.exa_match);
@@ -1618,9 +1553,6 @@ keypad_proc:
           vv=9;
 
         if (seltab[vv][0]) {
-#if WIN32
-		  if (!test_mode)
-#endif
 		  {
 			  if (gtab_phrase_on_() && !same_query_show_pho_win()) {
 				if (ggg.gtab_buf_select && poo.same_pho_query_state != SAME_PHO_QUERY_gtab_input)
@@ -1700,10 +1632,6 @@ keypad_proc:
             int i;
 
             if (inkey-1<MAX_GTAB_QUICK_KEYS) {
-#if WIN32
-              if (test_mode)
-				return 1;
-#endif
               for(i=0;i < cur_inmd->M_DUP_SEL; i++) {
                 utf8cpy(seltab[i], (char *)&cur_inmd->qkeys->quick1[inkey-1][i]);
               }
@@ -1715,10 +1643,6 @@ keypad_proc:
           } else
           if (ggg.ci==2 && !pselkey) {
             if (ggg.inch[0]-1 <MAX_GTAB_QUICK_KEYS && inkey-1<MAX_GTAB_QUICK_KEYS) {
-#if WIN32
-              if (test_mode)
-				return 1;
-#endif
               int i;
               for(i=0;i < cur_inmd->M_DUP_SEL; i++) {
                 utf8cpy(seltab[i], (char *)&cur_inmd->qkeys->quick2[ggg.inch[0]-1][inkey-1][i]);
@@ -1740,10 +1664,6 @@ keypad_proc:
       if (inkey) {
         for(i=0; i < MAX_TAB_KEY_NUM64_6; i++)
           if (ggg.inch[i]>=cur_inmd->WILD_QUES) {
-#if WIN32
-			if (test_mode)
-				return 1;
-#endif
             DispInArea();
             if (ggg.ci==cur_inmd->MaxPress) {
               ggg.wild_mode=1;
@@ -1879,21 +1799,11 @@ YYYY:
     if (pselkey && !ggg.defselN)
       return 0;
 
-#if WIN32
-  if (test_mode)
-    return 1;
-#endif
-
 	invalid_key_in();
     return 1;
   }
 
 refill:
-
-#if WIN32
-  if (test_mode)
-    return 1;
-#endif
 
   j=ggg.S1;
   while(CONVT2(cur_inmd, j)==ggg.kval && j<oE1)
@@ -2088,10 +1998,6 @@ next_pg:
   }
 
 Disp_opt:
-#if WIN32
-  if (test_mode)
-    return 1;
-#endif
   if (gtab_disp_partial_match_on() || gtab_pre_select_or_partial_on() || ((ggg.exa_match > 1 || ggg.more_pg) &&
     (ggg.spc_pressed || gtab_press_full_auto_send_on() ||
     (ggg.ci==cur_inmd->MaxPress && (_gtab_space_auto_first & GTAB_space_auto_first_full))) ) ) {
@@ -2108,32 +2014,3 @@ Disp_opt:
   return 1;
 }
 
-#if WIN32
-static GTAB_ST temp_st;
-void pho_save_gst(), pho_restore_gst();
-// static GEDIT *gbuf_save;
-static char **seltab_save;
-
-void gtab_save_gst()
-{
-  if (seltab) {
-	init_seltab(&seltab_save);
-	for(int i=0; i < MAX_SELKEY; i++)
-		strcpy(seltab_save[i], seltab[i]);
-  }
-
-  pho_save_gst();
-  temp_st = ggg;
-}
-
-void gtab_restore_gst()
-{
-  if (seltab) {
-	for(int i=0; i < MAX_SELKEY; i++)
-	    strcpy(seltab[i], seltab_save[i]);
-  }
-
-  pho_restore_gst();
-  ggg = temp_st;
-}
-#endif

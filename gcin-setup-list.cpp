@@ -42,17 +42,13 @@ static GtkWidget *opt_im_toggle_keys, *check_button_gcin_remote_client,
        *check_button_ini_tsin_pho_mode,
        *check_button_gcin_escape_clear_edit_buffer,
        *check_button_gcin_buffer_select_char_auto_right, *check_button_en_pre_select
-#if UNIX
        ,*check_button_destroy_window
-#endif
        ;
 #if USE_GCB
 static GtkWidget *spinner_gcb_position_x, *spinner_gcb_position_y;
 static GtkWidget *spinner_gcb_history_n, *spinner_gcb_button_n;
 #endif
-#if UNIX
 static GtkWidget *check_button_gcin_single_state;
-#endif
 extern gboolean button_order;
 
 char *pho_speaker[16];
@@ -247,12 +243,8 @@ static void cb_ok (GtkWidget *button, gpointer data)
   save_gcin_conf_str(DEFAULT_INPUT_METHOD, default_input_method_str);
 
   int idx;
-#if UNIX
   idx = gtk_combo_box_get_active (GTK_COMBO_BOX (opt_im_toggle_keys));
   save_gcin_conf_int(GCIN_IM_TOGGLE_KEYS, imkeys[idx].keynum);
-#else
-  save_gcin_conf_int(GCIN_IM_TOGGLE_KEYS, Control_Space);
-#endif
 
   free(gcin_str_im_cycle);
 
@@ -304,12 +296,10 @@ static void cb_ok (GtkWidget *button, gpointer data)
 
   save_gcin_conf_int(EN_PRE_SELECT,
     gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(check_button_en_pre_select)));
-#if UNIX
   save_gcin_conf_int(DESTROY_WINDOW,
     gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(check_button_destroy_window)));
   save_gcin_conf_int(GCIN_SINGLE_STATE,
     gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(check_button_gcin_single_state)));
-#endif
   if (opt_speaker_opts) {
     idx = gtk_combo_box_get_active (GTK_COMBO_BOX (opt_speaker_opts));
     save_gcin_conf_str(PHONETIC_SPEAK_SEL, pho_speaker[idx]);
@@ -338,9 +328,7 @@ static void cb_ok (GtkWidget *button, gpointer data)
   gtk_widget_destroy(gtablist_window); gtablist_window = NULL;
 
   send_gcin_message(
-#if UNIX
 	  GDK_DISPLAY(),
-#endif
 	  "reload");
 
    load_setttings();
@@ -484,11 +472,7 @@ add_columns (GtkTreeView *treeview)
 
   gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (treeview),
                                                -1,
-#if UNIX
 											   _(_L("Ctrl-Alt-鍵"))
-#else
-											   _(_L("Ctrl-Shift-鍵"))
-#endif
 											   , renderer,
                                                "text", COLUMN_KEY,
                                                "editable", COLUMN_EDITABLE,
@@ -502,11 +486,7 @@ add_columns (GtkTreeView *treeview)
   g_object_set (G_OBJECT (renderer), "xalign", 0.0, NULL);
 
   gtk_tree_view_insert_column_with_attributes (GTK_TREE_VIEW (treeview),-1,
-#if UNIX
 	  _(_L("Ctrl-Shift\n循環")),
-#else
-	  _(_L("Ctrl-Shift 循環\n需關閉Windows按鍵")),
-#endif
 	  renderer, "active", COLUMN_CYCLE,
                                                NULL);
 
@@ -583,7 +563,6 @@ void set_selection_by_key(int key)
     gtk_tree_selection_select_iter(selection,&iter);
 }
 
-#if UNIX
 static GtkWidget *create_im_toggle_keys()
 {
 
@@ -621,7 +600,6 @@ static GtkWidget *create_im_toggle_keys()
 
   return hbox;
 }
-#endif
 
 int get_current_speaker_idx();
 
@@ -693,9 +671,7 @@ static GtkWidget *create_gcb_pos_opts()
 }
 #endif
 
-#if UNIX
 #include <dirent.h>
-#endif
 
 GtkWidget *gtk_hpaned_new (void);
 
@@ -759,11 +735,8 @@ void create_gtablist_window (void)
   gtk_paned_pack1 (GTK_PANED (hpan), vboxL, TRUE, TRUE);
   gtk_paned_pack2 (GTK_PANED (hpan), vboxR, TRUE, TRUE);
 
-#if UNIX
   gtk_box_pack_start(GTK_BOX(vboxL), create_im_toggle_keys(), FALSE, FALSE, 0);
-#endif
 
-#if UNIX
   GtkWidget *hbox_gcin_remote_client = gtk_hbox_new (FALSE, 10);
   gtk_box_pack_start (GTK_BOX(vboxR), hbox_gcin_remote_client, FALSE, FALSE, 0);
   GtkWidget *label_gcin_remote_client = gtk_label_new(_(_L("遠端 client 程式支援 (port 9999-)")));
@@ -782,7 +755,6 @@ void create_gtablist_window (void)
   gtk_box_pack_start (GTK_BOX (hbox_gcin_init_im_enabled),check_button_gcin_init_im_enabled,  FALSE, FALSE, 0);
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(check_button_gcin_init_im_enabled),
      gcin_init_im_enabled);
-#endif
 
 
   GtkWidget *hbox_ini_tsin_pho_mode = gtk_hbox_new (FALSE, 10);
@@ -804,7 +776,6 @@ void create_gtablist_window (void)
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(check_button_gcin_shift_space_eng_full),
      gcin_shift_space_eng_full);
 
-#if UNIX
   GtkWidget *hbox_gcin_single_state = gtk_hbox_new (FALSE, 10);
   gtk_box_pack_start (GTK_BOX (vboxL), hbox_gcin_single_state, FALSE, FALSE, 0);
   GtkWidget *label_gcin_single_state = gtk_label_new(_(_L("不記憶個別程式的輸入法狀態")));
@@ -813,7 +784,6 @@ void create_gtablist_window (void)
   gtk_box_pack_start (GTK_BOX (hbox_gcin_single_state),check_button_gcin_single_state,  FALSE, FALSE, 0);
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(check_button_gcin_single_state),
      gcin_single_state);
-#endif
 
   GtkWidget *hbox_gcin_eng_phrase_enabled = gtk_hbox_new (FALSE, 10);
   gtk_box_pack_start (GTK_BOX (vboxR), hbox_gcin_eng_phrase_enabled, FALSE, FALSE, 0);
@@ -896,7 +866,6 @@ void create_gtablist_window (void)
   check_button_en_pre_select = gtk_check_button_new ();
   gtk_box_pack_start (GTK_BOX (hbox_en_pre_select),check_button_en_pre_select,  FALSE, FALSE, 0);
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(check_button_en_pre_select), en_pre_select);
-#if UNIX
   GtkWidget *hbox_destroy_window = gtk_hbox_new (FALSE, 10);
   gtk_box_pack_start (GTK_BOX (vboxR), hbox_destroy_window, FALSE, FALSE, 0);
   GtkWidget *label_destroy_window = gtk_label_new(_("重建輸入視窗"));
@@ -904,7 +873,6 @@ void create_gtablist_window (void)
   check_button_destroy_window = gtk_check_button_new ();
   gtk_box_pack_start (GTK_BOX (hbox_destroy_window),check_button_destroy_window,  FALSE, FALSE, 0);
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(check_button_destroy_window), destroy_window);
-#endif
 
 #if USE_GCB
   GtkWidget *hbox_gcb_pos = gtk_hbox_new (FALSE, 10);
@@ -942,7 +910,6 @@ void create_gtablist_window (void)
 
 #endif
 
-#if UNIX
   DIR *dir;
   if (dir=opendir(GCIN_OGG_DIR"/ㄧ")) {
     struct dirent *dire;
@@ -960,28 +927,6 @@ void create_gtablist_window (void)
     dbg("pho_speakerN:%d\n", pho_speakerN);
 
   }
-#else
-  wchar_t oggdir[256];
-  wchar_t gcin16[256];
-  utf8_to_16(gcin_program_files_path, gcin16, sizeof(gcin16));
-  wsprintfW(oggdir, L"%s\\ogg\\ㄧ\\*", gcin16);
-
-  WIN32_FIND_DATAW ffd;
-  HANDLE hFind = FindFirstFileW(oggdir, &ffd);
-
-  if (INVALID_HANDLE_VALUE != hFind) {
-    do {
-      char tt[256];
-      utf16_to_8(ffd.cFileName, tt, sizeof(tt));
-	  if (!strcmp(tt, ".") || !strcmp(tt, ".."))
-		  continue;
-	  dbg("--- %s\n", tt);
-      pho_speaker[pho_speakerN++]=strdup(tt);
-    } while (FindNextFileW(hFind, &ffd) != 0);
-
-    FindClose(hFind);
-  }
-#endif
 
   if (pho_speakerN) {
     GtkWidget *labelspeaker = gtk_label_new(_(_L("發音選擇")));
@@ -1014,11 +959,7 @@ void create_gtablist_window (void)
   else
     gtk_box_pack_start (GTK_BOX (hbox), button2, TRUE, TRUE, 0);
 
-#if UNIX
   gtk_window_set_default_size (GTK_WINDOW (gtablist_window), 480, 450);
-#else
-  gtk_window_set_default_size (GTK_WINDOW (gtablist_window), 680, 450);
-#endif
 
   g_signal_connect (G_OBJECT (gtablist_window), "delete_event",
                     G_CALLBACK (gtk_main_quit), NULL);

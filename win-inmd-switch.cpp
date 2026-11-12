@@ -31,11 +31,7 @@ void create_inmd_switch()
       continue;
 
     char tt[64];
-#if UNIX
     sprintf(tt, "%s ctrl-alt-%c", inmd[i].cname, inmd[i].key_ch);
-#else
-    strcpy(tt, inmd[i].cname);
-#endif
 
     GtkWidget *item = gtk_image_menu_item_new_with_label (tt);
 #if !GTK_CHECK_VERSION(3,10,0)    
@@ -92,7 +88,6 @@ void destroy_inmd_menu()
   menu = NULL;
 }
 
-#if WIN32 || 1
 void inmd_popup_tray()
 {
   if (!menu)
@@ -100,4 +95,3 @@ void inmd_popup_tray()
 
   gtk_menu_popup (GTK_MENU(menu), NULL, NULL, NULL, NULL, 1, gtk_get_current_event_time());
 }
-#endif

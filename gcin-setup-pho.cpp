@@ -183,9 +183,7 @@ static gboolean cb_ok( GtkWidget *widget,
 
 
   send_gcin_message(
-#if UNIX
 	  GDK_DISPLAY(),
-#endif
 	  "reload kbm");
 
   gtk_widget_destroy(gcin_kbm_window); gcin_kbm_window = NULL;

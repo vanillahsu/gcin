@@ -210,9 +210,7 @@ int main(int argc, char **argv)
 
   if (getenv("GCIN_NO_RELOAD")==NULL) {
     send_gcin_message(
-#if UNIX
 	GDK_DISPLAY(),
-#endif
 	"reload");
   }
 

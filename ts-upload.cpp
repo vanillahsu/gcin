@@ -1,18 +1,12 @@
 #define USE_HTTP 1
 
 #if !USE_HTTP
-#if UNIX
 #include <sys/types.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 typedef int SOCKET;
 #define closesocket(a) close(a)
-#else
-#include <WinSock2.h>
-#include <ws2tcpip.h>
-#define write(a,b,c) send(a,b,c,0);
-#endif
 #endif
 #include "gcin.h"
 #include "pho.h"
@@ -32,14 +26,6 @@ typedef int SOCKET;
 extern int tsN;
 void load_tsin_at_ts_idx(int ts_row, char *len, usecount_t *usecount, void *pho, u_char *ch);
 
-#if WIN32
-char *err_strA(DWORD dw);
-char *sock_err_strA()
-{
-	return err_strA(WSAGetLastError());
-}
-#endif
-
 #if !USE_HTTP
 int connect_ts_share_svr()
 {
@@ -57,11 +43,7 @@ int connect_ts_share_svr()
 
     iResult = getaddrinfo(TS_SHARE_SERVER, port_s, &hints, &result);
     if ( iResult != 0 ) {
-#if UNIX
         p_err("getaddrinfo failed: %s\n", sys_err_strA());
-#else
-		p_err("getaddrinfo failed: %s\n", sock_err_strA());
-#endif
     }
 
     for(ptr=result; ptr != NULL ;ptr=ptr->ai_next) {
@@ -117,16 +99,7 @@ void send_format(SOCKET sock)
   REQ_FORMAT format;
   bzero(&format, sizeof(format));
   format.key_sz = get_key_sz();
-#if UNIX
   sprintf(format.os_str, "Linux");
-#else
-  OSVERSIONINFO osvi;
-  ZeroMemory(&osvi, sizeof(OSVERSIONINFO));
-  osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
-  GetVersionEx(&osvi);
-
-  sprintf(format.os_str, "Win32 %d.%d", osvi.dwMajorVersion, osvi.dwMinorVersion);
-#endif
   write(sock, (char *)&format, sizeof(format));
 }
 #endif
@@ -160,7 +133,6 @@ void ts_upload()
 {
   int i;
 #if USE_HTTP
-#if UNIX
   char tmpf[128]="/tmp/gcin-uploadXXXXXX";
   int fd = mkstemp(tmpf);
   if (fd < 0)
@@ -168,24 +140,6 @@ void ts_upload()
   FILE *fu;
   if (!(fu=fdopen(fd, "wb+")))
 	p_err("create %s failed", tmpf);
-#else
-  DWORD dwRetVal = 0;
-  UINT uRetVal   = 0;
-  char tmpf[MAX_PATH];
-  char lpTempPathBuffer[MAX_PATH];
-  dwRetVal = GetTempPathA(MAX_PATH, lpTempPathBuffer); // buffer for path
-  if (dwRetVal > MAX_PATH || (dwRetVal == 0))
-	p_err("GetTempPath failed");
-  uRetVal = GetTempFileNameA(lpTempPathBuffer, // directory for tmp files
-                              "gcin",     // temp file name prefix
-                              0,                // create unique name
-                              tmpf);  // buffer for name
-    if (uRetVal == 0)
-		p_err("GetTempFileName failed\n");
-  FILE *fu;
-  if (!(fu=fopen(tmpf, "wb")))
-	  p_err("cannot create %s", tmpf);
-#endif
 #else
   int sock = connect_ts_share_svr();
 

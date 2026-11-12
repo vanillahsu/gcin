@@ -10,13 +10,10 @@
 #include "util.h"
 
 
-#if UNIX
 #include <dlfcn.h>
-#endif
 
 GCIN_module_callback_functions *init_GCIN_module_callback_functions(char *sofile)
 {
-#if UNIX
   void *handle;
   char *error;
 
@@ -26,14 +23,6 @@ GCIN_module_callback_functions *init_GCIN_module_callback_functions(char *sofile
       box_warn(error);
     return NULL;
   }
-#else
-  HMODULE handle = LoadLibraryA(sofile);
-  if (!handle) {
-    box_warn("LoadLibraryA %s error %s", sofile, sys_err_strA());
-    return NULL;
-  }
-#define dlsym GetProcAddress
-#endif
 
   GCIN_module_callback_functions st;
   *(void **) (&st.module_init_win) = dlsym(handle, "module_init_win");

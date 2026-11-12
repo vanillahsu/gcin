@@ -5,9 +5,7 @@ void p_err_dialog(char *msg);
 void box_warn(char *fmt,...);
 char *sys_err_strA();
 
-#if UNIX
 u_char isX11();
-#endif
 
 #if DEBUG
 void __gcin_dbg_(const char *fmt,...);

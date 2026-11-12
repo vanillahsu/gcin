@@ -5,23 +5,13 @@
 #include "os-dep.h"
 #include <gtk/gtk.h>
 #include <string.h>
-#if UNIX
 #include "IMdkit.h"
 #include "Xi18n.h"
-#endif
 #if GCIN_i18n_message
 #include <libintl.h>
 #define _(STRING) gettext(STRING)
 #else
-#if UNIX
 #define _(STRING) (STRING)
-#else
-#if _USRDLL
-#define _(x) gmf.mf__utf16_8(x)
-#else
-#define _(x) __utf16_8(x)
-#endif
-#endif
 #endif
 
 #define N_(STRING) STRING
@@ -55,19 +45,15 @@ void *memdup(void *p, int n);
 #define tzmalloc(type,n)  (type*)zmalloc(sizeof(type) * (n))
 #define trealloc(p,type,n)  (type*)realloc(p, sizeof(type) * (n+1))
 #define tmemdup(p,type,n) (type*)memdup(p, sizeof(type) * n)
-#if UNIX
 extern Display *dpy;
-#endif
 
 extern char *TableDir;
 extern GtkWidget *gwin0;
 extern GdkWindow *gdkwin0;
 extern Window xwin0;
 extern Window root;
-#if UNIX
 void loadIC();
 IC *FindIC(CARD16 icid);
-#endif
 extern ClientState *current_CS;
 
 enum {
@@ -147,20 +133,14 @@ int utf8_str_N(char *str);
 void utf8cpyn(char *t, char *s, int n);
 void utf8cpy_bytes(char *t, char *s, int n);
 char *myfgets(char *buf, int bufN, FILE *fp);
-#if UNIX
 Atom get_gcin_atom(Display *dpy);
-#endif
 char *half_char_to_full_char(KeySym xkey);
 void send_text(char *text);
 void send_utf8_ch(char *bchar);
 void send_ascii(char key);
 void bell();
 void set_label_font_size(GtkWidget *label, int size);
-#if UNIX
 void send_gcin_message(Display *dpy, char *s);
-#else
-void send_gcin_message(char *s);
-#endif
 void check_CS();
 gint64 current_time();
 void get_win_size(GtkWidget *win, int *width, int *height);
@@ -172,10 +152,6 @@ gboolean gcin_edit_display_ap_only();
 gboolean gcin_display_on_the_spot_key();
 void char_play(char *utf8);
 void skip_utf8_sigature(FILE *fp);
-#if WIN32
-char *__utf16_8(wchar_t *s);
-void win32_init_win(GtkWidget *win);
-#endif
 
 #define BITON(flag, bit) ((flag) & (bit))
 

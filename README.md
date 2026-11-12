@@ -8,7 +8,7 @@ GTK 2/3/4、Qt 5/6 的 input method module 或 XIM 連到 gcin。
 
 - GTK 4 與 Qt 6 的 input method module，並修正 Wayland、HiDPI 與密碼欄位的問題。
 - 新酷音（libchewing）、小麥注音（McBopomofo）與好打注音（Guanyinma）模組；這些模組和日文 Anthy 都有自己的設定視窗。
-- 改用 CMake 建置，拿掉原本的 `./configure`，以及 Qt 3、Qt 4 與 Windows 的建置。
+- 改用 CMake 建置，拿掉原本的 `./configure`，以及 Qt 3、Qt 4 與 Windows 的建置；程式碼裡的 Windows 分支也一併刪除。
 - 一套在 Xvfb 裡實際打字的測試，見 [tests/README.md](tests/README.md)。
 - 許多記憶體安全、卡住與當掉問題的修正。
 

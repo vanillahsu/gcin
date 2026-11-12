@@ -4,11 +4,7 @@
 #include "win-sym.h"
 #include "eggtrayicon.h"
 #include <string.h>
-#if UNIX
 #include <signal.h>
-#else
-#include <process.h>
-#endif
 #include "gst.h"
 #include "pho-kbm-name.h"
 
@@ -22,16 +18,6 @@ GtkStatusIcon *icon_main=NULL, *icon_state=NULL;
 
 void cb_trad_sim_toggle();
 
-#if WIN32
-void cb_sim2trad(GtkCheckMenuItem *checkmenuitem, gpointer dat)
-{
-  win32exec("sim2trad.exe");
-}
-void cb_trad2sim(GtkCheckMenuItem *checkmenuitem, gpointer dat)
-{
-  win32exec("trad2sim.exe");
-}
-#else
 void cb_sim2trad(GtkCheckMenuItem *checkmenuitem, gpointer dat)
 {
   char *argv[] = {GCIN_BIN_DIR"/sim2trad", NULL};
@@ -43,7 +29,6 @@ void cb_trad2sim(GtkCheckMenuItem *checkmenuitem, gpointer dat)
   char *argv[] = {GCIN_BIN_DIR"/trad2sim", NULL};
   gcin_spawn_async(argv);
 }
-#endif
 
 
 void cb_tog_phospeak(GtkCheckMenuItem *checkmenuitem, gpointer dat)
@@ -57,20 +42,6 @@ void do_exit();
 
 void restart_gcin(GtkCheckMenuItem *checkmenuitem, gpointer dat)
 {
-#if UNIX && 0
-  // doesn't work, why ?
-  if (fork()==0) {
-    sleep(5);
-    char exe[512];    
-    int len;
-    if ((len=readlink("/proc/self/exe", exe, sizeof(exe)))>0) {
-	  exe[len]=0;	  
-	  dbg("exe %s\n", exe);
-	  //putenv("GCIN_DAEMON=");
-      execl(exe, "gcin", NULL);  
-	}
-  }
-#endif
   do_exit();
 }
 
@@ -153,9 +124,6 @@ static MITEM mitems_main[] = {
 	  , restart_gcin},
   {"念出發音", NULL, cb_tog_phospeak, &phonetic_speak},
   {"小鍵盤", NULL, kbm_toggle_, &win_kbm_on},
-#if UNIX && 0
-  {"選擇輸入法", GTK_STOCK_INDEX, cb_inmd_menu, NULL},
-#endif
   {NULL}
 };
 
@@ -270,10 +238,8 @@ void update_item_active_all()
     update_item_active(mitems_main);
     update_item_active(mitems_state);
   }
-#if UNIX
   else
     update_item_active_unix();
-#endif
 }
 
 
@@ -288,7 +254,6 @@ static void cb_popup(GtkStatusIcon *status_icon, guint button, guint activate_ti
 {
 //  dbg("cb_popup\n");
   switch (button) {
-#if UNIX
     case 1:
       toggle_im_enabled();
 
@@ -296,7 +261,6 @@ static void cb_popup(GtkStatusIcon *status_icon, guint button, guint activate_ti
     case 2:
       kbm_toggle();
       break;
-#endif
     case 3:
 //      dbg("tray_menu %x\n", tray_menu);
       if (!tray_menu)
@@ -323,11 +287,9 @@ static void cb_popup_state(GtkStatusIcon *status_icon, guint button, guint activ
   switch (button) {
 
     case 1:
-#if UNIX
       toggle_im_enabled();
       break;
     case 2:
-#endif
       kbm_toggle();
       break;
     case 3:
@@ -385,20 +347,10 @@ extern gboolean capslock_on;
 
 void load_tray_icon_win32()
 {
-#if WIN32
-  // when login, creating icon too early may cause block in gtk_status_icon_new_from_file
-  if (win32_tray_disabled /* || !gcin_status_tray */)
-    return;
-#endif
 
 //  dbg("load_tray_icon_win32\n");
-#if UNIX
   char *tip;
   tip="";
-#else
-  wchar_t *tip;
-  tip=L"";
-#endif
 
   char *iconame="en-tsin.png";
   char tt[32];
@@ -477,10 +429,8 @@ void load_tray_icon_win32()
     return;
 
 
-#if UNIX
   if (gcin_win32_icon==GCIN_TRAY_UNIX)
     return;
-#endif
 
   if (icon_main) {
 //    dbg("set %s %s\n", fname, fname_state);

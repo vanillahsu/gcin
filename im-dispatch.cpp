@@ -1,11 +1,9 @@
-#if UNIX
 #include <errno.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#endif
 
 #include <string.h>
 #include "gcin.h"
@@ -17,58 +15,10 @@
 
 #define DBG 0
 
-#if !UNIX
-#if SHARED_MEMORY
-static int myread(GCIN_SHM fd, void *buf, int bufN)
-#else
-static int myread(HANDLE fd, void *buf, int bufN)
-#endif
-{
-  int ofs=0, toN = bufN;
-
-#if SHARED_MEMORY
-  return gcin_shm_read(fd, buf, bufN);
-#else
-  while (toN) {
-    DWORD bytes = 0;
-     for(int loop=0;loop < 10000; loop++) {
-       bytes = 0;
-       if (PeekNamedPipe(fd, NULL, 0, NULL, &bytes, NULL)) {
-//         dbg("bytes %d\n", bytes);
-       } else
-         dbg("PeekNamedPipe failed %s", sys_err_strA());
-
-       if (bytes > 0)
-         break;
-
-       Sleep(10);
-     }
-
-     if (!bytes)
-       return -1;
-
-	dbg("bytes:%d %d\n", bytes, toN);
-
-	if (bytes > toN)
-		bytes = toN;
-
-    DWORD rn;
-    BOOL r = ReadFile(fd, ((char *)buf) + ofs, bytes, &rn, 0);
-    if (!r)
-      return -1;
-    ofs+=rn;
-    toN-=rn;
-  };
-  return bufN;
-#endif
-}
-#endif
-
 
 GCIN_ENT *gcin_clients;
 int gcin_clientsN;
 
-#if UNIX
 void foreach_gcin_client_state(void (*fn)(ClientState *))
 {
   int i;
@@ -76,13 +26,7 @@ void foreach_gcin_client_state(void (*fn)(ClientState *))
     if (gcin_clients[i].cs)
       fn(gcin_clients[i].cs);
 }
-#else
-void foreach_gcin_client_state(void (*fn)(ClientState *))
-{
-}
-#endif
 
-#if UNIX
 // Reads run on the main loop, where waiting for one client stalls input for
 // every application, so never wait: keep what has arrived and return. The
 // watch fires again when more does.
@@ -162,48 +106,6 @@ static int client_req_ready(int fd, GCIN_req *req, char *msg)
   ent->rx_decrypted = FALSE;
   return 1;
 }
-#endif
-
-#if WIN32
-// need to use Enter/Leave CriticalSection in the future
-int find_im_client(HANDLE hand)
-{
-	int i;
-	for(i=0;i<gcin_clientsN;i++)
-		if (gcin_clients[i].fd == hand)
-			break;
-	if (i==gcin_clientsN)
-		return -1;
-	return i;
-}
-
-#if SHARED_MEMORY
-void add_im_client(GCIN_SHM hand, int i, DWORD pid)
-{
-	if (i==gcin_clientsN) {
-		gcin_clientsN++;
-		gcin_clients=trealloc(gcin_clients, GCIN_ENT, gcin_clientsN);
-	}
-
-	ZeroMemory(&gcin_clients[i], sizeof(GCIN_ENT));
-	gcin_clients[i].fd = hand;
-	gcin_clients[i].pid = pid;
-}
-#else
-int add_im_client(HANDLE hand)
-{
-	int i = find_im_client(0);
-	if (i<0) {
-		gcin_clients=trealloc(gcin_clients, GCIN_ENT, gcin_clientsN);
-		i=gcin_clientsN++;
-	}
-
-	ZeroMemory(&gcin_clients[i], sizeof(GCIN_ENT));
-	gcin_clients[i].fd = hand;
-	return i;
-}
-#endif
-#endif
 
 extern GCIN_PASSWD my_passwd;
 
@@ -225,39 +127,8 @@ void dbg_time(char *fmt,...);
 extern char *output_buffer;
 extern int output_bufferN;
 
-#if UNIX
 int write_enc(int fd, void *p, int n)
-#else
-#if SHARED_MEMORY
-int write_enc(GCIN_SHM fd, void *p, int n)
-#else
-int write_enc(HANDLE fd, void *p, int n)
-#endif
-#endif
 {
-#if WIN32
-#if SHARED_MEMORY
-  return gcin_shm_write(fd, p, n);
-#else
-  int loop=0;
-  int twN=0;
-  while (n > 0 && loop < 50) {
-    DWORD wn;
-     BOOL r = WriteFile(fd, (char *)p, n, &wn, 0);
-     if (!r) {
-       dbg("write_enc %s\n", sys_err_strA());
-	   return -1;
-     }
-
-	 twN+=wn;
-	 n-=wn;
-	 loop++;
-	 p=(char *)p+wn;
-  }
-
-  return twN;
-#endif
-#else
   if (!fd)
     return 0;
 
@@ -286,37 +157,20 @@ int write_enc(HANDLE fd, void *p, int n)
   }
 
   return r;
-#endif
 }
 
 #ifdef __cplusplus
 extern "C" void gdk_input_remove	  (gint		     tag);
 #endif
 
-#if WIN32
-typedef int socklen_t;
-#else
 #include <pwd.h>
-#endif
 
-#if UNIX
 static void shutdown_client(int fd)
-#else
-#if SHARED_MEMORY
-void shutdown_client(GCIN_SHM fd)
-#else
-static void shutdown_client(HANDLE fd)
-#endif
-#endif
 {
   dbg("client shutdown fd %d\n", fd);
-#if UNIX
   g_source_remove(gcin_clients[fd].tag);
   gcin_clients[fd].write_failed = FALSE;
   int idx = fd;
-#else
-  int idx = find_im_client(fd);
-#endif
 
   if (gcin_clients[idx].cs == current_CS) {
     hide_in_win(current_CS);
@@ -327,67 +181,30 @@ dbg("llllll\n");
 
   free(gcin_clients[idx].cs);
   gcin_clients[idx].cs = NULL;
-#if UNIX
   g_io_channel_unref(gcin_clients[idx].channel);
   dbg("after g_object_unref\n");
   gcin_clients[idx].fd = 0;
-#else
-  gcin_clients[idx].fd = NULL;
-#endif
 
-#if UNIX && 0
-  int uid = getuid();
-  struct passwd *pwd;
-  if (uid>0 && uid<500)
-    exit(0);
-#endif
-#if UNIX
   close(fd);
-#else
-#if SHARED_MEMORY
-  gcin_shm_close(fd);
-#else
-  CloseHandle(fd);
-#endif
-//  CloseHandle(handle);
-#endif
 }
 
 void message_cb(char *message);
 void save_CS_temp_to_current();
 void disp_tray_icon();
 void gcin_set_tsin_pho_mode(ClientState *cs, gboolean pho_mode);
-#if WIN32
-extern int dpy_x_ofs, dpy_y_ofs;
-#endif
 
-#if UNIX
 void process_client_req(int fd)
-#else
-#if SHARED_MEMORY
-void process_client_req(GCIN_SHM fd)
-#else
-void process_client_req(HANDLE fd)
-#endif
-#endif
 {
   GCIN_req req;
 #if DBG
   dbg("svr--> process_client_req %d\n", fd);
 #endif
 
-#if UNIX
   char rx_msg[GCIN_MAX_MESSAGE];
   int rn = client_req_ready(fd, &req, rx_msg);
 
   if (!rn)
     return;
-#else
-#if SHARED_MEMORY
-  gcin_start_shm_read(fd);
-#endif
-  int rn = myread(fd, &req, sizeof(req));
-#endif
 
   if (rn <= 0) {
     shutdown_client(fd);
@@ -406,13 +223,8 @@ void process_client_req(HANDLE fd)
   if (current_CS && req.client_win == current_CS->client_win) {
     cs = current_CS;
   } else {
-#if UNIX
     int idx = fd;
     cs = gcin_clients[fd].cs;
-#else
-    int idx = find_im_client(fd);
-    cs = gcin_clients[idx].cs;
-#endif
 
     int new_cli = 0;
     if (!cs) {
@@ -424,20 +236,10 @@ void process_client_req(HANDLE fd)
     cs->b_gcin_protocol = TRUE;
     cs->input_style = InputStyleOverSpot;
 
-#if WIN32
-    cs->use_preedit = TRUE;
-#endif
-
-#if UNIX
     if (gcin_init_im_enabled && new_cli)
-#else
-    if (new_cli)
-#endif
     {
       dbg("new_cli default_input_method:%d cs:%x\n", default_input_method, cs);
-#if UNIX
       if (!current_CS)
-#endif
       {
         current_CS = cs;
         save_CS_temp_to_current();
@@ -452,15 +254,8 @@ void process_client_req(HANDLE fd)
     p_err("bad cs\n");
 
   if (req.req_no != GCIN_req_message) {
-#if UNIX
     cs->spot_location.x = req.spot_location.x;
     cs->spot_location.y = req.spot_location.y;
-#else
-    cs->spot_location.x = req.spot_location.x - dpy_x_ofs;
-    cs->spot_location.y = req.spot_location.y - dpy_y_ofs;
-
-	dbg("req.spot_location.x %d %d\n", req.spot_location.x, dpy_x_ofs);
-#endif
   }
 
   gboolean status;
@@ -473,19 +268,6 @@ void process_client_req(HANDLE fd)
       current_CS = cs;
       save_CS_temp_to_current();
 
-#if DBG && 0
-      {
-        char tt[128];
-
-        if (req.keyeve.key < 127) {
-          sprintf(tt,"'%c'", req.keyeve.key);
-        } else {
-          strcpy(tt, XKeysymToString(req.keyeve.key));
-        }
-
-        dbg_time("GCIN_key_press  %x %s\n", cs, tt);
-      }
-#endif
       to_gcin_endian_4(&req.keyeve.key);
       to_gcin_endian_4(&req.keyeve.state);
 
@@ -536,37 +318,6 @@ void process_client_req(HANDLE fd)
       }
 
       break;
-#if WIN32
-    case GCIN_req_test_key_press:
-    case GCIN_req_test_key_release:
-      current_CS = cs;
-      save_CS_temp_to_current();
-      to_gcin_endian_4(&req.keyeve.key);
-      to_gcin_endian_4(&req.keyeve.state);
-
-#if   DBG
-	  dbg("%s %x %x predit:%d\n", req.req_no == GCIN_req_test_key_press?"key_press":"key_release",
-	  req.keyeve.key, req.keyeve.state, cs->use_preedit);
-#endif
-
-      if (req.req_no==GCIN_req_test_key_press)
-        status = ProcessTestKeyPress(req.keyeve.key, req.keyeve.state);
-      else
-        status = ProcessTestKeyRelease(req.keyeve.key, req.keyeve.state);
-
-      if (status)
-        reply.flag |= GCIN_reply_key_processed;
-
-      reply.datalen = 0;
-      to_gcin_endian_4(&reply.flag);
-      to_gcin_endian_4(&reply.datalen);
-
-#if SHARED_MEMORY
-	  gcin_start_shm_write(fd);
-#endif
-      write_enc(fd, &reply, sizeof(reply));
-      break;
-#endif
     case GCIN_req_focus_in:
 #if DBG
       dbg_time("GCIN_req_focus_in  %x %d %d\n",cs, cs->spot_location.x, cs->spot_location.y);
@@ -582,7 +333,6 @@ void process_client_req(HANDLE fd)
 #endif
       gcin_FocusOut(cs);
       break;
-#if UNIX
     case GCIN_req_focus_out2:
       {
 #if DBG
@@ -608,7 +358,6 @@ void process_client_req(HANDLE fd)
       }
       }
       break;
-#endif
     case GCIN_req_set_cursor_location:
 #if DBG || 0
       dbg_time("set_cursor_location %p %d %d\n", cs,
@@ -673,10 +422,8 @@ void process_client_req(HANDLE fd)
 	  }
       if (write_enc(fd, &cursor, sizeof(cursor)) < 0)
 		  break;
-#if WIN32 || 1
       if (write_enc(fd, &sub_comp_len, sizeof(sub_comp_len)) < 0)
 		  break;
-#endif
 //      dbg("uuuuuuuuuuuuuuuuu len:%d %d cursor:%d\n", len, attrN, cursor);
       }
       break;
@@ -689,37 +436,11 @@ void process_client_req(HANDLE fd)
     case GCIN_req_message:
       {
 //        dbg("GCIN_req_message\n");
-#if UNIX
         message_cb(rx_msg);
-#else
-        short len=0;
-        int rn = myread(fd, &len, sizeof(len));
-        if (rn <= 0) {
-cli_down:
-          shutdown_client(fd);
-          return;
-        }
-
-        char buf[512];
-        // message should include '\0'
-        if (len <= 0 || len >= (int)sizeof(buf))
-          goto cli_down;
-
-        if (myread(fd, buf, len)<=0)
-          goto cli_down;
-        buf[len] = 0;
-        message_cb(buf);
-#endif
       }
       break;
-#if WIN32
-	case GCIN_req_set_tsin_pho_mode:
-	  gcin_set_tsin_pho_mode(cs, req.flag);
-	  break;
-#endif
     default:
       dbg_time("Invalid request %x from:", req.req_no);
-#if UNIX
       struct sockaddr_in addr;
       socklen_t len=sizeof(addr);
       bzero(&addr, sizeof(addr));
@@ -729,13 +450,10 @@ cli_down:
       } else {
         perror("getpeername\n");
       }
-#endif
       shutdown_client(fd);
       break;
   }
 
-#if UNIX
   if (gcin_clients[fd].write_failed)
     shutdown_client(fd);
-#endif
 }

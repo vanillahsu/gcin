@@ -73,19 +73,7 @@ extern FILE *dbgfp;
 
 void prph(phokey_t kk)
 {
-#if UNIX
 	prph2(kk);
-#else
-#if DEBUG
-#if USE_FP
-	prph2(dbgfp, kk);
-#else
-	prph2(kk);
-#endif
-#else
-	prph2(kk);
-#endif
-#endif
 }
 
 

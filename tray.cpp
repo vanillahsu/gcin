@@ -7,7 +7,6 @@
 #include <signal.h>
 #include "gst.h"
 
-#if UNIX
 static GdkPixbuf *pixbuf, *pixbuf_ch;
 static PangoLayout* pango;
 static GtkWidget *da;
@@ -249,7 +248,6 @@ void cb_sim2trad(GtkCheckMenuItem *checkmenuitem, gpointer dat);
 void cb_trad2sim(GtkCheckMenuItem *checkmenuitem, gpointer dat);
 
 void restart_gcin(GtkCheckMenuItem *checkmenuitem, gpointer dat);
-#endif  // UNIX
 
 
 void cb_tog_phospeak(GtkCheckMenuItem *checkmenuitem, gpointer dat);
@@ -303,7 +301,6 @@ gint inmd_switch_popup_handler (GtkWidget *widget, GdkEvent *event);
 extern gboolean win_kbm_inited;
 
 
-#if UNIX
 void toggle_im_enabled(), kbm_toggle();
 gboolean
 tray_button_press_event_cb (GtkWidget * button, GdkEventButton * event, gpointer userdata)
@@ -456,4 +453,3 @@ void init_tray()
 {
   g_timeout_add(5000, create_tray, NULL);
 }
-#endif

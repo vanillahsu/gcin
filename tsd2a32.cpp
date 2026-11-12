@@ -7,11 +7,6 @@
 int phcount;
 void prph2_fp(FILE *fp, phokey_t kk);
 
-#if WIN32
-void init_gcin_program_files();
- #pragma comment(linker, "/subsystem:\"windows\" /entry:\"mainCRTStartup\"")
-#endif
-
 void get_keymap_str(u_int64_t k, char *keymap, int keybits, char tkey[]);
 char *phokey2pinyin(phokey_t k);
 gboolean is_pinyin_kbm();
@@ -440,13 +435,8 @@ stop:
 
   if (binary_out) {
 
-#if UNIX
     putenv("GCIN_NO_RELOAD=");
     unix_exec("tsa2d32", fname_out, fname_out_save, NULL);
-#else
-    _putenv("GCIN_NO_RELOAD=Y");
-    win32exec_va("tsa2d32", fname_out, fname_out_save, NULL);
-#endif
   }
 
   exit(0);

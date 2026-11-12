@@ -1,24 +1,11 @@
 #include "os-dep.h"
 #include "gcin.h"
-#if UNIX
 #include <pwd.h>
-#endif
-#if UNIX
 #include <dirent.h>
 #include <X11/Xatom.h>
-#else
-#include <shellapi.h>
-#include <shlobj.h>
-#include <io.h>
-#endif
 
 #if !CLIENT_LIB
-#if WIN32
-char *TableDir;
-void init_gcin_program_files();
-#else
 char *TableDir=GCIN_TABLE_DIR;
-#endif
 
 void init_TableDir()
 {
@@ -30,14 +17,6 @@ void init_TableDir()
     return;
   }
 
-#if WIN32
-  char tt[MAX_PATH];
-  init_gcin_program_files();
-
-  sprintf_s(tt, sizeof(tt), "%s\\table", gcin_program_files_path);
-  TableDir=strdup(tt);
-  dbg("%s\n", TableDir);
-#endif
 }
 
 
@@ -57,11 +36,6 @@ void gcin_path_suffix_(char out[], char *path, char *suffix)
 
 void get_gcin_dir_(char *tt)
 {
-#if WIN32
-  char appdata[MAX_PATH];
-  SHGetFolderPathA(NULL,CSIDL_APPDATA, NULL, SHGFP_TYPE_CURRENT, appdata);
-  put_path(tt, g_build_filename(appdata, "gcin", NULL));
-#else
     const char *home = getenv("HOME");
     if (!home || !home[0]) {
       struct passwd *pw = getpwuid(getuid());
@@ -72,7 +46,6 @@ void get_gcin_dir_(char *tt)
       p_err("HOME is unset");
 
     put_path(tt, g_build_filename(home, ".gcin", NULL));
-#endif
 }
 
 
@@ -80,11 +53,7 @@ gboolean get_gcin_user_fname_(char *name, char fname[])
 {
   get_gcin_dir_(fname);
   put_path(fname, g_build_filename(fname, name, NULL));
-#if UNIX
   return access(fname, R_OK)==0;
-#else
-  return (_access(fname, 04) >=0);
-#endif
 }
 
 void get_gcin_conf_fname_(char *name, char fname[])
@@ -180,7 +149,6 @@ void get_sys_table_file_name_(char *name, char fname[])
 }
 #endif
 
-#if UNIX
 char *get_gcin_xim_name()
 {
   char *xim_name;
@@ -215,4 +183,3 @@ Atom get_gcin_atom(Display *dpy)
 
   return atom;
 }
-#endif

@@ -132,7 +132,7 @@ add_library(gcin_settings INTERFACE)
 target_include_directories(gcin_settings INTERFACE
   ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/IMdkit/include ${CMAKE_SOURCE_DIR}/im-client)
 target_compile_definitions(gcin_settings INTERFACE
-  UNIX=1 DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS}
+  DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS}
   GCIN_TABLE_DIR="${GCIN_TABLE_DIR}"
   GCIN_OGG_DIR="${GCIN_DATA_DIR}/ogg"
   DOC_DIR="${GCIN_DOC_DIR}"
@@ -182,7 +182,7 @@ set_target_properties(gcin-im-client PROPERTIES
 target_include_directories(gcin-im-client PRIVATE
   im-client ${CMAKE_SOURCE_DIR} IMdkit/include)
 target_compile_definitions(gcin-im-client PRIVATE
-  UNIX=1 CLIENT_LIB=1 DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS}
+  CLIENT_LIB=1 DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS}
   GCIN_BIN_DIR="${CMAKE_INSTALL_FULL_BINDIR}" GCIN_TABLE_DIR="${GCIN_TABLE_DIR}")
 target_link_libraries(gcin-im-client PRIVATE PkgConfig::GTK PkgConfig::X11)
 install(TARGETS gcin-im-client LIBRARY DESTINATION ${GCIN_LIB_DIR} NAMELINK_COMPONENT Unspecified)
@@ -475,7 +475,7 @@ function(gcin_gtk_im name gtk_target dest)
   target_include_directories(${name} PRIVATE
     gtk-im im-client ${CMAKE_SOURCE_DIR} IMdkit/include)
   target_compile_definitions(${name} PRIVATE
-    UNIX=1 CLIENT_LIB=1 DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS})
+    CLIENT_LIB=1 DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS})
   target_link_libraries(${name} PRIVATE gcin-im-client ${gtk_target} PkgConfig::X11)
   gcin_uses_private_libs(${name})
   install(TARGETS ${name} LIBRARY DESTINATION ${dest})
@@ -505,7 +505,6 @@ if(GCIN_USE_GTK4_IM)
     set_target_properties(gtk4-im PROPERTIES
       OUTPUT_NAME im-gcin LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/gtk4-im)
     target_include_directories(gtk4-im PRIVATE im-client)
-    target_compile_definitions(gtk4-im PRIVATE UNIX=1)
     target_link_libraries(gtk4-im PRIVATE gcin-im-client PkgConfig::GTK4 PkgConfig::X11)
     gcin_uses_private_libs(gtk4-im)
     install(TARGETS gtk4-im LIBRARY DESTINATION ${GCIN_GTK4_IM_DIR})
@@ -537,7 +536,7 @@ function(gcin_qt_im name dir qt_core qt_gui private_includes dest)
     LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${dir})
   target_include_directories(${name} PRIVATE ${dir} im-client ${CMAKE_SOURCE_DIR} ${private_includes})
   target_compile_definitions(${name} PRIVATE
-    UNIX=1 DEBUG=${GCIN_DEBUG_VALUE} QT_SHARED QT_IMMODULE _REENTRANT)
+    DEBUG=${GCIN_DEBUG_VALUE} QT_SHARED QT_IMMODULE _REENTRANT)
   target_link_libraries(${name} PRIVATE gcin-im-client ${qt_core} ${qt_gui})
   gcin_uses_private_libs(${name})
   install(TARGETS ${name} LIBRARY DESTINATION ${dest})

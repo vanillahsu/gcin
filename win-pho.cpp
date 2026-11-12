@@ -23,28 +23,11 @@ void disp_pho(int index, char *phochar)
   disp_pho_sub(label_pho, index, phochar);
 }
 
-#if WIN32
-static int timeout_handle_pho;
-gboolean timeout_minimize_win_pho(gpointer data)
-{
-  if (!gwin_pho)
-    return FALSE;
-  gtk_window_resize(GTK_WINDOW(gwin_pho), 1, 1);
-//  gtk_window_present(GTK_WINDOW(gwin0));
-  timeout_handle_pho = 0;
-  return FALSE;
-}
-#endif
-
 
 void minimize_win_pho()
 {
   gtk_window_resize(GTK_WINDOW(gwin_pho), 1, 1);
 
-#if WIN32
-  if (!timeout_handle_pho)
-	timeout_handle_pho = g_timeout_add(50, timeout_minimize_win_pho, NULL);
-#endif
 }
 
 
@@ -278,18 +261,14 @@ void show_win_pho()
       inmd[default_input_method].method_type==method_type_PHO)
     return;
 
-#if UNIX
   if (!GTK_WIDGET_VISIBLE(gwin_pho))
-#endif
   {
     gtk_widget_show(gwin_pho);
     move_win_pho(win_x, win_y);
   }
 
   gtk_widget_show(gwin_pho);
-#if UNIX
   if (current_CS->b_raise_window)
-#endif
     gtk_window_present(GTK_WINDOW(gwin_pho));
 
   show_win_sym();
@@ -308,13 +287,6 @@ void hide_win_pho()
 // dbg("hide_win_pho\n");
   if (!gwin_pho)
     return;
-
-#if WIN32
-  if (timeout_handle_pho) {
-	  g_source_remove(timeout_handle_pho);
-	  timeout_handle_pho = 0;
-  }
-#endif
 
   gtk_widget_hide(gwin_pho);
   hide_win_sym();

@@ -589,10 +589,6 @@ int ch_key_to_ch_pho_idx(phokey_t phkey, char *utf8)
   }
 }
 
-#if WIN32
-#include <share.h>
-#endif
-
 static FILE *fw;
 
 void close_pho_fw()
@@ -633,11 +629,7 @@ void inc_pho_count(phokey_t key, int ch_idx)
 #endif
 
 //  dbg("phofname %s\n", phofname);
-#if UNIX
   if (!fw && (fw=fopen(phofname,"rb+"))==NULL)
-#else
-if (!fw && (fw=_fsopen(phofname,"rb+", _SH_DENYWR))==NULL)
-#endif
   {
     p_err("err %s\n", phofname);
   }
@@ -1126,26 +1118,16 @@ int get_in_area_pho_tsin_str(char *out);
 
 int pho_get_preedit(char *str, GCIN_PREEDIT_ATTR attr[], int *cursor, int *sub_comp_len)
 {
-#if WIN32 || 1
   *sub_comp_len = !typ_pho_empty();;
   if (gwin_pho && GTK_WIDGET_VISIBLE(gwin_pho))
     *sub_comp_len|=2;
-#endif
   int attrN=0;
-#if DEBUG && 0
-  dbg("tsin_get_preedit\n");
-#endif
   str[0]=0;
   if (gcin_display_on_the_spot_key())
     get_in_area_pho_tsin_str(str);
 
-#if DEBUG && 0
-  dbg("'%s'\n", str);
-#endif
-
   *cursor = 0;
 #if 0
-#if WIN32 || 1
   *comp_flag = !typ_pho_empty();
   if (gwin1 && GTK_WIDGET_VISIBLE(gwin1))
     *comp_flag|=2;
@@ -1154,12 +1136,10 @@ int pho_get_preedit(char *str, GCIN_PREEDIT_ATTR attr[], int *cursor, int *sub_c
 	*comp_flag|=4;
 #endif
 #endif
-#endif
 
   return attrN;
 }
 
-#if WIN32 || 1
 static PHO_ST temp_pho_st;
 void pho_save_gst()
 {
@@ -1170,4 +1150,3 @@ void pho_restore_gst()
 {
   poo = temp_pho_st;
 }
-#endif

@@ -109,9 +109,7 @@ static gboolean cb_gtab_conf_ok( GtkWidget *widget,
   save_menu_val(GTAB_UNIQUE_AUTO_SEND, opt_gtab_unique_auto_send);
 
   send_gcin_message(
-#if UNIX
 	  GDK_DISPLAY(),
-#endif
 	  CHANGE_FONT_SIZE);
   gtk_widget_destroy(gcin_gtab_conf_window); gcin_gtab_conf_window = NULL;
 
@@ -138,7 +136,6 @@ static gboolean cb_gtab_edit_append( GtkWidget *widget,
     return TRUE;
 
   char append_fname[128];
-#if UNIX
   snprintf(append_fname, sizeof(append_fname), "%s.append", fname);
   char user_fname[GCIN_PATH_MAX];
   get_gcin_user_fname(append_fname, user_fname);
@@ -148,16 +145,6 @@ static gboolean cb_gtab_edit_append( GtkWidget *widget,
 
   char *edit[] = {utf8_edit, user_fname, NULL};
   gcin_spawn_wait(edit, FALSE);
-#else
-  strcat(strcpy(append_fname, fname), ".append");
-  char user_fname[GCIN_PATH_MAX];
-  get_gcin_user_fname(append_fname, user_fname);
-  if (GetFileAttributesA(user_fname) == INVALID_FILE_ATTRIBUTES)
-    win32exec_script("gtab.append_prepare.bat", user_fname);
-  else {
-    win32exec_script("utf8-edit.bat", user_fname);
-  }
-#endif
   return TRUE;
 }
 

@@ -42,7 +42,7 @@
 #endif
 
 // The daemon and tools use Xlib throughout, so on Wayland they run through XWayland.
-#if UNIX && GTK_CHECK_VERSION(3,10,0)
+#if GTK_CHECK_VERSION(3,10,0)
 #define gdk_init(argc, argv) (gdk_set_allowed_backends("x11"), gdk_init(argc, argv))
 #define gtk_init(argc, argv) (gdk_set_allowed_backends("x11"), gtk_init(argc, argv))
 #endif

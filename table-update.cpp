@@ -1,10 +1,7 @@
 #include "gcin.h"
 #include <sys/stat.h>
-#if UNIX
 #include <limits.h>
-#endif
 
-#if UNIX
 int gcin_copy_file(char *from, char *to)
 {
   char *data = NULL;
@@ -14,11 +11,9 @@ int gcin_copy_file(char *from, char *to)
   g_free(data);
   return ok;
 }
-#endif
 
 void update_table_file(char *name, int version)
 {
-#if UNIX
   char fname_user[GCIN_PATH_MAX];
   char fname_version[GCIN_PATH_MAX];
   char fname_sys[GCIN_PATH_MAX];
@@ -49,5 +44,4 @@ void update_table_file(char *name, int version)
     fprintf(fp, "%d\n", version);
     fclose(fp);
   }
-#endif
 }

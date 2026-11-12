@@ -8,9 +8,6 @@
 #include "win-save-phrase.h"
 #include "gtab-buf.h"
 #include "gst.h"
-#if WIN32
-#include <io.h>
-#endif
 
 void disp_gbuf(), ClrIn(), clear_after_put();
 gboolean gtab_phrase_on();
@@ -258,10 +255,6 @@ void clear_gtab_buf_all()
 void minimize_win_gtab();
 void disp_gbuf()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   char *bf=gen_buf_str_disp();
   disp_label_edit(bf);
 
@@ -275,10 +268,6 @@ void disp_gbuf()
 
 void clear_gbuf_sel()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   ggg.gtab_buf_select = 0;
   ggg.total_matchN = 0;
   ggg.pg_idx = 0;
@@ -290,10 +279,6 @@ int gbuf_cursor_left()
   hide_gtab_pre_sel();
   if (!ggg.gbuf_cursor)
     return ggg.gbufN;
-#if WIN32
-  if (test_mode)
-    return 1;
-#endif
   if (ggg.gtab_buf_select)
     clear_gbuf_sel();
   ClrIn();
@@ -308,10 +293,6 @@ int gbuf_cursor_right()
   hide_gtab_pre_sel();
   if (ggg.gbuf_cursor==ggg.gbufN)
     return ggg.gbufN;
-#if WIN32
-  if (test_mode)
-    return 1;
-#endif
   if (ggg.gtab_buf_select)
     clear_gbuf_sel();
   ggg.gbuf_cursor++;
@@ -324,10 +305,6 @@ int gbuf_cursor_home()
   hide_gtab_pre_sel();
   if (!ggg.gbufN)
     return 0;
-#if WIN32
-  if (test_mode)
-    return 1;
-#endif
   if (ggg.gtab_buf_select)
     clear_gbuf_sel();
 
@@ -342,10 +319,6 @@ int gbuf_cursor_end()
   hide_gtab_pre_sel();
   if (!ggg.gbufN)
     return 0;
-#if WIN32
-  if (test_mode)
-    return 1;
-#endif
   if (ggg.gtab_buf_select)
     clear_gbuf_sel();
 
@@ -368,10 +341,6 @@ gboolean output_gbuf_()
 
   if (!ggg.gbufN)
     return FALSE;
-#if WIN32
-  if (test_mode)
-    return TRUE;
-#endif
   char *bf=gen_buf_str(0, TRUE);
 #if 1
   dbg("oggg.gbufN:%d ut %s\n", ggg.gbufN, bf);
@@ -450,10 +419,6 @@ gboolean check_gtab_fixed_mismatch(int idx, char *mtch, int plen)
 
 void set_gtab_user_head()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   gbuf[ggg.gbuf_cursor].flag |= FLAG_CHPHO_PHRASE_USER_HEAD;
 }
 
@@ -578,10 +543,6 @@ void hide_row2_if_necessary();
 char auto_end_punch[]=", . ? : ; ! [ ] 「 」 ， 。 ？ ； ： 、 ～ ！ （ ）";
 GEDIT *insert_gbuf_cursor(char **sel, int selN, u_int64_t key, gboolean b_gtab_en_no_spc)
 {
-#if WIN32
-  if (test_mode)
-	  return NULL;
-#endif
   dbg("insert_gbuf_cursor test_mode:%d\n", test_mode);
   hide_row2_if_necessary();
 
@@ -668,10 +629,6 @@ void set_gbuf_c_sel(int v)
 
 GEDIT *insert_gbuf_cursor1(char *s, u_int64_t key, gboolean b_gtab_en_no_spc)
 {
-#if WIN32
-   if (test_mode)
-	   return NULL;
-#endif
    if (!gtab_phrase_on())
      return NULL;
 
@@ -727,10 +684,6 @@ static int qcmp_key_N(const void *aa, const void *bb)
 
 void insert_gbuf_nokey(char *s)
 {
-#if WIN32
-   if (test_mode)
-     return;
-#endif
    if (!gtab_phrase_on())
      return;
 
@@ -778,10 +731,6 @@ void insert_gbuf_nokey(char *s)
 
 void insert_gbuf_cursor1_cond(char *s, u_int64_t key, gboolean valid_key)
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   dbg("insert_gbuf_cursor1_cond %s\n", s);
   if (valid_key)
     insert_gbuf_cursor1(s, key, FALSE);
@@ -791,10 +740,6 @@ void insert_gbuf_cursor1_cond(char *s, u_int64_t key, gboolean valid_key)
 
 void insert_gbuf_cursor_char(char ch)
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   char t[2];
   t[0]=ch;
   t[1]=0;
@@ -808,10 +753,6 @@ int gtab_buf_delete_ex(gboolean auto_hide)
 {
   if (ggg.gbuf_cursor==ggg.gbufN)
     return 0;
-#if WIN32
-  if (test_mode)
-    return 1;
-#endif
   if (ggg.gtab_buf_select)
     clear_gbuf_sel();
 
@@ -840,11 +781,6 @@ int gtab_buf_backspace_ex(gboolean auto_hide)
   if (!ggg.gbuf_cursor) {
     return ggg.gbufN>0;
   }
-
-#if WIN32
-  if (test_mode)
-    return 1;
-#endif
 
   ggg.gbuf_cursor--;
   gtab_buf_delete_ex(auto_hide);
@@ -886,13 +822,8 @@ void gtab_disp_sel()
 
   if (pbuf->selN > page_len())
     ggg.more_pg = 1;
-#if WIN32
-  show_win_gtab();
-  disp_selection0(FALSE, TRUE);
-#else
   disp_selection0(FALSE, TRUE);
   show_win_gtab();
-#endif
 }
 
 
@@ -900,10 +831,6 @@ int show_buf_select()
 {
   if (!ggg.gbufN)
     return 0;
-#if WIN32
-  if (test_mode)
-	  return 1;
-#endif
   int idx = ggg.gbuf_cursor==ggg.gbufN ? ggg.gbuf_cursor-1:ggg.gbuf_cursor;
   GEDIT *pbuf=&gbuf[idx];
   ggg.gtab_buf_select = 1;
@@ -927,10 +854,6 @@ void gbuf_prev_pg()
 
 void gbuf_next_pg()
 {
-#if WIN32
-  if (test_mode)
-	  return;
-#endif
   ggg.pg_idx += page_len();
   if (ggg.pg_idx >= ggg.total_matchN)
     ggg.pg_idx = 0;
@@ -953,12 +876,10 @@ int gtab_get_preedit(char *str, GCIN_PREEDIT_ATTR attr[], int *pcursor, int *sub
   str[0]=0;
   *pcursor=0;
 
-#if WIN32 || 1
   *sub_comp_len = ggg.ci > 0;
 #if 1
   if (ggg.gbufN && !gcin_edit_display_ap_only())
 	*sub_comp_len|=4;
-#endif
 #endif
   gboolean ap_only = gcin_edit_display_ap_only();
 
@@ -1018,14 +939,8 @@ int gtab_get_preedit(char *str, GCIN_PREEDIT_ATTR attr[], int *pcursor, int *sub
 extern GtkWidget *gwin_gtab;
 void gtab_reset()
 {
-#if UNIX
   if (!gwin_gtab)
     return;
-#endif
-#if WIN32
-  if (test_mode)
-	  return;
-#endif
   clear_gtab_buf_all();
   clear_gbuf_sel();
   ClrIn();
@@ -1079,10 +994,6 @@ gboolean save_gtab_buf_shift_enter()
 	int N = ggg.gbufN - start;
 	if (!N || N > MAX_CIN_PHR_N)
 		return 0;
-#if WIN32
-	if (test_mode)
-		return TRUE;
-#endif
 	save_gtab_buf_phrase_idx(start, N);
 	gbuf_cursor_end();
 	return 1;
@@ -1119,10 +1030,6 @@ extern GtkWidget *gwin1;
 
 void gtab_scan_pre_select(gboolean b_incr)
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   if (!gtab_phrase_pre_select)
     return;
@@ -1220,9 +1127,6 @@ gboolean gtab_pre_select_idx(int c)
 #if 0
   dbg("c %d %s  ggg.gbuf_cursor:%d,%d\n", c, tss.pre_sel[c].str,
     ggg.gbuf_cursor, ggg.gbufN);
-#endif
-#if WIN32
-  if (!test_mode)
 #endif
   {
 	  gtab_buf_backspaceN(gtab_pre_select_phrase_len);

@@ -87,11 +87,7 @@ static void get_gcin_conf_color(char *name, char **rstr, char *default_str)
 void load_setttings()
 {
   gcin_font_size = get_gcin_conf_int(GCIN_FONT_SIZE, 16);
-#if UNIX || 1
   get_gcin_conf_str(GCIN_FONT_NAME, &gcin_font_name, "Sans");
-#else
-  get_gcin_conf_str(GCIN_FONT_NAME, &gcin_font_name, "MingLiU Bold");
-#endif
   gcin_font_size_tsin_presel = get_gcin_conf_int(GCIN_FONT_SIZE_TSIN_PRESEL, 16);
   gcin_font_size_symbol = get_gcin_conf_int(GCIN_FONT_SIZE_SYMBOL, 12);
   gcin_font_size_tsin_pho_in = get_gcin_conf_int(GCIN_FONT_SIZE_TSIN_PHO_IN, 13);
@@ -111,12 +107,8 @@ void load_setttings()
   gcin_ctrl_punc = get_gcin_conf_int(GCIN_CTRL_PUNC, 1);
   en_pre_select = get_gcin_conf_int(EN_PRE_SELECT, 1);
 
-#if UNIX
   gcin_init_im_enabled = get_gcin_conf_int(GCIN_INIT_IM_ENABLED, 0);
   destroy_window = get_gcin_conf_int(DESTROY_WINDOW, 0);
-#else
-  gcin_init_im_enabled = true;
-#endif
 
   gcin_single_state = get_gcin_conf_int(GCIN_SINGLE_STATE, 0);
   gcin_punc_auto_send = get_gcin_conf_int(GCIN_PUNC_AUTO_SEND, 1);
@@ -135,9 +127,6 @@ void load_setttings()
 #endif
   gcin_win_sym_click_close = get_gcin_conf_int(GCIN_WIN_SYM_CLICK_CLOSE, 1);
 
-#if WIN32
-  gcin_win32_icon = GCIN_TRAY_WIN32;
-#else
   gcin_win32_icon = get_gcin_conf_int(GCIN_WIN32_ICON,
 #if USE_INDICATOR || USE_AY_INDICATOR
   GCIN_TRAY_INDICATOR
@@ -148,7 +137,6 @@ void load_setttings()
 #if !(USE_INDICATOR||USE_AY_INDICATOR)
   if (gcin_win32_icon == GCIN_TRAY_INDICATOR)
     gcin_win32_icon = GCIN_TRAY_WIN32;
-#endif
 #endif
 
   gtab_dup_select_bell = get_gcin_conf_int(GTAB_DUP_SELECT_BELL, 0);

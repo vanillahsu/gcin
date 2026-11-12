@@ -28,16 +28,10 @@ void case_inverse(KeySym *xkey, int shift_m)
 
 gint64 current_time()
 {
-#if WIN32
-  gint64 v = (gint64)GetTickCount()*1000;
-//  dbg("v %lld\n", v);
-  return v;
-#else
   struct timeval tval;
 
   gettimeofday(&tval, NULL);
   return (gint64)tval.tv_sec * 1000000 + tval.tv_usec;
-#endif
 }
 
 void disp_pho_sub(GtkWidget *label, int index, char *pho)
@@ -54,11 +48,7 @@ void disp_pho_sub(GtkWidget *label, int index, char *pho)
   else {
     u8cpy(text_pho[index], pho);
   }
-#if UNIX
   char s[text_pho_N * CH_SZ+1];
-#else
-  char *s = new char[text_pho_N * CH_SZ+1];
-#endif
 
   int tn = 0;
   int i;
@@ -69,41 +59,25 @@ void disp_pho_sub(GtkWidget *label, int index, char *pho)
 
 //  gtk_widget_show(label);
   gtk_label_set_text(GTK_LABEL(label), s);
-#if WIN32
-  delete s;
-#endif
 }
 
 void exec_gcin_setup()
 {
   dbg("exec gcin\n");
-#if UNIX
   if (geteuid() < 100 || getegid() < 100)
     return;
-#else
-  if (getenv("WIN_LOGON"))
-    return;
-#endif
 
 #if 0
   char pidstr[32];
   sprintf(pidstr, "GCIN_PID=%d",
-#if UNIX
 	  getpid()
-#else
-	  GetCurrentProcessId()
-#endif
   );
   putenv(pidstr);
 #endif
 
-#if UNIX
   // called directly: some tools link this file without unix-exec.cpp
   char *argv[] = {GCIN_BIN_DIR"/gcin-tools", NULL};
   g_spawn_async(NULL, argv, NULL, (GSpawnFlags)0, NULL, NULL, NULL, NULL);
-#else
-  win32exec("gcin-tools.exe");
-#endif
 }
 
 void set_label_font_size(GtkWidget *label, int size)
@@ -135,15 +109,7 @@ void set_label_space(GtkWidget *label)
 
 void set_no_focus(GtkWidget *win)
 {
-#if UNIX
   gdk_window_set_override_redirect(gtk_widget_get_window(win), TRUE);
-#else
-  gtk_window_set_decorated(GTK_WINDOW(win), FALSE);
-  gtk_window_set_keep_above(GTK_WINDOW(win), TRUE);
-  gtk_window_set_accept_focus(GTK_WINDOW(win), FALSE);
-  gtk_window_set_type_hint(GTK_WINDOW(win), GDK_WINDOW_TYPE_HINT_TOOLTIP);
-  gtk_window_set_skip_taskbar_hint(GTK_WINDOW(win), TRUE);
-#endif
 
   gtk_window_set_accept_focus(GTK_WINDOW(win), FALSE);
   gtk_window_set_focus_on_map (GTK_WINDOW(win), FALSE);

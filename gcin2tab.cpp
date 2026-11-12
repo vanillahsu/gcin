@@ -152,10 +152,6 @@ int qcmp_64(const void *aa, const void *bb)
 
 static char kno[128];
 
-#if WIN32
-#pragma comment(linker, "/subsystem:\"windows\" /entry:\"mainCRTStartup\"")
-#endif
-
 void byte_swap(char *a, char *b)
 {
 	char t = *a;

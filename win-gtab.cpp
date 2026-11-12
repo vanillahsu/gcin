@@ -4,9 +4,6 @@
 #include "pho.h"
 #include "gst.h"
 
-#if WIN32
-extern gboolean test_mode;
-#endif
 static int current_gcin_inner_frame;
 static int current_gtab_in_row1;
 static int current_gtab_vertical_select;
@@ -49,10 +46,6 @@ void win_gtab_disp_half_full();
 
 void disp_gtab(char *str)
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   if (!label_gtab)
      return;
   if (str && (str[0]!='\0')) {
@@ -97,10 +90,6 @@ void set_gtab_input_error_color()
 
 void clear_gtab_input_error_color()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   set_gtab_input_color(NULL);
 }
 
@@ -223,10 +212,6 @@ void disp_gtab_sel(char *s)
     else
       return;
   }
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   if (!s[0] && (gcin_pop_up_win||gtab_vertical_select_on()))
       gtk_widget_hide(label_gtab_sele);
@@ -254,15 +239,9 @@ void set_key_codes_label(char *s, int better)
   
   if (!label_key_codes)
     return;
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   if (s && s[0]) {
     if (hbox_row2 && (!gtab_hide_row2 || ggg.wild_mode
-#if WIN32 || 1
         || (str_key_codes[0])
-#endif
       )) {
       gtk_widget_show(hbox_row2);
     }
@@ -295,7 +274,6 @@ void set_key_codes_label(char *s, int better)
   if (has_s) {
     gtk_widget_show(label_key_codes);
   }
-#if WIN32 || 1
   better_key_codes = better;
 #if 0  
   if (s && s != str_key_codes)
@@ -303,7 +281,6 @@ void set_key_codes_label(char *s, int better)
   else
     str_key_codes[0]=0;
 #endif    
-#endif
 }
 
 
@@ -394,10 +371,6 @@ gint inmd_switch_popup_handler (GtkWidget *widget, GdkEvent *event);
 
 void show_hide_label_edit()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   if (!label_edit)
     return;
 
@@ -410,10 +383,6 @@ void show_hide_label_edit()
 
 void disp_label_edit(char *str)
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   if (!label_edit)
     return;
 
@@ -703,27 +672,17 @@ extern gboolean force_show;
 
 void show_win_gtab()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   create_win_gtab();
   create_win_gtab_gui();
-#if WIN32 || 1
   // window was destroyed
   if (gcin_pop_up_win)
     set_key_codes_label(str_key_codes, better_key_codes);
-#endif
 
   if (current_CS) {
     if (current_CS->fixed_pos)
       move_win_gtab(0,0);
   }
-
-#if WIN32
-  minimize_win_gtab();
-#endif
 
 //  init_gtab(current_CS->in_method);
 
@@ -732,22 +691,12 @@ void show_win_gtab()
     return;
 
 //  dbg("show_win_gtab()\n");
-#if WIN32
-    gtk_widget_show(gwin_gtab);
-#endif
 
-#if UNIX && 0
-  if (current_CS->b_raise_window)
-#endif
     gtk_window_present(GTK_WINDOW(gwin_gtab));
 
-#if WIN32 || 1
   move_win_gtab(current_in_win_x, current_in_win_y);
-#endif
 
-#if UNIX
   gtk_widget_show(gwin_gtab);
-#endif
 
   if (current_CS)
     set_gtab_input_method_name(inmd[current_CS->in_method].cname);
@@ -789,10 +738,6 @@ void destroy_win_gtab()
 
 void hide_win_gtab()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   win_gtab_max_key_press = 0;
 
   if (!gwin_gtab)
@@ -814,10 +759,6 @@ void hide_win_gtab()
 
 void minimize_win_gtab()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   if (!gwin_gtab)
     return;
 
@@ -869,10 +810,6 @@ char *get_full_str()
 
 void win_gtab_disp_half_full()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   if (label_full) {
     if (current_CS->im_state == GCIN_STATE_CHINESE && (!current_CS->b_half_full_char))
@@ -911,10 +848,6 @@ void hide_selections_win();
 
 void hide_gtab_pre_sel()
 {
-#if WIN32
-  if (test_mode)
-	return;
-#endif
   if (use_tsin_sel_win())
     hide_selections_win();
 

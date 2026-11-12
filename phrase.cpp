@@ -3,10 +3,8 @@
 */
 
 #include <stdio.h>
-#if UNIX
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
-#endif
 #include "gcin.h"
 #include "gtab.h"
 #include "gtab-buf.h"
@@ -155,10 +153,6 @@ void free_phrase()
   }
 }
 
-#if WIN32
-extern char shift_sele[], noshi_sele[];
-#endif
-
 gboolean gtab_phrase_on_();
 
 gboolean feed_phrase(KeySym ksym, int state)
@@ -168,16 +162,6 @@ gboolean feed_phrase(KeySym ksym, int state)
 //  dbg("ksym:%x %c\n", ksym, ksym);
   load_phrase("phrase.table", &file_modify_time, tran, tranN);
   load_phrase("phrase-ctrl.table", &ctrl_file_modify_time, tran_ctrl, tran_ctrlN);
-
-#if WIN32
-  if (state & ShiftMask) {
-	  char *p = strchr(noshi_sele, ksym);
-	  if (p) {
-		  int idx = p - noshi_sele;
-		  ksym = shift_sele[idx];
-	  }
-  }
-#endif
 
   if (ksym < 0x7f && isupper(ksym))
     ksym = tolower(ksym);

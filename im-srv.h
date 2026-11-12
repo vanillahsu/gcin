@@ -10,7 +10,6 @@ typedef struct {
   int tag;
   u_int seed;
   Connection_type type;
-#if	UNIX
   GIOChannel *channel;
   int fd;
   // the request being received: GCIN_req, then the length and text of a message
@@ -18,14 +17,6 @@ typedef struct {
   int rx_n;
   gboolean rx_decrypted;
   gboolean write_failed;
-#else
-#if SHARED_MEMORY
-  GCIN_SHM fd;
-  DWORD pid;
-#else
-  HANDLE fd;
-#endif
-#endif
 } GCIN_ENT;
 
 extern GCIN_ENT *gcin_clients;

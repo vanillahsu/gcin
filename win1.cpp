@@ -249,9 +249,6 @@ void clear_sele()
   gtk_widget_hide(arrow_up);
   gtk_widget_hide(arrow_down);
   minimize_win1();
-#if WIN32
-  gdk_flush();
-#endif
 #if 0
   hide_selections_win();
 #endif
@@ -311,33 +308,6 @@ void raise_tsin_selection_win()
 }
 
 
-#if WIN32 && 0
-static int timeout_handle;
-gboolean timeout_minimize_win1(gpointer data)
-{
-  gtk_widget_show(gwin1);
-  minimize_win1();
-  raise_tsin_selection_win();
-  timeout_handle = 0;
-  return FALSE;
-}
-#endif
-
-#if WIN32
-#include <gdk/gdkwin32.h>
-extern int dpy_x_ofs, dpy_y_ofs;
-void set_win_pos_size(GtkWidget *win, int x, int y, int xl, int yl)
-{
-  dbg("set_win_pos_size %d,%d %d %d\n", x, y, xl, yl);
-  HWND hwnd=(HWND)gdk_win32_drawable_get_handle(win->window);
-#if 1
-  SetWindowPos(hwnd, HWND_TOP, x + dpy_x_ofs, y + dpy_y_ofs, xl, yl, SWP_SHOWWINDOW);
-#else
-  MoveWindow(hwnd, x, y, xl, yl, false);
-#endif
-}
-#endif
-
 void getRootXY(Window win, int wx, int wy, int *tx, int *ty);
 void disp_selections(int x, int y)
 {
@@ -384,47 +354,17 @@ void disp_selections(int x, int y)
 
   gtk_window_move(GTK_WINDOW(gwin1), x, y);
 
-#if WIN32 && 1
   if (!GTK_WIDGET_VISIBLE(gwin1)) {
     gtk_widget_show(gwin1);
   }
-#endif
-
-#if WIN32 && 1
-#if 0
-  if (!timeout_handle)
-    timeout_handle = g_timeout_add(100, timeout_minimize_win1, NULL);
-#endif
-  set_win_pos_size(gwin1, x, y, win1_xl, win1_yl);
-  gtk_window_present(GTK_WINDOW(gwin1));
-#endif
-
-#if UNIX || 0
-  if (!GTK_WIDGET_VISIBLE(gwin1)) {
-    gtk_widget_show(gwin1);
-  }
-#endif
 }
 
 void hide_selections_win()
 {
 //  dbg("hide_selections_win\n");
-#if WIN32
-  if (test_mode)
-	  return;
-#endif
   if (!gwin1)
     return;
-#if WIN32 && 0
-  if (timeout_handle) {
-	  g_source_remove(timeout_handle);
-	  timeout_handle = 0;
-  }
-#endif
 
-#if WIN32
-  minimize_win1();
-#endif
   gtk_widget_hide(gwin1);
 }
 

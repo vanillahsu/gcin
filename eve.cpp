@@ -1,13 +1,11 @@
 #include "gcin.h"
 #include "gtab.h"
-#if UNIX
 #include <signal.h>
 #include <X11/extensions/XTest.h>
 #if !GTK_CHECK_VERSION(2,16,0)
 #include <X11/XKBlib.h>
 #include <gdk/gdkx.h>
 #define gdk_keymap_get_caps_lock_state(x) get_caps_lock_state()
-#endif
 #endif
 #include "pho.h"
 #include "gst.h"
@@ -32,10 +30,6 @@ char *output_buffer;
 int output_bufferN;
 static char *output_buffer_raw, *output_buffer_raw_bak;
 static int output_buffer_rawN;
-#if WIN32
-gboolean test_mode;
-int last_input_method;
-#endif
 void set_wselkey();
 void gtab_set_win1_cb();
 void toggle_symbol_table();
@@ -49,36 +43,19 @@ char current_method_type()
 {
 //  dbg("default_input_method %d\n",default_input_method);
   if (!current_CS)
-#if UNIX
     return inmd[default_input_method].method_type;
-#else
-  {
-    if (!last_input_method)
-      last_input_method = default_input_method;
-    return inmd[last_input_method].method_type;
-  }
-#endif
 
 //  dbg("current_CS->in_method %d\n", current_CS->in_method);
   return inmd[current_CS->in_method].method_type;
 }
 
 
-#if WIN32
-void win32_FakeKey(UINT vk, bool key_pressed);
-#endif
 void send_fake_key_eve(KeySym key)
 {
-#if WIN32
-  win32_FakeKey(key, true);
-  Sleep(10);
-  win32_FakeKey(key, false);
-#else
   KeyCode kc = XKeysymToKeycode(dpy, key);
   XTestFakeKeyEvent(dpy, kc, True, CurrentTime);
   usleep(10000);
   XTestFakeKeyEvent(dpy, kc, False, CurrentTime);
-#endif
 }
 
 void fake_shift()
@@ -127,7 +104,6 @@ static ClientState temp_CS;
 
 void save_CS_current_to_temp()
 {
-#if UNIX
   if (!gcin_single_state)
     return;
 
@@ -136,13 +112,11 @@ void save_CS_current_to_temp()
   temp_CS.im_state = current_CS->im_state;
   temp_CS.in_method = current_CS->in_method;
   temp_CS.tsin_pho_mode = current_CS->tsin_pho_mode;
-#endif
 }
 
 
 void save_CS_temp_to_current()
 {
-#if UNIX
   if (!gcin_single_state)
     return;
 
@@ -151,7 +125,6 @@ void save_CS_temp_to_current()
   current_CS->im_state = temp_CS.im_state;
   current_CS->in_method = temp_CS.in_method;
   current_CS->tsin_pho_mode = temp_CS.tsin_pho_mode;
-#endif
 }
 
 
@@ -192,10 +165,6 @@ void add_ch_time_str(char *s);
 
 void send_text(char *text)
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   dbg("send_text %s\n", text);
   char *filter;
 
@@ -215,55 +184,6 @@ void send_text(char *text)
   }
 
 direct:
-#if UNIX && 0
-  filter = getenv("GCIN_OUTPUT_FILTER");
-  char filter_text[512];
-
-  if (filter) {
-    int pfdr[2], pfdw[2];
-
-    if (pipe(pfdr) == -1) {
-      dbg("cannot pipe r\n");
-      goto next;
-    }
-
-    if (pipe(pfdw) == -1) {
-      dbg("cannot pipe w\n");
-      goto next;
-    }
-
-    int pid = fork();
-
-    if (pid < 0) {
-      dbg("cannot fork filter\n");
-      goto next;
-    }
-
-    if (pid) {
-      close(pfdw[0]);
-      close(pfdr[1]);
-      if (write(pfdw[1], text, len) < 0) {
-      }
-      close(pfdw[1]);
-      int rn = read(pfdr[0], filter_text, sizeof(filter_text) - 1);
-      filter_text[rn] = 0;
-//      puts(filter_text);
-      close(pfdr[0]);
-      text = filter_text;
-      len = rn;
-    } else {
-      close(pfdr[0]);
-      close(pfdw[1]);
-      dup2(pfdw[0], 0);
-      dup2(pfdr[1], 1);
-      if (execl(filter, filter, NULL) < 0) {
-        dbg("execl %s err", filter);
-        goto next;
-      }
-    }
-
-  }
-#endif
 next:
   if (len) {
     append_str(&output_buffer, &output_bufferN, text, len);
@@ -288,11 +208,7 @@ void set_output_buffer_bak_to_clipboard()
   } else
     text = output_buffer_raw_bak;
 
-#if UNIX && 0
-  GtkClipboard *pclipboard = gtk_clipboard_get(GDK_SELECTION_PRIMARY);
-#else
   GtkClipboard *pclipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-#endif
 
   gtk_clipboard_set_text(pclipboard, text, -1);
 
@@ -301,10 +217,6 @@ void set_output_buffer_bak_to_clipboard()
 
 void send_utf8_ch(char *bchar)
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
   char tt[CH_SZ+1];
   int len = utf8_sz(bchar);
 
@@ -340,10 +252,6 @@ void export_text_xim()
   XmbTextListToTextProperty(dpy, &text, 1, XCompoundTextStyle, &tp);
 #else
   Xutf8TextListToTextProperty(dpy, &text, 1, XCompoundTextStyle, &tp);
-#endif
-
-#if DEBUG && 0
-  dbg("send_utf8_ch: %s\n", text);
 #endif
 
   ((IMCommitStruct*)current_forward_eve)->flag |= XimLookupChars;
@@ -390,10 +298,6 @@ GCIN_module_callback_functions *module_cb()
 
 void hide_in_win(ClientState *cs)
 {
-#if WIN32
-  if (test_mode)
-	  return;
-#endif
   if (!cs) {
 #if 0
     dbg("hide_in_win: ic is null\n");
@@ -535,17 +439,11 @@ void move_in_win(ClientState *cs, int x, int y)
       move_win_gtab(x, y);
   }
 
-#if WIN32
-  if (GTK_WIDGET_VISIBLE(gwin1))
-		disp_selections(-1, -1);
-#endif
 }
-#if UNIX
 static int xerror_handler(Display *d, XErrorEvent *eve)
 {
   return 0;
 }
-#endif
 
 void getRootXY(Window win, int wx, int wy, int *tx, int *ty)
 {
@@ -555,17 +453,10 @@ void getRootXY(Window win, int wx, int wy, int *tx, int *ty)
 	return;
   }
 
-#if WIN32
-  POINT pt;
-  pt.x = wx; pt.y = wy;
-  ClientToScreen((HWND)win, &pt);
-  *tx = pt.x; *ty=pt.y;
-#else
   Window ow;
   XErrorHandler olderr = XSetErrorHandler((XErrorHandler)xerror_handler);
   XTranslateCoordinates(dpy,win,root,wx,wy,tx,ty,&ow);
   XSetErrorHandler(olderr);
-#endif
 }
 
 extern int dpy_x_ofs, dpy_y_ofs;
@@ -575,18 +466,12 @@ void move_IC_in_win(ClientState *cs)
 #if 0
    dbg("move_IC_in_win %d,%d\n", cs->spot_location.x, cs->spot_location.y);
 #endif
-#if WIN32
-   if (test_mode)
-	   return;
-#endif
 
    Window inpwin = cs->client_win;
-#if UNIX
    if (!inpwin) {
      dbg("no inpwin %p\n", cs);
      return;
    }
-#endif
    // non focus win filtering is done in the client lib
    if (inpwin != focus_win && focus_win && !cs->b_gcin_protocol) {
       return;
@@ -594,13 +479,8 @@ void move_IC_in_win(ClientState *cs)
 
    int inpx = cs->spot_location.x;
    int inpy = cs->spot_location.y;
-#if WIN32 && 0
-   if (inpx >= dpy_xl-1 || inpy >= dpy_yl-1)
-	   return;
-#endif
    dbg("move_IC_in_win %d,%d\n", inpx, inpy);
 
-#if UNIX
 	if (isX11()) {
 	   XWindowAttributes att;
 	   XGetWindowAttributes(dpy, inpwin, &att);
@@ -613,21 +493,6 @@ void move_IC_in_win(ClientState *cs)
 	   if (inpy >= att.height)
 		 inpy = att.height - 1;
 	}
-#else
-   if (inpwin) {
-     RECT rect;
-     GetClientRect((HWND)inpwin, &rect);
-
-	 rect.right -= dpy_x_ofs;
-	 rect.bottom -= dpy_y_ofs;
-
-     if (inpx >= rect.right)
-       inpx = rect.right - 1;
-     if (inpy >= rect.bottom)
-       inpy = rect.bottom - 1;
-   }
-   dbg("GetClientRect %x %d,%d\n", inpwin, inpx, inpy);
-#endif
    int tx,ty;
    getRootXY(inpwin, inpx, inpy, &tx, &ty);
 
@@ -641,17 +506,12 @@ void move_IC_in_win(ClientState *cs)
 
 void update_in_win_pos()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   check_CS();
 
 //  dbg("update_in_win_pos %x %d\n", current_CS, current_CS->input_style);
 
   if (current_CS->input_style == InputStyleRoot) {
-#if UNIX
     Window r_root, r_child;
     int winx, winy, rootx, rooty;
     u_int mask;
@@ -673,11 +533,6 @@ void update_in_win_pos()
       current_CS->spot_location.x = tx;
       current_CS->spot_location.y = ty;
     }
-#else
-	  int winx=0, winy=0;
-      current_CS->spot_location.x = 0;
-      current_CS->spot_location.y = 0;
-#endif
 
     move_in_win(current_CS, winx, winy);
   } else {
@@ -699,7 +554,6 @@ void load_tray_icon_indicator();
 void destroy_tray_indicator();
 
 #if TRAY_ENABLED
-#if UNIX
 void destroy_tray()
 {
   if (current_gcin_win32_icon==GCIN_TRAY_WIN32)
@@ -712,17 +566,11 @@ void destroy_tray()
     destroy_tray_indicator();
 #endif
 }
-#endif
 
 void disp_tray_icon()
 {
-#if WIN32
-  if (test_mode)
-	  return;
-#endif
 //  dbg("disp_tray_icon\n");
 //dbg("disp_tray_icon %d %d\n", current_gcin_win32_icon, gcin_win32_icon);
-#if UNIX
   if (current_gcin_win32_icon >= 0 && current_gcin_win32_icon != gcin_win32_icon) {
     destroy_tray();
   }
@@ -730,16 +578,13 @@ void disp_tray_icon()
   current_gcin_win32_icon = gcin_win32_icon;
 
   if (gcin_win32_icon==GCIN_TRAY_WIN32)
-#endif
     load_tray_icon_win32();
-#if UNIX
   else
   if (gcin_win32_icon==GCIN_TRAY_UNIX)
     load_tray_icon();
 #if USE_INDICATOR || USE_AY_INDICATOR
   else
     load_tray_icon_indicator();
-#endif
 #endif
 }
 #else
@@ -751,10 +596,6 @@ void disp_tray_icon()
 void disp_im_half_full()
 {
 //  dbg("disp_im_half_full\n");
-#if WIN32
-  if (test_mode)
-	  return;
-#endif
 
 #if TRAY_ENABLED
   disp_tray_icon();
@@ -786,21 +627,11 @@ void set_wselkey();
 void init_state_chinese(ClientState *cs, gboolean tsin_pho_mode)
 {
   dbg("init_state_chinese %p\n",cs);
-#if WIN32
-  if (test_mode)
-	  return;
-#endif
 
   cs->im_state = GCIN_STATE_CHINESE;
   set_tsin_pho_mode0(cs, tsin_pho_mode);
   if (!cs->in_method)
-#if UNIX
     init_in_method2(cs, default_input_method);
-#else
-  if (!last_input_method)
-    last_input_method = default_input_method;
-  init_in_method(last_input_method);
-#endif
 
   set_wselkey();
   save_CS_current_to_temp();
@@ -815,10 +646,6 @@ int current_kbd_state;
 void toggle_im_enabled()
 {
 //    dbg("toggle_im_enabled\n");
-#if WIN32
-	if (test_mode)
-		return;
-#endif
 
     check_CS();
 
@@ -885,10 +712,6 @@ void get_win_pho_geom();
 
 void update_active_in_win_geom()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 //  dbg("update_active_in_win_geom\n");
   switch (current_method_type()) {
     case method_type_PHO:
@@ -941,10 +764,6 @@ void tsin_toggle_half_full();
 
 void toggle_half_full_char_sub()
 {
-#if WIN32
-  if (test_mode)
-	  return;
-#endif
 
   if (!current_CS)
     return;
@@ -974,10 +793,6 @@ void toggle_half_full_char_sub()
 
 void toggle_half_full_char()
 {
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   check_CS();
 
@@ -1048,18 +863,10 @@ gboolean init_in_method2(ClientState *cs, int in_no)
 
   switch (inmd[in_no].method_type) {
     case method_type_PHO:
-#if WIN32
-	  if (test_mode)
-		break;
-#endif
       cs->in_method = in_no;
       init_tab_pho();
       break;
     case method_type_TSIN:
-#if WIN32
-	  if (test_mode)
-		break;
-#endif
 	  free_tsin();
       set_wselkey();
       cs->in_method = in_no;
@@ -1067,18 +874,10 @@ gboolean init_in_method2(ClientState *cs, int in_no)
 		init_tab_pp(init_im);
       break;
     case method_type_SYMBOL_TABLE:
-#if WIN32
-	  if (test_mode)
-		break;
-#endif
       toggle_symbol_table();
       break;
     case method_type_MODULE:
     {
-#if WIN32
-	  if (test_mode)
-		break;
-#endif
       GCIN_module_main_functions gmf;
       init_GCIN_module_main_functions(&gmf);
       if (!inmd[in_no].mod_cb_funcs) {
@@ -1093,9 +892,6 @@ gboolean init_in_method2(ClientState *cs, int in_no)
       }
 
       if ((cs==current_CS || !current_CS) && inmd[in_no].mod_cb_funcs->module_init_win(&gmf)) {
-#if WIN32
-        if (!test_mode)
-#endif
         {
 			cs->in_method = in_no;
 			module_cb()->module_show_win();
@@ -1110,10 +906,6 @@ gboolean init_in_method2(ClientState *cs, int in_no)
     }
     case method_type_EN:
     {
-#if WIN32
-	  if (test_mode)
-		return TRUE;
-#endif
       if (cs==current_CS && current_CS->im_state==GCIN_STATE_CHINESE)
         toggle_im_enabled();
       return TRUE;
@@ -1121,24 +913,13 @@ gboolean init_in_method2(ClientState *cs, int in_no)
     case method_type_GTAB:
     {
       dbg("method_type_GTAB\n");
-#if WIN32
-//	  if (!test_mode)
-	  {
-#endif
 		free_tsin();
 		if (cs==current_CS || !current_CS)
 			init_gtab(in_no);
-#if WIN32
-	  }
-#endif
 
       if (!inmd[in_no].DefChars)
         return FALSE;
 
-#if WIN32
-      if (test_mode)
-        return TRUE;
-#endif
       cs->in_method = in_no;
       if (!(inmd[in_no].flag & FLAG_GTAB_SYM_KBM))
         show_win_gtab();
@@ -1154,14 +935,6 @@ gboolean init_in_method2(ClientState *cs, int in_no)
       dbg("unknown\n");
       return FALSE;
   }
-
-#if WIN32
-  if (test_mode)
-    return TRUE;
-
-  if (cs==current_CS && current_CS->in_method != last_input_method)
-    last_input_method = current_CS->in_method;
-#endif
 
   if (cs==current_CS) {
 	char *selkey;
@@ -1233,9 +1006,6 @@ void reload_gtab_list()
   }
   free(names);
 
-#if WIN32
-  last_input_method = reload_mapped(last_input_method);
-#endif
   remap_client_state(&temp_CS);
   foreach_gcin_client_state(remap_client_state);
 #if USE_XIM
@@ -1254,10 +1024,6 @@ static void cycle_next_in_method()
 {
   int i;
   dbg("cycle_next_in_method\n");
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
   for(i=0; i < inmdN; i++) {
     int v = (current_CS->in_method + 1 + i) % inmdN;
@@ -1282,11 +1048,6 @@ gboolean full_char_proc(KeySym keysym)
   char *s = half_char_to_full_char(keysym);
   if (!s)
     return 0;
-
-#if WIN32
-  if (test_mode)
-    return TRUE;
-#endif
 
   char tt[CH_SZ+1];
 
@@ -1326,19 +1087,6 @@ gboolean timeout_raise_window(gpointer data)
 extern Window xwin_pho, xwin0, xwin_gtab;
 void create_win_sym(), win_kbm_disp_caplock();
 
-#if !GTK_CHECK_VERSION(2,16,0) && 0
-#include <X11/extensions/XKBsrv.h>
-gboolean get_caps_lock_state()
-{
-  XkbStateRec states;
-
-  if (XkbGetState(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), XkbUseCoreKbd, &states) == Success) {
-    if (states.locked_mods & LockMask) return TRUE;
-  }
-  return FALSE;
-}
-#endif
-
 gboolean capslock_on;
 
 void disp_win_kbm_capslock()
@@ -1368,10 +1116,6 @@ void disp_win_kbm_capslock_init()
 
 void toggle_symbol_table()
 {
-#if WIN32
-  if (test_mode)
-	return;
-#endif
   if (current_CS->im_state == GCIN_STATE_CHINESE) {
     if (!win_is_visible())
       win_sym_enabled=1;
@@ -1408,9 +1152,7 @@ gboolean ProcessKeyPress(KeySym keysym, u_int kev_state)
 
   capslock_on = (kev_state&LockMask) > 0;
   if (keysym == XK_Caps_Lock) {
-#if UNIX
     capslock_on = !(kev_state&LockMask);
-#endif
     disp_tray_icon();
   }
 
@@ -1422,9 +1164,6 @@ gboolean ProcessKeyPress(KeySym keysym, u_int kev_state)
 
   if (
   callback_str_buffer && strlen(callback_str_buffer)) {
-#if WIN32
-	if (!test_mode)
-#endif
 	{
 		send_text(callback_str_buffer);
 		callback_str_buffer[0]=0;
@@ -1473,15 +1212,7 @@ gboolean ProcessKeyPress(KeySym keysym, u_int kev_state)
       }
 
       toggle_im_enabled();
-#if UNIX
       return TRUE;
-#else
-#if 0
-	return TRUE;
-#else
-    return FALSE;
-#endif
-#endif
     }
   }
 
@@ -1524,27 +1255,9 @@ gboolean ProcessKeyPress(KeySym keysym, u_int kev_state)
     if (!gcin_enable_ctrl_alt_switch)
       return FALSE;
 
-#if WIN32
-	if (kev_state & ShiftMask) {
-		struct {
-			KeySym frm, to;
-		} tkeys[]={{0x1e, '6'}, {0,0}};
-
-		for(int i=0; tkeys[i].frm; i++) {
-			if (tkeys[i].frm == keysym) {
-				keysym = tkeys[i].to;
-				break;
-			}
-		}
-	}
-#endif
-
     int kidx = gcin_switch_keys_lookup(keysym);
 	dbg("kidx 0 %d\n", kidx);
 
-#if WIN32
-	if (!test_mode)
-#endif
 		last_keysym = keysym;
 
     if (kidx < 0) {
@@ -1561,9 +1274,6 @@ gboolean ProcessKeyPress(KeySym keysym, u_int kev_state)
 
 	dbg("kidx %d\n", kidx);
 
-#if WIN32
-    if (!test_mode)
-#endif
     {
       current_CS->im_state = GCIN_STATE_CHINESE;
       init_in_method(kidx);
@@ -1572,9 +1282,6 @@ gboolean ProcessKeyPress(KeySym keysym, u_int kev_state)
 
     return TRUE;
   }
-#if WIN32
-	if (!test_mode)
-#endif
 		last_keysym = keysym;
 
   if (current_CS->im_state == GCIN_STATE_DISABLED) {
@@ -1593,17 +1300,11 @@ gboolean ProcessKeyPress(KeySym keysym, u_int kev_state)
   }
 #endif
 
-#if WIN32
-  if (!test_mode) {
-#endif
   if (current_CS->b_raise_window && keysym>=' ' && keysym < 127) {
     if (timeout_handle)
       g_source_remove(timeout_handle);
     timeout_handle = g_timeout_add(200, timeout_raise_window, NULL);
   }
-#if WIN32
-  }
-#endif
 
   switch(current_method_type()) {
     case method_type_PHO:
@@ -1690,9 +1391,7 @@ int xim_ForwardEventHandler(IMForwardEventStruct *call_data)
     current_forward_eve = call_data;
 
     if (call_data->event.type != KeyPress && call_data->event.type != KeyRelease) {
-#if DEBUG || 1
         dbg("bogus event type, ignored\n");
-#endif
         return True;
     }
 
@@ -1721,7 +1420,6 @@ int xim_ForwardEventHandler(IMForwardEventStruct *call_data)
 
 void gcin_reset();
 
-#if UNIX
 gboolean is_tip_window(Window inpwin)
 {
    // Dirty fix for chrome, doesn't work well.
@@ -1737,7 +1435,6 @@ gboolean is_tip_window(Window inpwin)
 
    return att.override_redirect && att.height < 24;
 }
-#endif
 
 int gcin_FocusIn(ClientState *cs)
 {
@@ -1756,12 +1453,6 @@ int gcin_FocusIn(ClientState *cs)
 	dbg("!win");
     return FALSE;
   }
-#if UNIX && 0
-  if (is_tip_window(win)) {
-	dbg("is_tip_window\n");
-	return FALSE;
-  }
-#endif
   reset_current_in_win_xy();
 
   if (cs) {
@@ -1866,11 +1557,9 @@ int gcin_FocusOut(ClientState *cs)
   if (!cs->client_win)
     return FALSE;
 
-#if UNIX
   if (is_tip_window(cs->client_win)) {
 	return FALSE;
   }
-#endif
 
 
   if (t - last_focus_out_time < 100000) {
@@ -1966,20 +1655,6 @@ void gcin_reset()
 #endif
 }
 
-#if WIN32
-void show_tsin_stat();
-void gcin_set_tsin_pho_mode(ClientState *cs, gboolean pho_mode)
-{
-	set_tsin_pho_mode0(cs, pho_mode);
-
-	if (!pho_mode) {
-		cs->b_half_full_char = 0;
-		tss.tsin_half_full = 0;
-	}
-	show_tsin_stat();
-}
-#endif
-
 #if USE_XIM
 int xim_gcin_FocusOut(IMChangeFocusStruct *call_data)
 {
@@ -1995,10 +1670,6 @@ int xim_gcin_FocusOut(IMChangeFocusStruct *call_data)
 
 gboolean gcin_edit_display_ap_only()
 {
-#if WIN32
-  if (test_mode)
-    return TRUE;
-#endif
   if (!current_CS)
     return FALSE;
 //  dbg("gcin_edit_display_ap_only %d\n", current_CS->use_preedit)
@@ -2016,10 +1687,6 @@ void flush_edit_buffer()
 //  dbg("flush_edit_buffer\n");
   if (!current_CS)
     return;
-#if WIN32
-  if (test_mode)
-    return;
-#endif
 
 //  dbg("gcin_reset\n");
   switch(current_method_type()) {
@@ -2038,82 +1705,3 @@ void flush_edit_buffer()
   }
 }
 
-#if WIN32
-void pho_save_gst(), tsin_save_gst(), gtab_save_gst();
-void pho_restore_gst(), tsin_restore_gst(), gtab_restore_gst();
-
-gboolean ProcessTestKeyPress(KeySym keysym, u_int kev_state)
-{
-  if (!current_CS)
-    return TRUE;
-  gboolean v;
-
-  test_mode= TRUE;
-#if 0
-  switch(current_method_type()) {
-    case method_type_PHO:
-      pho_save_gst();
-      v = ProcessKeyPress(keysym, kev_state);
-      pho_restore_gst();
-      break;
-    case method_type_TSIN:
-      tsin_save_gst();
-      v = ProcessKeyPress(keysym, kev_state);
-      tsin_restore_gst();
-      break;
-    case method_type_MODULE:
-      break;
-    default:
-      gtab_save_gst();
-      v = ProcessKeyPress(keysym, kev_state);
-      gtab_restore_gst();
-  }
-#endif
-  pho_save_gst();
-  tsin_save_gst();
-  gtab_save_gst();
-  v = ProcessKeyPress(keysym, kev_state);
-  pho_restore_gst();
-  tsin_restore_gst();
-  gtab_restore_gst();
-  test_mode= FALSE;
-
-  dbg("ProcessTestKeyPress %d\n", v);
-
-  return v;
-}
-
-#if 0
-gboolean Process2KeyPress(KeySym keysym, u_int kev_state)
-{
-  gboolean tv = ProcessTestKeyPress(keysym, kev_state);
-  gboolean v = ProcessKeyPress(keysym, kev_state);
-
-  if (tv != v)
-    dbg("ProcessKeyPress %x -> %d %d\n",keysym, tv, v);
-
-  return v;
-}
-#endif
-
-gboolean ProcessTestKeyRelease(KeySym keysym, u_int kev_state)
-{
-  test_mode = TRUE;
-  gboolean v = ProcessKeyRelease(keysym, kev_state);
-  test_mode = FALSE;
-  return v;
-}
-
-#if 0
-gboolean Process2KeyRelease(KeySym keysym, u_int kev_state)
-{
-  gboolean tv = ProcessTestKeyRelease(keysym, kev_state);
-  gboolean v = ProcessKeyRelease(keysym, kev_state);
-
-  if (tv != v)
-    dbg("ProcessKeyRelease %x -> %d %d\n",keysym, tv, v);
-
-  return v;
-}
-#endif
-#endif

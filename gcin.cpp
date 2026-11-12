@@ -2,25 +2,18 @@
 #include "config.h"
 #include "gcin-version.h"
 #include "gtab.h"
-#if UNIX
 #include <signal.h>
 #include <pwd.h>
-#endif
 #if GCIN_i18n_message
 #include <libintl.h>
 #endif
 
-#if UNIX
 Window root;
-#endif
 Display *dpy;
 
 int win_xl, win_yl;
 int win_x, win_y;   // actual win x/y
 int dpy_xl, dpy_yl;
-#if WIN32
-int dpy_x_ofs, dpy_y_ofs;
-#endif
 DUAL_XIM_ENTRY xim_arr[1];
 
 extern char *fullchar[];
@@ -34,7 +27,6 @@ char *half_char_to_full_char(KeySym xkey)
 }
 
 
-#if UNIX
 static void start_inmd_window()
 {
   GtkWidget *win = gtk_window_new (GTK_WINDOW_TOPLEVEL);
@@ -43,7 +35,6 @@ static void start_inmd_window()
   xim_arr[0].xim_xwin = GDK_WINDOW_XWINDOW(gdkwin0);
   dbg("xim_xwin %x\n", xim_arr[0].xim_xwin);
 }
-#endif
 
 
 #if USE_XIM
@@ -135,67 +126,34 @@ int gcin_ProtoHandler(XIMS ims, IMProtocol *call_data)
       if(pimopen->connect_id > MAX_CONNECT - 1)
         return True;
 
-#if DEBUG && 0
-    dbg("open lang %s  connectid:%d\n", pimopen->lang.name, pimopen->connect_id);
-#endif
       return True;
     }
   case XIM_CLOSE:
-#if DEBUG && 0
-    dbg("XIM_CLOSE\n");
-#endif
     return True;
   case XIM_CREATE_IC:
-#if DEBUG && 0
-     dbg("CREATE_IC\n");
-#endif
      CreateIC((IMChangeICStruct *)call_data);
      return True;
   case XIM_DESTROY_IC:
      {
        IMChangeICStruct *pimcha=(IMChangeICStruct *)call_data;
-#if DEBUG && 0
-       dbg("DESTROY_IC %d\n", pimcha->icid);
-#endif
        DeleteIC(pimcha->icid);
      }
      return True;
   case XIM_SET_IC_VALUES:
-#if DEBUG && 0
-     dbg("SET_IC\n");
-#endif
      SetIC((IMChangeICStruct *)call_data);
      return True;
   case XIM_GET_IC_VALUES:
-#if DEBUG && 0
-     dbg("GET_IC\n");
-#endif
      GetIC((IMChangeICStruct *)call_data);
      return True;
   case XIM_FORWARD_EVENT:
-#if DEBUG && 0
-     dbg("XIM_FORWARD_EVENT\n");
-#endif
      return xim_ForwardEventHandler((IMForwardEventStruct *)call_data);
   case XIM_SET_IC_FOCUS:
-#if DEBUG && 0
-     dbg("XIM_SET_IC_FOCUS\n");
-#endif
      return xim_gcin_FocusIn((IMChangeFocusStruct *)call_data);
   case XIM_UNSET_IC_FOCUS:
-#if DEBUG && 0
-     dbg("XIM_UNSET_IC_FOCUS\n");
-#endif
      return xim_gcin_FocusOut((IMChangeFocusStruct *)call_data);
   case XIM_RESET_IC:
-#if DEBUG && 0
-     dbg("XIM_UNSET_IC_FOCUS\n");
-#endif
      return True;
   case XIM_TRIGGER_NOTIFY:
-#if DEBUG && 0
-     dbg("XIM_TRIGGER_NOTIFY\n");
-#endif
      MyTriggerNotifyHandler((IMTriggerNotifyStruct *)call_data);
      return True;
   case XIM_PREEDIT_START_REPLY:
@@ -322,16 +280,12 @@ static void change_font_size()
 //  change_win_pho_style();
 }
 
-#if UNIX
 static int xerror_handler(Display *d, XErrorEvent *eve)
 {
   return 0;
 }
-#endif
 
-#if UNIX
 Atom gcin_atom;
-#endif
 void disp_tray_icon(), toggle_gb_output();
 
 void cb_trad_sim_toggle()
@@ -381,11 +335,9 @@ void message_cb(char *message)
    if (!strcmp(message, KBM_TOGGLE)) {
      kbm_toggle();
    } else
-#if UNIX
    if (strstr(message, "#gcin_message")) {
      execute_message(message);
    } else
-#endif
    if (!strcmp(message, RELOAD_TSIN_DB)) {
      reload_tsin_db();
      reload_en_db();
@@ -396,7 +348,6 @@ void message_cb(char *message)
      reload_data();
 }
 
-#if UNIX
 static GdkFilterReturn my_gdk_filter(GdkXEvent *xevent,
                                      GdkEvent *event,
                                      gpointer data)
@@ -427,7 +378,6 @@ void init_atom_property()
   gcin_atom = get_gcin_atom(dpy);
   XSetSelectionOwner(dpy, gcin_atom, xim_arr[0].xim_xwin, CurrentTime);
 }
-#endif
 
 
 void hide_win0();
@@ -451,7 +401,7 @@ void do_exit()
 #endif
   free_gtab();
   free_phrase();
-#if UNIX && USE_GCB
+#if USE_GCB
   free_gcb();
 #endif
 #if 1
@@ -474,31 +424,19 @@ void sig_do_exit(int sig)
 char *get_gcin_xim_name();
 void load_phrase(), init_TableDir();
 void init_tray(), exec_setup_scripts();
-#if UNIX
 void init_gcin_im_serv(Window win);
-#else
-void init_gcin_im_serv();
-#endif
 void gcb_main(), init_tray_win32(), init_tray_indicator();
 
-#if WIN32
-void init_gcin_program_files();
- #pragma comment(linker, "/subsystem:\"windows\" /entry:\"mainCRTStartup\"")
-#endif
 int win32_tray_disabled = 1;
 
 
 gboolean delayed_start_cb(gpointer data)
 {
-#if WIN32
-  Sleep(200);
-#endif
 
   win32_tray_disabled = 0;
 
 #if TRAY_ENABLED
   if (gcin_status_tray) {
-#if UNIX
     if (gcin_win32_icon==GCIN_TRAY_WIN32)
       init_tray_win32();
     else
@@ -507,7 +445,6 @@ gboolean delayed_start_cb(gpointer data)
 #if USE_INDICATOR || USE_AY_INDICATOR
     else
       init_tray_indicator();
-#endif
 #endif
   }
 #endif
@@ -527,10 +464,6 @@ gboolean delayed_start_cb(gpointer data)
 void get_dpy_xyl()
 {
 	dpy_xl = gdk_screen_width(), dpy_yl = gdk_screen_height();
-#if WIN32
-	dpy_x_ofs = GetSystemMetrics(SM_XVIRTUALSCREEN);
-	dpy_y_ofs = GetSystemMetrics(SM_YVIRTUALSCREEN);
-#endif
 }
 
 void screen_size_changed(GdkScreen *screen, gpointer user_data)
@@ -544,12 +477,8 @@ extern int destroy_window;
 
 int main(int argc, char **argv)
 {
-#if WIN32
-   putenv("PANGO_WIN32_NO_UNISCRIBE=1");
-#else
    // restarting gcin may invoke gcin at USB disk, cannot umount
    chdir(g_get_home_dir());
-#endif
 
   char *destroy = getenv("GCIN_DESTROY_WINDOW");
   if (destroy)
@@ -558,12 +487,10 @@ int main(int argc, char **argv)
 
   gtk_init (&argc, &argv);
 
-#if UNIX
   if (argc == 3 && !strcmp(argv[1], "--error-dialog")) {
     p_err_dialog(argv[2]);
     return 1;
   }
-#endif
 
 #if GTK_CHECK_VERSION(2,91,6)
 #if 1
@@ -591,7 +518,6 @@ static char button_rc[]="style \"button\"\n"
   gtk_rc_parse_string(button_rc);
 #endif
 
-#if UNIX
   signal(SIGCHLD, SIG_IGN);
   signal(SIGPIPE, SIG_IGN);
   if (getenv("GCIN_DAEMON")) {
@@ -602,23 +528,11 @@ static char button_rc[]="style \"button\"\n"
     setpgrp();
 #endif
   }
-#endif
 
 //putenv("GDK_NATIVE_WINDOWS=1");
-#if WIN32
-  typedef BOOL (WINAPI* pImmDisableIME)(DWORD);
-  pImmDisableIME pd;
-  HMODULE imm32=LoadLibraryA("imm32");
-  if (imm32 && (pd=(pImmDisableIME)GetProcAddress(imm32, "ImmDisableIME"))) {
-     (*pd)(0);
-  }
-  init_gcin_program_files();
-  init_gcin_im_serv();
-#endif
 
   set_is_chs();
 
-#if UNIX
   char *lc_ctype = getenv("LC_CTYPE");
   char *lc_all = getenv("LC_ALL");
   char *lang = getenv("LANG");
@@ -631,7 +545,6 @@ static char button_rc[]="style \"button\"\n"
   if (!lc_ctype)
     lc_ctype = "zh_TW.Big5";
   dbg("gcin get env LC_CTYPE=%s  LC_ALL=%s  LANG=%s\n", lc_ctype, lc_all, lang);
-#endif
 
 #if USE_XIM
   char *t = strchr(lc_ctype, '.');
@@ -658,9 +571,7 @@ static char button_rc[]="style \"button\"\n"
     p_err(" version %s\n", GCIN_VERSION);
   }
 
-#if UNIX
   p_err_use_dialog_process(argv[0]);
-#endif
 
   init_TableDir();
   load_setttings();
@@ -674,26 +585,21 @@ static char button_rc[]="style \"button\"\n"
 
   dbg("after gtk_init\n");
 
-#if UNIX
   dpy = GDK_DISPLAY();
   if (isX11())
 	root=DefaultRootWindow(dpy);
-#endif
   get_dpy_xyl();
   g_signal_connect(gdk_screen_get_default(),"size-changed", G_CALLBACK(screen_size_changed), NULL);
 
   dbg("display width:%d height:%d\n", dpy_xl, dpy_yl);
 
-#if UNIX
   start_inmd_window();
-#endif
 
 #if USE_XIM
   if (isX11())
 	open_xim();
 #endif
 
-#if UNIX
   gdk_window_add_filter(NULL, my_gdk_filter, NULL);
 
   init_atom_property();
@@ -702,19 +608,12 @@ static char button_rc[]="style \"button\"\n"
   // disable the io handler abort
   // void *olderr =
     XSetErrorHandler((XErrorHandler)xerror_handler);
-#endif
 
-#if UNIX
   init_gcin_im_serv(xim_arr[0].xim_xwin);
-#endif
 
   exec_setup_scripts();
 
-#if UNIX
   g_timeout_add(5000, delayed_start_cb, NULL);
-#else
-  delayed_start_cb(NULL);
-#endif
 
   dbg("before gtk_main\n");
 

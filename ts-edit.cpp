@@ -468,13 +468,8 @@ if (b_contrib) {
   }
   fflush(ts->fph);
 
-#if UNIX
   unix_exec("tsd2a32", ts->tsin_fname, "-o", "tsin.tmp", NULL);
   unix_exec("tsa2d32", "tsin.tmp", ts->tsin_fname, NULL);
-#else
-  win32exec_va("tsd2a32", ts->tsin_fname, "-o", "tsin.tmp", NULL);
-  win32exec_va("tsa2d32", "tsin.tmp",  ts->tsin_fname, NULL);
-#endif
 }
   exit(0);
 }
@@ -484,9 +479,7 @@ Display *dpy;
 
 void send_reload_tsin_db() {
   send_gcin_message(
-#if UNIX
     dpy,
-#endif
      RELOAD_TSIN_DB);	
 }	
 
@@ -498,10 +491,6 @@ void do_exit()
 
 void load_tsin_db();
 void set_window_gcin_icon(GtkWidget *window);
-#if WIN32
-void init_gcin_program_files();
-#pragma comment(linker, "/subsystem:\"windows\" /entry:\"mainCRTStartup\"")
-#endif
 
 void page_up()
 {
@@ -576,10 +565,6 @@ gboolean key_press_event(GtkWidget *widget, GdkEventKey *event, gpointer user_da
 
 gboolean is_pinyin_kbm();
 
-#if WIN32
-#include <direct.h>
-#endif
-
 gboolean  cb_scroll_bar(GtkRange *range, GtkScrollType scroll,
                         gdouble value, gpointer user_data)
 {
@@ -604,13 +589,8 @@ static void gen_bin(char *name, char *full_src, char *minus)
 
   if (get_gcin_user_fname_(src, full_src)) {
     dbg("%s %s\n", name, full_src);
-#if UNIX
     putenv("GCIN_NO_RELOAD=");
     unix_exec("tsa2d32", src, name, NULL);
-#else
-    _putenv("GCIN_NO_RELOAD=Y");
-    win32exec_va("tsa2d32", src, name, NULL);
-#endif
     sprintf(minus, " -minus %s", name);
   } else
     dbg("not exist %s\n", full_src);
@@ -618,9 +598,6 @@ static void gen_bin(char *name, char *full_src, char *minus)
 
 
 void free_tsin();
-#if WIN32
-int win32exec_argv(char *s, int argc, char *argv[]);
-#endif
 
 void free_en();
 void load_en_db0(char *infname);
@@ -642,7 +619,6 @@ void load_tsin_contrib(gboolean is_en, char *private_phrases, char *contributed_
   char ts_user_fname[GCIN_PATH_MAX];
   get_gcin_user_fname(get_tag(), ts_user_fname);
 
-#if UNIX
   char *argv[16];
   int argc=0;
 
@@ -669,34 +645,6 @@ void load_tsin_contrib(gboolean is_en, char *private_phrases, char *contributed_
   argv[argc]=NULL;
 
   gcin_spawn_wait(argv, FALSE);
-#else
-  char *argv[32];
-  int argc=0;
-
-  argv[argc++]=ts_user_fname;
-  argv[argc++]="-b";
-
-  argv[argc++]="-o";
-  argv[argc++]=contrib_temp;
-
-  argv[argc++]="-minus";
-  argv[argc++]=sys_tsfname;
-
-  if (minus_priv[0]) {
-    argv[argc++]="-minus";
-    argv[argc++]=private_phrases;
-  }
-  if (minus_contributed[0]) {
-    argv[argc++]="-minus";
-    argv[argc++]=contributed_phrases;
-  }
-  if (minus_downloaded[0]) {
-    argv[argc++]="-minus";
-    argv[argc++]=downloaded_phrases;
-  }
-
-  win32exec_argv("tsd2a32.exe", argc, argv);
-#endif
 
   if (is_en) {
     free_en();
@@ -738,13 +686,6 @@ GtkWidget *gtk_vscrollbar_new (GtkAdjustment *adjustment);
 
 int main(int argc, char **argv)
 {
-#if WIN32 && 0
-    WORD wVersionRequested;
-    WSADATA wsaData;
-    int err;
-    wVersionRequested = MAKEWORD(2, 2);
-    err = WSAStartup(wVersionRequested, &wsaData);
-#endif
 
   dbg("%s\n", argv[0]);
   b_contrib = strstr(argv[0], "ts-contribute")!=NULL;
@@ -768,11 +709,7 @@ int main(int argc, char **argv)
 
   if (argc < 2) {
 	 int rval;
-#if UNIX
   rval = chdir(gcin_dir);
-#else
-  _chdir(gcin_dir);
-#endif
   }
 
 #if GCIN_i18n_message
@@ -831,9 +768,7 @@ int main(int argc, char **argv)
 
   dbg("ph_key_sz:%d  %s\n", ts->ph_key_sz, get_tag());
 
-#if UNIX
   dpy = GDK_DISPLAY();
-#endif
 
   load_ts_phrase();
 

@@ -1,4 +1,3 @@
-#if UNIX
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <sys/socket.h>
@@ -15,10 +14,6 @@
 #ifndef _XSERVER64
 #define _XSERVER64
 #endif
-#else
-#include <windows.h>
-#include <winsock.h>
-#endif
 #include "os-dep.h"
 #include "gcin.h"
 #include "gcin-protocol.h"
@@ -26,7 +21,6 @@
 #define DBG 0
 static int flags_backup;
 
-#if UNIX
 Atom get_gcin_sockpath_atom(Display *dpy);
 static void save_old_sigaction_single(int signo, struct sigaction *act)
 {
@@ -44,11 +38,9 @@ static void restore_old_sigaction_single(int signo, struct sigaction *act)
 }
 char *get_gcin_im_srv_sock_path();
 Atom get_gcin_addr_atom(Display *dpy);
-#endif
 
 
 
-#if UNIX
 Window find_gcin_window(Display *dpy)
 {
   Atom gcin_addr_atom = get_gcin_addr_atom(dpy);
@@ -56,151 +48,9 @@ Window find_gcin_window(Display *dpy)
     return FALSE;
   return XGetSelectionOwner(dpy, gcin_addr_atom);
 }
-#else
-HWND find_gcin_window()
-{
-  return FindWindowA(GCIN_WIN_NAME, NULL);
-}
-#endif
 
 
-#if WIN32
-#include <share.h>
-#include <io.h>
-#include <strsafe.h>
-
-// bool sys_end_session;
-static HWND serverWnd;
-
-static bool start_gcin()
-{
-  int retried=0;
-restart:
-  serverWnd = find_gcin_window();
-  if (!serverWnd) {
-    if (retried < 10) {
-	  if (!retried)
-        win32exec("gcin.exe");
-
-      Sleep(2000);
-	  retried++;
-      goto restart;
-	} else {
-      dbg("exec not found ?\n");
-	}
-
-	  MessageBoxA(NULL, "cannnot start gcin.exe", NULL, MB_OK);
-	  return false;
-  }
-
-  dbg("serverwnd %x\n", serverWnd);
-  return true;
-}
-
-
-#if SHARED_MEMORY
-
-GCIN_SHM open_shm_client()
-{
-  if (!start_gcin())
-	 return NULL;
-  int port = SendMessageA(serverWnd, GCIN_PORT_MESSAGE, GetCurrentProcessId(), 0);
-
-  return gcin_open_shm(serverWnd, port);
-}
-
-#else
-static WCHAR *err_strw(DWORD dw)
-{
-	static WCHAR msgstr[128];
-    LPVOID lpMsgBuf;
-
-    FormatMessageW(
-        FORMAT_MESSAGE_ALLOCATE_BUFFER |
-        FORMAT_MESSAGE_FROM_SYSTEM |
-        FORMAT_MESSAGE_IGNORE_INSERTS,
-        NULL,
-        dw,
-        MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-        (LPWSTR) &lpMsgBuf,
-        0, NULL );
-
-    // Display the error message and exit the process
-
-    StringCchPrintfW(msgstr, ARRAYSIZE(msgstr), L"%d: %s", dw, lpMsgBuf);
-	return msgstr;
-}
-
-
-static WCHAR *sys_err_strw()
-{
-	return err_strw(GetLastError());
-}
-
-HANDLE open_pipe_client()
-{
-  if (!start_gcin())
-	 return NULL;
-  int port = SendMessageA(serverWnd, GCIN_PORT_MESSAGE, 0, 0);
-
-  dbg("port %d\n", port);
-
-  char pipe_path[64];
-  sprintf(pipe_path, GCIN_PIPE_PATH, port);
-  dbg("pipe_path %s\n", pipe_path);
-
-  HANDLE hPipe;
-
-  int i;
-  for(i=0;i<20;i++)
-   {
-      hPipe = CreateFileA(
-         pipe_path,   // pipe name
-         GENERIC_READ |  // read and write access
-         GENERIC_WRITE,
-         0,              // no sharing
-         NULL,           // default security attributes
-         OPEN_EXISTING,  // opens existing pipe
-         0,              // default attributes
-         NULL);          // no template file
-
-   // Break if the pipe handle is valid.
-
-      if (hPipe != INVALID_HANDLE_VALUE) {
-		 dbg("connection established %x\n", hPipe);
-         return hPipe;
-	  }
-
-      // Exit if an error other than ERROR_PIPE_BUSY occurs.
-	  static bool opened = false;
-      if (GetLastError() != ERROR_PIPE_BUSY) {
-		 if (!opened) {
-			opened = true;
-			MessageBoxW(NULL, sys_err_strw(), L"Could not open gcin pipe", MB_OK|MB_ICONERROR);
-		 }
-         return NULL;
-      }
-
-      // All pipe instances are busy, so wait for 20 seconds.
-
-      if (!WaitNamedPipeA(pipe_path, 2000)) {
-         printf("Could not open pipe: 20 second wait timed out.");
-         return NULL;
-      }
-   }
-
-   MessageBoxA(NULL, "cannot connect to gcin.exe", NULL, MB_OK);
-
-  return NULL;
-}
-
-
-#endif
-
-#endif
-#if UNIX
 int is_special_user;
-#endif
 
 #if SHARED_MEMORY
 GCIN_SHM gcin_open_shared_mem(int port);
@@ -208,7 +58,6 @@ GCIN_SHM gcin_open_shared_mem(int port);
 
 static char execbin[]=GCIN_BIN_DIR"/gcin";
 
-#if UNIX
 // A stuck server must not freeze the application: give up on it, let the application
 // handle its own keys, and leave the server alone for a while.
 #define GCIN_SERVER_TIMEOUT_MS 3000
@@ -228,22 +77,12 @@ static int connect_unix(int fd, struct sockaddr *addr, int len)
   errno = err;
   return r;
 }
-#endif
 
 static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Display *dpy)
 {
-#if WIN32
-  char current_exec[80];
-  if (GetModuleFileNameA(NULL, current_exec, sizeof(current_exec))) {
-	  if (strstr(current_exec, "\\gcin.exe"))
-		  return NULL;
-  }
-  int retried;
-#endif
 
 //  dbg("gcin_im_client_reopen\n");
   int dbg_msg = getenv("GCIN_CONNECT_MSG_ON") != NULL;
-#if UNIX
   int sockfd=0;
   int servlen;
   char *addr=NULL;
@@ -254,20 +93,12 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
   if (uid > 0 && uid < 500) {
     is_special_user = TRUE;
   }
-#else
-#if SHARED_MEMORY
-  GCIN_SHM sockfd;
-#else
-  HANDLE sockfd;
-#endif
-#endif
 
   int tcp = FALSE;
   GCIN_client_handle *handle;
   int rstatus;
 
 //  dbg("gcin_im_client_reopen\n");
-#if UNIX
   // without an X display there is no window to find the server by
   if (!dpy || !isX11()) { // ubuntu wayland
 	  dbg("wayland....\n");
@@ -370,9 +201,7 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
   if (!gcin_sockpath_atom || XGetWindowProperty(dpy, gcin_win, gcin_sockpath_atom, 0, 64,
      False, AnyPropertyType, &actual_type, &actual_format,
      &nitems,&bytes_after,(u_char **)&message_sock) != Success) {
-#if DBG || 1
     dbg("XGetWindowProperty 2: old version of gcin or gcin is not running ??\n");
-#endif
     goto next;
   }
 
@@ -431,9 +260,7 @@ tcp:
   if (!gcin_addr_atom || XGetWindowProperty(dpy, gcin_win, gcin_addr_atom, 0, 64,
      False, AnyPropertyType, &actual_type, &actual_format,
      &nitems,&bytes_after,(u_char **)&message) != Success) {
-#if DBG || 1
     dbg("XGetWindowProperty: old version of gcin or gcin is not running ??\n");
-#endif
     goto next;
   }
 
@@ -477,13 +304,6 @@ tcp:
   if (dbg_msg)
     dbg("gcin client connected to server %d.%d.%d.%d:%d\n",
         pp[0], pp[1], pp[2], pp[3], ntohs(srv_ip_port.port));
-#else
-#if SHARED_MEMORY
-	sockfd = open_shm_client();
-#else
-	sockfd = open_pipe_client();
-#endif
-#endif // UNIX
 
   tcp = TRUE;
 
@@ -499,7 +319,6 @@ next:
 
   if (sockfd > 0) {
     handle->fd = sockfd;
-#if UNIX
     if (tcp) {
       if (!handle->passwd)
         handle->passwd = malloc(sizeof(GCIN_PASSWD));
@@ -509,13 +328,6 @@ next:
         free(handle->passwd); handle->passwd = NULL;
       }
     }
-#else
-#if !SHARED_MEMORY
-	DWORD rn;
-	ReadFile(sockfd, &handle->server_idx, sizeof(int), &rn, NULL);
-//	dbg("server_idx %d\n", handle->server_idx);
-#endif
-#endif
   }
 
   if (handle->fd)  {
@@ -533,12 +345,10 @@ static void validate_handle(GCIN_client_handle *gcin_ch)
 {
   if (gcin_ch->fd > 0)
     return;
-#if UNIX
   if (is_special_user)
     return;
   if (server_timeout_time && time(NULL) - server_timeout_time < GCIN_RECONNECT_DELAY_S)
     return;
-#endif
 
   gcin_im_client_reopen(gcin_ch, gcin_ch->disp);
 }
@@ -558,48 +368,19 @@ void gcin_im_client_close(GCIN_client_handle *handle)
     return;
 
   if (handle->fd > 0)
-#if WIN32
-#if SHARED_MEMORY
-	SendMessageA(serverWnd, GCIN_CLIENT_MESSAGE_CLOSE, handle->fd->port, NULL);
-    gcin_shm_close(handle->fd);
-#else
-	CloseHandle((HANDLE)handle->fd);
-#endif
-#else
     close(handle->fd);
-#endif
-#if UNIX
   free(handle->passwd);
-#endif
   free(handle);
 }
 
 
 static void send_req_msg(GCIN_client_handle *handle)
 {
-#if WIN32
-#if SHARED_MEMORY
-	SendMessageA(serverWnd, GCIN_CLIENT_MESSAGE_REQ, handle->fd->port, NULL);
-#else
-#if 1
-	PostMessageA(serverWnd, GCIN_CLIENT_MESSAGE_REQ, handle->server_idx, NULL);
-#else
-	SendMessageA(serverWnd, GCIN_CLIENT_MESSAGE_REQ, handle->server_idx, NULL);
-#endif
-#endif
-#endif
 }
 
 static int gen_req(GCIN_client_handle *handle, u_int req_no, GCIN_req *req)
 {
-#if WIN32
-  if (req_no  & (GCIN_req_key_press|GCIN_req_key_release|GCIN_req_test_key_press|GCIN_req_test_key_release)) {
-//    dbg("gen_req validate\n");
-	validate_handle(handle);
-  }
-#else
   validate_handle(handle);
-#endif
 
   if (!handle->fd)
     return 0;
@@ -634,86 +415,14 @@ static void error_proc(GCIN_client_handle *handle, char *msg)
     return;
 
   perror(msg);
-#if WIN32
-#if SHARED_MEMROY
-  gcin_shm_close(handle->fd);
-#else
-  CloseHandle(handle->fd);
-#endif
-#else
   close(handle->fd);
-#endif
   handle->fd = 0;
-#if WIN32
-  Sleep(100);
-#else
   usleep(100000);
-#endif
 }
 
 
 #define GCIN_MAX_REPLY_LEN (1024 * 1024)
 
-#if WIN32
-static int handle_read(GCIN_client_handle *handle, void *ptr, int N)
-{
-#if SHARED_MEMORY
-  gcin_shm_read(handle->fd, ptr, N);
-  return N;
-#else
-  BOOL r;
-  HANDLE fd = handle->fd;
-
-  if (!fd)
-    return 0;
-  int trN=0, loop=0;
-  int n = N;
-
-  while (n > 0 && loop < 10) {
-    DWORD bytes = 0;
-    for(int l=0;l < 1000; l++) {
-       bytes = 0;
-       if (PeekNamedPipe(fd, NULL, 0, NULL, &bytes, NULL)) {
-//         dbg("bytes %d\n", bytes);
-       } else
-         dbg("PeekNamedPipe failed %s", sys_err_strA());
-
-       if (bytes > 0)
-         break;
-
-       Sleep(10);
-     }
-
-     if (!bytes) {
-	   dbg("no data\n");
-       return -1;
-	 }
-
-	dbg("bytes %d %d\n", n, bytes);
-
-	if (bytes > n)
-		bytes = n;
-
-    DWORD rn;
-    r = ReadFile(fd, (char *)ptr, bytes, &rn, 0);
-
-    if (!r)
-	  return -1;
-
-	n-=rn;
-	trN+=rn;
-	ptr = (char *)ptr + rn;
-	loop++;
-  }
-
-  if (trN != N) {
-	dbg("trN != N %d,%d\n", trN, N);
-	return -1;
-  }
-  return trN;
-#endif
-}
-#else
 typedef struct {
   struct sigaction apipe;
 } SAVE_ACT;
@@ -784,10 +493,8 @@ static int handle_read(GCIN_client_handle *handle, void *ptr, int n)
     r += rn;
   }
 
-#if (DBG || 1)
   if (r < 0)
     perror("handle_read");
-#endif
 
   restore_old_sigaction(&save_act);
 
@@ -797,35 +504,8 @@ static int handle_read(GCIN_client_handle *handle, void *ptr, int n)
     __gcin_enc_mem((u_char *)ptr, n, handle->passwd, &handle->passwd->seed);
   return r;
 }
-#endif
 
 
-#if WIN32
-static int handle_write(GCIN_client_handle *handle, void *ptr, int n)
-{
-#if SHARED_MEMORY
-  gcin_shm_write(handle->fd, ptr, n);
-  return n;
-#else
-  BOOL r;
-  char *tmp;
-  HANDLE fd = (HANDLE)handle->fd;
-
-  if (!fd)
-    return 0;
-
-  tmp = (char *)malloc(n);
-  memcpy(tmp, ptr, n);
-
-  DWORD wn;
-  r =  WriteFile(fd, tmp, n, &wn, NULL);
-  free(tmp);
-  if (!r)
-	  return -1;
-  return wn;
-#endif
-}
-#else
 static int handle_write(GCIN_client_handle *handle, void *ptr, int n)
 {
   int fd = handle->fd;
@@ -851,17 +531,14 @@ static int handle_write(GCIN_client_handle *handle, void *ptr, int n)
 
   return r;
 }
-#endif
 
 
 void gcin_im_client_focus_in(GCIN_client_handle *handle)
 {
   if (!handle)
     return;
-#if UNIX
   if (is_special_user)
     return;
-#endif
 
   GCIN_req req;
 //  dbg("gcin_im_client_focus_in\n");
@@ -884,10 +561,8 @@ void gcin_im_client_focus_out(GCIN_client_handle *handle)
 {
   if (!handle)
     return;
-#if UNIX
   if (is_special_user)
     return;
-#endif
 
   GCIN_req req;
 //  dbg("gcin_im_client_focus_out\n");
@@ -903,7 +578,6 @@ void gcin_im_client_focus_out(GCIN_client_handle *handle)
   send_req_msg(handle);
 }
 
-#if UNIX
 void gcin_im_client_focus_out2(GCIN_client_handle *handle, char **rstr)
 {
   GCIN_req req;
@@ -915,10 +589,8 @@ void gcin_im_client_focus_out2(GCIN_client_handle *handle, char **rstr)
   if (!handle)
     return;
 
-#if UNIX
   if (is_special_user)
     return;
-#endif
 
 #if DBG
   dbg("gcin_im_client_focus_out2\n");
@@ -960,7 +632,6 @@ void gcin_im_client_focus_out2(GCIN_client_handle *handle, char **rstr)
 
   return;
 }
-#endif
 
 static int gcin_im_client_forward_key_event(GCIN_client_handle *handle,
                                           GCIN_req_t event_type,
@@ -971,10 +642,8 @@ static int gcin_im_client_forward_key_event(GCIN_client_handle *handle,
   GCIN_req req;
 
   *rstr = NULL;
-#if UNIX
   if (is_special_user)
     return 0;
-#endif
 
   if (!gen_req(handle, event_type, &req))
     return 0;
@@ -1069,10 +738,8 @@ void gcin_im_client_set_cursor_location(GCIN_client_handle *handle, int x, int y
 {
   if (!handle)
     return;
-#if UNIX
   if (is_special_user)
     return;
-#endif
 
 //  dbg("gcin_im_client_set_cursor_location %d   %d,%d\n", handle->flag, x, y);
 
@@ -1099,12 +766,10 @@ void gcin_im_client_set_window(GCIN_client_handle *handle, Window win)
     return;
 //  dbg("gcin_im_client_set_window %x\n", win);
 
-#if UNIX
   if (is_special_user)
     return;
   if (!win)
     return;
-#endif
   handle->client_win = win;
 
 // For chrome
@@ -1122,10 +787,8 @@ void gcin_im_client_set_flags(GCIN_client_handle *handle, int flags, int *ret_fl
   if (!handle)
     return;
 
-#if UNIX
   if (is_special_user)
     return;
-#endif
 
   if (!gen_req(handle, GCIN_req_set_flags, &req))
     return;
@@ -1164,10 +827,8 @@ void gcin_im_client_clear_flags(GCIN_client_handle *handle, int flags, int *ret_
   if (!handle)
     return;
 
-#if UNIX
   if (is_special_user)
     return;
-#endif
 
   if (!gen_req(handle, GCIN_req_set_flags, &req))
     return;
@@ -1197,10 +858,8 @@ int gcin_im_client_get_preedit(GCIN_client_handle *handle, char **str, GCIN_PREE
   if (!handle)
     return 0;
 
-#if UNIX
   if (is_special_user)
     return 0;
-#endif
 
   int attN, tcursor, str_len;
 #if DBG
@@ -1277,7 +936,6 @@ err_ret:
     *cursor = tcursor;
 
 
-#if WIN32 || 1
   int tsub_comp_len;
   tsub_comp_len=0;
   if (handle_read(handle, &tsub_comp_len, sizeof(tsub_comp_len))<=0) {
@@ -1286,7 +944,6 @@ err_ret:
   }
   if (sub_comp_len)
 	*sub_comp_len = tsub_comp_len;
-#endif
 
 #if DBG
   dbg("jjjjjjjjj %d tcursor:%d\n", attN, tcursor);
@@ -1301,10 +958,8 @@ void gcin_im_client_reset(GCIN_client_handle *handle)
   if (!handle)
     return;
 
-#if UNIX
   if (is_special_user)
     return;
-#endif
 
   GCIN_req req;
 #if DBG
@@ -1344,29 +999,6 @@ void gcin_im_client_message(GCIN_client_handle *handle, char *message)
     error_proc(handle,"gcin_im_client_message error 2");
   }
 }
-
-#if WIN32
-void gcin_im_client_set_tsin_pho_mode(GCIN_client_handle *handle, int pho_mode)
-{
-  dbg("gcin_im_client_set_tsin_pho_mode %d\n", pho_mode);
-  if (!handle)
-    return;
-
-  GCIN_req req;
-#if DBG
-  dbg("gcin_im_client_reset\n");
-#endif
-  if (!gen_req(handle, GCIN_req_set_tsin_pho_mode, &req))
-    return;
-
-  req.flag = pho_mode;
-
-  if (handle_write(handle, &req, sizeof(req)) <=0) {
-    error_proc(handle,"gcin_im_client_reset error");
-  }
-  send_req_msg(handle);
-}
-#endif
 
 #if TSF
 bool gcin_im_client_key_eaten(GCIN_client_handle *handle, int press_release,

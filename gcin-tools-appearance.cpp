@@ -1,9 +1,7 @@
 #include "gcin.h"
 #include "gtab.h"
 #include "config.h"
-#if UNIX
 #include <signal.h>
-#endif
 #if GCIN_i18n_message
 #include <libintl.h>
 #endif
@@ -187,9 +185,7 @@ static gboolean cb_appearance_conf_ok( GtkWidget *widget,
 
 
   send_gcin_message(
-#if UNIX
 	  GDK_DISPLAY(),
-#endif
 	  CHANGE_FONT_SIZE);
   gtk_widget_destroy(gcin_appearance_conf_window); gcin_appearance_conf_window = NULL;
 
@@ -269,14 +265,10 @@ void disp_fg_bg_color()
 
   char *key_color = gtk_color_selection_palette_to_string(&gcin_sel_key_gcolor, 1);
   char tt[512];
-#if UNIX
 #if PANGO_VERSION_CHECK(1,22,0)
   sprintf(tt, "<span foreground=\"%s\" font=\"%d\">7</span><span font=\"%d\">測試</span>", key_color, gcin_font_size_tsin_presel, gcin_font_size_tsin_presel);
 #else
   sprintf(tt, "<span foreground=\"%s\" font_desc=\"%d\">7</span><span font_desc=\"%d\">測試</span>", key_color, gcin_font_size_tsin_presel, gcin_font_size_tsin_presel);
-#endif
-#else
-  sprintf(tt, "<span foreground=\"%s\" font=\"%d\">7</span><span font=\"%d\">測試</span>", key_color, gcin_font_size_tsin_presel, gcin_font_size_tsin_presel);
 #endif
 
   gtk_label_set_markup(GTK_LABEL(label_win_color_test), tt);
@@ -645,7 +637,6 @@ void create_appearance_conf_window()
 
 
   GtkWidget *hbox_label_gcin_status_tray_windows_style = gtk_hbox_new(FALSE, 0);
-#if UNIX
 #if USE_INDICATOR || USE_AY_INDICATOR
   gtk_box_pack_start (GTK_BOX(hbox_gcin_status_tray), create_status_icon_opts(), FALSE, FALSE, 20);
 #else
@@ -655,9 +646,6 @@ void create_appearance_conf_window()
   check_button_gcin_win32_icon = gtk_check_button_new ();
   gtk_box_pack_start (GTK_BOX(hbox_label_gcin_status_tray_windows_style), check_button_gcin_win32_icon, FALSE, FALSE, 0);
   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(check_button_gcin_win32_icon), gcin_win32_icon);
-#endif
-#else
-  gtk_box_pack_start (GTK_BOX(hbox_gcin_status_tray), hbox_label_gcin_status_tray_windows_style, FALSE, FALSE, 10);
 #endif
 
   GtkWidget *hbox_label_gcin_tray_hf_win_kbm = gtk_hbox_new(FALSE, 0);

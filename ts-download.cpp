@@ -3,18 +3,11 @@
 #include <errno.h>
 #include <curl/curl.h>
 #else
-#if UNIX
 #include <netdb.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 typedef int SOCKET;
 #define closesocket(a) close(a)
-#else
-#include <WinSock2.h>
-#include <ws2tcpip.h>
-#define write(a,b,c) send(a,b,c,0)
-#define read(a,b,c) recv(a,b,c,0)
-#endif
 #endif
 
 #include "gcin.h"
@@ -168,14 +161,9 @@ static int fill_buffer(URL_FILE *file, size_t want)
        curl_multi_fdset() doc. */
 
     if(maxfd == -1) {
-#ifdef _WIN32
-      Sleep(100);
-      rc = 0;
-#else
       /* Portable sleep for platforms other than Windows. */
       struct timeval wait = { 0, 100 * 1000 }; /* 100ms */
       rc = select(0, NULL, NULL, NULL, &wait);
-#endif
     }
     else {
       /* Note that on some platforms 'timeout' may be modified by select().

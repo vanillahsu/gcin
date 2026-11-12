@@ -155,9 +155,6 @@ void create_win_pho_near(phokey_t pho)
   }
 
   gtk_widget_show_all(gwin_pho_near);
-#if WIN32
-  gtk_window_present(GTK_WINDOW(gwin_pho_near));
-#endif
 }
 
 void close_win_pho_near()

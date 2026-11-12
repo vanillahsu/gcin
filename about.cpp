@@ -28,11 +28,7 @@ int html_browser(char *fname);
 
 static void callback_url( GtkWidget *widget, gpointer   data)
 {
-#if WIN32
-	ShellExecuteA(NULL, "open", (char *)data, NULL, NULL, SW_SHOWNORMAL);
-#else
 	html_browser(data);
-#endif
 }
 
 
@@ -79,48 +75,18 @@ void create_about_window()
     gtk_box_pack_start(GTK_BOX(vbox), separator, FALSE, FALSE, 3);
 
 // this doesn't work on win32
-#if GTK_CHECK_VERSION(2,18,9) && UNIX && 0
-   char tmp[1024];
-   sprintf(tmp, "<a href='"FURL_LINUX"'>%s</a>\n"
-                "<a href='"FURL_WIN32"'>%s</a>\n"
-                "<a href='"LOG_URL"'>%s</a>\n"
-                "<a href='"ET26_URL"'>%s</a>\n"
-                "<a href='"PUNC_URL"'>%s</a>\n"
-                "<a href='"ADD_PHRASE_URL"'>%s</a>\n"
-                "<a href='"SPLIT_PHRASE_URL"'>%s</a>\n",
-                "前往 gcin 討論區",
-                "gcin也有 Windows版",
-                "gcin改變記錄",
-                "推薦使用26鍵的注音鍵盤",
-                "使用詞音輸入標點符號",
-                "如何新增詞",
-                "如何手動斷詞"
-
-          );
-   GtkWidget *label = gtk_label_new(tmp);
-   gtk_label_set_use_markup (GTK_LABEL (label), TRUE);
-    gtk_box_pack_start(GTK_BOX(vbox), label, FALSE, FALSE, 0);
-#else
 static struct {
 		char *label_str;
 		char *url;
 	} lab_url[] = {
-#if UNIX
 		{"討論區", FURL_LINUX },
         {"gcin也有 Windows版", FURL_WIN32},
-#else
-		{"討論區", FURL_WIN32 },
-		{"gcin也有 Linux版", FURL_LINUX},
-#endif
 		{"gcin也有 Android版", FURL_ANDROID},
 		{"gcin改變記錄", LOG_URL},
 		{"推薦使用26鍵的注音鍵盤", ET26_URL},
 		{"使用詞音輸入標點符號", PUNC_URL},
 		{"如何新增詞", ADD_PHRASE_URL},
 		{"如何手動斷詞", SPLIT_PHRASE_URL},
-#if WIN32
-		{"IE內使用gcin", IE_URL},
-#endif
 		{NULL}
 	};
 
@@ -131,16 +97,9 @@ static struct {
        g_signal_connect (G_OBJECT (button), "clicked",
 		      G_CALLBACK (callback_url), lab_url[i].url);
 	}
-#endif
 
 
-#if UNIX
     image = gtk_image_new_from_file (SYS_ICON_DIR"/hicolor/64x64/apps/gcin.png");
-#else
-    char gcin_png[GCIN_PATH_MAX];
-    sys_icon_fname("gcin.png", gcin_png);
-    image = gtk_image_new_from_file (gcin_png);
-#endif
 
     label_version = gtk_label_new ("version " GCIN_VERSION "  " __DATE__);
 
