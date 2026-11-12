@@ -1,5 +1,0 @@
-rm -f core.*
-make
-export XMODIFIERS=@im=gcin_test
-pkill gcin.test
-gdb ../gcin.test
