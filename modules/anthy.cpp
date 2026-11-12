@@ -6,6 +6,8 @@
 #include "gcin-module.h"
 #include "gcin-module-cb.h"
 #include <anthy/anthy.h>
+#include <sys/stat.h>
+#include "anthy-conf.h"
 
 #if 0
 #if DEBUG
@@ -32,6 +34,15 @@ enum {
 };
 
 static int state_hira_kata=STATE_hira;
+
+// from gcin-tools' setup window
+static AnthyConf conf;
+static time_t conf_mtime = -1;
+
+static int default_kana()
+{
+  return conf.katakana ? STATE_kata : STATE_hira;
+}
 
 struct {
   char *en;
@@ -462,6 +473,46 @@ static char *idx_hira_kata(int idx, gboolean always_hira)
 
 static short int anthy_romaji_mapN = sizeof(anthy_romaji_map)/sizeof(anthy_romaji_map[0]);
 
+static void set_punctuation(const char *en, char *full, char *half)
+{
+  int i;
+  for (i = 0; i < anthy_romaji_mapN; i++)
+    if (!strcmp(anthy_romaji_map[i].en, en)) {
+      anthy_romaji_map[i].hira = anthy_romaji_map[i].kata = full;
+      anthy_romaji_map[i].half_kata = half;
+    }
+}
+
+static time_t conf_file_mtime()
+{
+  char *path = anthy_conf_path();
+  struct stat st;
+  time_t t = stat(path, &st) ? 0 : st.st_mtime;
+  g_free(path);
+  return t;
+}
+
+// at start, and when the file changed and nothing is being converted
+static void load_conf()
+{
+  conf_mtime = conf_file_mtime();
+  anthy_conf_load(&conf);
+  switch (conf.punctuation) {
+    case ANTHY_PUNCT_COMMA_PERIOD:
+      set_punctuation(",", "，", ",");
+      set_punctuation(".", "．", ".");
+      break;
+    case ANTHY_PUNCT_COMMA_KUTEN:
+      set_punctuation(",", "，", ",");
+      set_punctuation(".", "。", "｡");
+      break;
+    default:
+      set_punctuation(",", "、", "､");
+      set_punctuation(".", "。", "｡");
+  }
+  state_hira_kata = default_kana();
+}
+
 static int is_legal_char(int k)
 {
   int i;
@@ -710,7 +761,7 @@ static void clear_all()
   segN = 0;
   cursor=0;
   gmf.mf_tss->sel_pho = FALSE;
-  state_hira_kata = STATE_hira;
+  state_hira_kata = default_kana();
   auto_hide();
   sel_segN = 0;
 }
@@ -941,6 +992,9 @@ gboolean module_feedkey(int kv, int kvstate)
   if (!gmf.mf_tsin_pho_mode())
     return 0;
 
+  if (is_empty() && conf_file_mtime() != conf_mtime)
+    load_conf();
+
   gboolean b_is_empty = is_empty();
 
   switch (kv) {
@@ -961,14 +1015,13 @@ gboolean module_feedkey(int kv, int kvstate)
       if (state_hira_kata != STATE_half_kata)
         state_hira_kata = STATE_half_kata;
       else
-        state_hira_kata = STATE_hira;
+        state_hira_kata = default_kana();
       disp_input();
       return TRUE;
     case XK_F11:
-      g_spawn_command_line_async("kasumi", NULL);
-      return TRUE;
     case XK_F12:
-      g_spawn_command_line_async("kasumi -a", NULL);
+      if (!anthy_dictionary_tool(kv == XK_F12))
+        gmf.mf_box_warn("%s", _(_L("找不到 kasumi，請先安裝 Anthy 的字典工具 kasumi")));
       return TRUE;
     case XK_Up:
       if (b_is_empty)
@@ -1018,7 +1071,7 @@ send:
       return FALSE;
     case XK_BackSpace:
       if (b_is_empty) {
-        state_hira_kata = STATE_hira;
+        state_hira_kata = default_kana();
         return FALSE;
       }
 
@@ -1245,6 +1298,7 @@ int module_init_win(GCIN_module_main_functions *funcs)
   }
 
   anthy_context_set_encoding(ac, ANTHY_UTF8_ENCODING);
+  load_conf();
 
   win_anthy = gtk_window_new (GTK_WINDOW_TOPLEVEL);
   gtk_window_set_has_resize_grip(GTK_WINDOW(win_anthy), FALSE);

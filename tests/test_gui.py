@@ -1,4 +1,5 @@
 """Clicks on the daemon's windows and the tools, and the clipboard buffer."""
+import configparser
 import json
 
 from harness import *
@@ -161,7 +162,7 @@ class Spawn(GcinTest):
                                                             capture_output=True).returncode == 0), prog)
         self.assertIsNone(sanitizer_report(out), out[-3000:])
 
-    def setup_window(self, module, cname, conf_name, conf_text, source):
+    def setup_window(self, module, cname, conf_name, conf_text, source, load=json.load):
         """Opens a module's window in gcin-tools and clicks OK; what it wrote back."""
         if not os.path.exists(ASAN_PREFIX + '/lib/gcin/%s-module.so' % module):
             self.skipTest('built without ' + module)
@@ -186,7 +187,7 @@ class Spawn(GcinTest):
             out = f.read()
         self.assertIsNone(sanitizer_report(out), out[-3000:])
         with open(conf) as f:
-            return json.load(f), out[-3000:]
+            return load(f), out[-3000:]
 
     def test_guanyinma_setup_window(self):
         # gcin-tools has a button for 好打注音's window, which writes back what it showed
@@ -207,6 +208,16 @@ class Spawn(GcinTest):
                                  'keep_invalid_syllable': False, 'put_lowercase_to_buffer': False,
                                  'half_width_punctuation': True, 'repeated_punctuation_selects': False,
                                  'ctrl_enter': 'hanyu_pinyin'}, out)
+
+    def test_anthy_setup_window(self):
+        def load(f):
+            p = configparser.ConfigParser()
+            p.read_file(f)
+            return dict(p['anthy'])
+        saved, out = self.setup_window('anthy', '日本anthy', 'anthy.conf',
+                                       '[anthy]\npunctuation=comma-kuten\nkana=katakana\n',
+                                       'gcin-setup-anthy.cpp', load)
+        self.assertEqual(saved, {'punctuation': 'comma-kuten', 'kana': 'katakana'}, out)
 
     def test_anthy_dictionary_tool(self):
         if 'anthy' not in [c[0] for c in IM_CASES]:

@@ -328,7 +328,7 @@ if(GCIN_USE_ANTHY)
   # anthy-unicode is the maintained fork; Debian still ships only anthy
   pkg_search_module(ANTHY QUIET IMPORTED_TARGET anthy-unicode anthy)
   if(ANTHY_FOUND)
-    gcin_module(anthy-module modules/anthy.cpp)
+    gcin_module(anthy-module modules/anthy.cpp modules/anthy-conf.cpp modules/gcin-setup-anthy.cpp)
     target_link_libraries(anthy-module PRIVATE PkgConfig::ANTHY)
     target_compile_definitions(anthy-module PRIVATE GCIN_MODULE=1)
     target_compile_definitions(intcode-module PRIVATE GCIN_MODULE=1)

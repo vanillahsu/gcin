@@ -387,3 +387,40 @@ class Typing(GcinTest):
                 self.assertIsNone(d.p.poll(), d.problem())
                 self.assertEqual(out, self.CHARS[0])
                 self.assertClean(d)
+
+    def anthy(self, keys, conf=None, between=None):
+        """Romaji typed into Anthy and sent with Enter; with between, twice, calling it in between."""
+        if not os.path.exists(ASAN_PREFIX + '/lib/gcin/anthy-module.so'):
+            self.skipTest('built without anthy')
+        files = {'anthy.conf': conf} if conf else {}
+        with Daemon(conf=dict(files, __anthy='1')) as d:
+            c = Client(d)
+            c.switch('=')
+            out = c.type(keys) + c.key(ENTER)
+            if between:
+                between(d)
+                out += c.type(keys) + c.key(ENTER)
+            self.assertClean(d)
+            return out
+
+    def test_anthy_default_punctuation(self):
+        self.assertEqual(self.anthy('ka,.'), 'か、。')
+
+    def test_anthy_comma_period(self):
+        self.assertEqual(self.anthy('ka,.', '[anthy]\npunctuation=comma-period'), 'か，．')
+
+    def test_anthy_comma_kuten(self):
+        self.assertEqual(self.anthy('ka,.', '[anthy]\npunctuation=comma-kuten'), 'か，。')
+
+    def test_anthy_katakana(self):
+        self.assertEqual(self.anthy('kana', '[anthy]\nkana=katakana'), 'カナ')
+
+    def test_anthy_settings_are_read_again(self):
+        # what gcin-tools saves takes effect at the next conversion
+        def save(d):
+            path = d.home + '/.gcin/config/anthy.conf'
+            with open(path, 'w') as f:
+                f.write('[anthy]\npunctuation=comma-period\nkana=katakana\n')
+            t = time.time() + 1
+            os.utime(path, (t, t))
+        self.assertEqual(self.anthy('ka,', between=save), 'か、カ，')

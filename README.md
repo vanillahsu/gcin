@@ -7,7 +7,7 @@ GTK 2/3/4、Qt 5/6 的 input method module 或 XIM 連到 gcin。
 這份原始碼以 gcin 2.9.4 為基礎，另外加上：
 
 - GTK 4 與 Qt 6 的 input method module，並修正 Wayland、HiDPI 與密碼欄位的問題。
-- 新酷音（libchewing）、小麥注音（McBopomofo）與好打注音（Guanyinma）模組，各有自己的設定視窗。
+- 新酷音（libchewing）、小麥注音（McBopomofo）與好打注音（Guanyinma）模組；這些模組和日文 Anthy 都有自己的設定視窗。
 - 改用 CMake 建置，拿掉原本的 `./configure`，以及 Qt 3、Qt 4 與 Windows 的建置。
 - 一套在 Xvfb 裡實際打字的測試，見 [tests/README.md](tests/README.md)。
 - 許多記憶體安全、卡住與當掉問題的修正。
@@ -234,10 +234,10 @@ gtab 的拼音輸入法要打音調。打完拼音後按 1/2/3/4/5 或空白鍵�
 | 內碼 | Ctrl-Alt-`0` | Big5 或 Unicode 內碼 |
 
 這些輸入法預設不啟用，要在 gcin-tools 的「內定輸入法 & 開啟/關閉」打開。啟用後，gcin-tools 會多出
-「新酷音設定」「小麥注音設定」「好打注音設定」等按鈕。
+「新酷音設定」「小麥注音設定」「好打注音設定」「日本anthy設定」等按鈕。
 
-- 小麥注音的設定存在 `~/.gcin/config/mcbopomofo.json`，好打注音的設定存在 `~/.gcin/config/guanyinma.json`。
-  按「確定」後，gcin 會在沒有正在組字時自動套用，不用重新啟動。
+- 小麥注音的設定存在 `~/.gcin/config/mcbopomofo.json`，好打注音的設定存在 `~/.gcin/config/guanyinma.json`，
+  Anthy 的設定存在 `~/.gcin/config/anthy.conf`。按「確定」後，gcin 會在沒有正在組字時自動套用，不用重新啟動。
 - 好打注音的「清除學習資料」會刪掉它記住的詞和選字，這無法復原。
 - 小麥注音與好打注音的候選字會以反白標出目前選到的字。
 
@@ -246,11 +246,15 @@ gtab 的拼音輸入法要打音調。打完拼音後按 1/2/3/4/5 或空白鍵�
 - 切換到「日本anthy」，開始打羅馬拼音。
 - Enter 送出編輯區的內容。
 - 空白鍵轉換「假名←→漢字」「平假名←→片假名」「假名←→符號」，再按一次空白鍵可以選其他的轉換結果。
-- 選字的按鍵設定和詞音相同。
+- F7 切換片假名，F8 切換半形片假名，再按一次回到預設。
+- 選字鍵和中英切換鍵沿用詞音的設定。
 - Shift-Left/Right 調整詞的範圍。
 - Shift 可以切換日文與英文。
-- 自訂詞可以編輯 `~/.anthy/private_words_default`，例如加入「としば #T35*500 東芝」，或使用 kasumi
-  （F11 管理模式，F12 加詞模式）。
+- 「日本anthy設定」可以選 `,` `.` 打出「、。」「，．」或「，。」，以及羅馬拼音預設顯示成平假名或片假名。
+- 自訂詞用字典工具 kasumi 管理：F11 是管理模式，F12 是加詞模式，設定視窗的「編輯字典」也會打開它。
+  使用 anthy-unicode 時要裝 kasumi-unicode，它的執行檔一樣叫 `kasumi`。
+- 也可以直接編輯使用者字典：原版 anthy 在 `~/.anthy/private_words_default`，anthy-unicode 在
+  `~/.config/anthy/` 底下，例如加入「としば #T35*500 東芝」。
 
 ### 3.7. 按鍵功能一覽表
 
