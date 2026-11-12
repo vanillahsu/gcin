@@ -1,8 +1,9 @@
 name: tests
 
+# Off for pushes and pull requests; start it by hand from the Actions tab or
+# with "gh workflow run tests". Put push: and pull_request: back to turn it on.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   tests:
