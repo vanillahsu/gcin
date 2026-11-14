@@ -1,10 +1,14 @@
-# gcin 使用手冊
+# gcin-patchkit 使用手冊
+
+gcin-patchkit 是 Edward Liu 的 gcin 2.9.4 的 fork，不是原作者發行的版本（原作者的討論區在
+<http://hyperrate.com/dir.php?eid=67>），問題請回報到這個專案。專案改了名字，但程式、函式庫、
+input method module 與設定目錄 `~/.gcin` 都還叫 gcin，可以直接取代原本的 gcin。
 
 gcin 是 X Window 上的中文輸入法伺服器，支援注音、詞音、倉頡、行列、大易、嘸蝦米等 `.gtab`
 表格輸入法，也可以載入新酷音、小麥注音、好打注音、日文 Anthy 等模組。應用程式可以透過
 GTK 2/3/4、Qt 5/6 的 input method module 或 XIM 連到 gcin。
 
-這份原始碼以 gcin 2.9.4 為基礎，另外加上：
+相對於 gcin 2.9.4，gcin-patchkit 另外加上：
 
 - GTK 4 與 Qt 6 的 input method module，並修正 Wayland、HiDPI 與密碼欄位的問題。
 - 新酷音（libchewing）、小麥注音（McBopomofo）與好打注音（Guanyinma）模組；這些模組和日文 Anthy 都有自己的設定視窗。
@@ -535,7 +539,11 @@ $ tests/docker-run.sh
 
 ## 7. 授權
 
-gcin 以 GNU LGPL 2.1 釋出，見 [COPYING](COPYING) 與 [LICENSE](LICENSE)。小麥注音與好打注音模組
+gcin 以 GNU LGPL 2.1 釋出，見 [COPYING](COPYING) 與 [LICENSE](LICENSE)。原作者與各檔案原有的
+著作權聲明都保留在原處；gcin-patchkit 對 gcin 2.9.4 做的修改都記錄在 git 歷史裡。
+
+行列表格依行列科技的公開授權或 GPL 2 以後版本散布；`data/jyutping.cin` 的粵拼詞庫版權屬香港
+語言學學會，檔頭的致謝聲明必須保留。小麥注音與好打注音模組
 來自各自的專案，授權以原專案為準；好打注音的授權檔會安裝到文件目錄的 `guanyinma/` 底下。
 
 原始碼：<https://github.com/vanillahsu/gcin>
