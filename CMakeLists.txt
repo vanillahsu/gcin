@@ -10,6 +10,12 @@
 # 好打注音 (Guanyinma) needs chichi77 KeyKey's source tree and cargo, so it is too:
 #   -DGCIN_USE_GUANYINMA=ON -DGCIN_GUANYINMA_SOURCE=/path/to/KeyKey
 # GCIN_CARGO_ARGS passes cargo more arguments, such as --offline.
+#
+# Each optional module installs as its own component, so a package of one
+# module can install only that module, e.g.
+#   DESTDIR=/tmp/stage cmake --install build --component gtk4-im
+# The components are anthy, chewing, mcbopomofo, guanyinma, gtk2-im, gtk3-im,
+# gtk4-im, qt5-im and qt6-im; everything else is in the component Unspecified.
 
 # 3.20: the LANGUAGE property makes the compiler treat a .cpp file as C (CMP0119)
 cmake_minimum_required(VERSION 3.20)
@@ -149,7 +155,11 @@ if(GCIN_USE_TRAY)
   target_compile_definitions(gcin_settings INTERFACE TRAY_ENABLED=1)
 endif()
 if(GCIN_USE_I18N)
+  # gettext is in libc on glibc, and in libintl on the BSDs
+  find_package(Intl REQUIRED)
   target_compile_definitions(gcin_settings INTERFACE GCIN_i18n_message=1)
+  target_include_directories(gcin_settings INTERFACE ${Intl_INCLUDE_DIRS})
+  target_link_libraries(gcin_settings INTERFACE ${Intl_LIBRARIES})
 endif()
 target_compile_definitions(gcin_settings INTERFACE USE_TSIN=1)
 if(GCIN_USE_GCB)
@@ -313,13 +323,18 @@ foreach(pair "trad2sim:sim2trad" "ts-contribute:ts-edit" "ts-contribute-en:ts-ed
 endforeach()
 
 # ---- modules loaded by the daemon
+# gcin_module(name [COMPONENT component] sources...)
 function(gcin_module name)
-  gcin_c_sources(${ARGN})
-  add_library(${name} MODULE ${ARGN})
+  cmake_parse_arguments(PARSE_ARGV 1 GM "" "COMPONENT" "")
+  if(NOT GM_COMPONENT)
+    set(GM_COMPONENT Unspecified)
+  endif()
+  gcin_c_sources(${GM_UNPARSED_ARGUMENTS})
+  add_library(${name} MODULE ${GM_UNPARSED_ARGUMENTS})
   set_target_properties(${name} PROPERTIES
     PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/modules)
   target_link_libraries(${name} PRIVATE gcin_settings)
-  install(TARGETS ${name} LIBRARY DESTINATION ${GCIN_LIB_DIR})
+  install(TARGETS ${name} LIBRARY DESTINATION ${GCIN_LIB_DIR} COMPONENT ${GM_COMPONENT})
 endfunction()
 
 gcin_module(intcode-module modules/intcode.cpp modules/win-int.cpp)
@@ -328,7 +343,7 @@ if(GCIN_USE_ANTHY)
   # anthy-unicode is the maintained fork; Debian still ships only anthy
   pkg_search_module(ANTHY QUIET IMPORTED_TARGET anthy-unicode anthy)
   if(ANTHY_FOUND)
-    gcin_module(anthy-module modules/anthy.cpp modules/anthy-conf.cpp modules/gcin-setup-anthy.cpp)
+    gcin_module(anthy-module COMPONENT anthy modules/anthy.cpp modules/anthy-conf.cpp modules/gcin-setup-anthy.cpp)
     target_link_libraries(anthy-module PRIVATE PkgConfig::ANTHY)
     target_compile_definitions(anthy-module PRIVATE GCIN_MODULE=1)
     target_compile_definitions(intcode-module PRIVATE GCIN_MODULE=1)
@@ -339,7 +354,7 @@ set(GCIN_HAVE_CHEWING OFF)
 if(GCIN_USE_CHEWING)
   pkg_check_modules(CHEWING QUIET IMPORTED_TARGET chewing)
   if(CHEWING_FOUND)
-    gcin_module(chewing-module modules/chewing.cpp modules/chewing-conf.cpp modules/gcin-setup-chewing.cpp)
+    gcin_module(chewing-module COMPONENT chewing modules/chewing.cpp modules/chewing-conf.cpp modules/gcin-setup-chewing.cpp)
     target_link_libraries(chewing-module PRIVATE PkgConfig::CHEWING)
     set(GCIN_HAVE_CHEWING ON)
   endif()
@@ -395,17 +410,17 @@ if(GCIN_USE_MCBOPOMOFO)
     GCIN_MCBOPOMOFO_DATA_DIR="${GCIN_DATA_DIR}/mcbopomofo")
   target_include_directories(mcbopomofo-module PRIVATE modules/mcbopomofo)
   target_link_libraries(mcbopomofo-module PRIVATE gcin_settings mcbopomofo-engine)
-  install(TARGETS mcbopomofo-module LIBRARY DESTINATION ${GCIN_LIB_DIR})
+  install(TARGETS mcbopomofo-module LIBRARY DESTINATION ${GCIN_LIB_DIR} COMPONENT mcbopomofo)
 
   # the names fcitx5-mcbopomofo installs them under, which LanguageModelLoader looks for
   foreach(f data data-plain-bpmf associated-phrases-v2 bpmfvs-pua bpmfvs-variants)
     install(FILES "${MCB}/data/${f}.txt" RENAME "mcbopomofo-${f}.txt"
-      DESTINATION ${CMAKE_INSTALL_DATADIR}/gcin/mcbopomofo/data)
+      DESTINATION ${CMAKE_INSTALL_DATADIR}/gcin/mcbopomofo/data COMPONENT mcbopomofo)
   endforeach()
   install(FILES "${MCB}/data/dictionary_service.json" RENAME mcbopomofo-dictionary-service.json
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/gcin/mcbopomofo/data)
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/gcin/mcbopomofo/data COMPONENT mcbopomofo)
   install(FILES "${MCB}/data/32x32/apps/fcitx_mcbopomofo.png" RENAME mcbopomofo.png
-    DESTINATION ${GCIN_ICON_DIR})
+    DESTINATION ${GCIN_ICON_DIR} COMPONENT mcbopomofo)
   set(GCIN_HAVE_MCBOPOMOFO ON)
 endif()
 
@@ -446,7 +461,7 @@ if(GCIN_USE_GUANYINMA)
     COMMENT "Building Guanyinma with cargo" USES_TERMINAL VERBATIM)
   add_custom_target(guanyinma-core DEPENDS "${GY_LIB}")
 
-  gcin_module(guanyinma-module modules/guanyinma.cpp modules/guanyinma-conf.cpp modules/gcin-setup-guanyinma.cpp)
+  gcin_module(guanyinma-module COMPONENT guanyinma modules/guanyinma.cpp modules/guanyinma-conf.cpp modules/gcin-setup-guanyinma.cpp)
   add_dependencies(guanyinma-module guanyinma-core)
   target_include_directories(guanyinma-module PRIVATE "${GY_CORE}/include")
   target_compile_definitions(guanyinma-module PRIVATE GCIN_GUANYINMA_DATA_DIR="${GCIN_DATA_DIR}/guanyinma")
@@ -458,17 +473,20 @@ if(GCIN_USE_GUANYINMA)
     target_link_options(guanyinma-module PRIVATE "-Wl,--exclude-libs,ALL")
   endif()
 
-  install(FILES "${GY_MODEL}" DESTINATION ${CMAKE_INSTALL_DATADIR}/gcin/guanyinma)
-  install(FILES modules/guanyinma.png DESTINATION ${GCIN_ICON_DIR})
+  install(FILES "${GY_MODEL}" DESTINATION ${CMAKE_INSTALL_DATADIR}/gcin/guanyinma COMPONENT guanyinma)
+  install(FILES modules/guanyinma.png DESTINATION ${GCIN_ICON_DIR} COMPONENT guanyinma)
   # the notices its binary distribution must carry
-  install(FILES "${GY}/LICENSING.md" "${GY}/LICENSE.txt" DESTINATION ${GCIN_DOC_DIR}/guanyinma)
-  install(DIRECTORY "${GY_CORE}/LICENSES/" DESTINATION ${GCIN_DOC_DIR}/guanyinma/LICENSES)
-  install(FILES "${GY_CORE}/LICENSE.txt" RENAME LICENSE-Guanyinma.txt DESTINATION ${GCIN_DOC_DIR}/guanyinma)
+  install(FILES "${GY}/LICENSING.md" "${GY}/LICENSE.txt" DESTINATION ${GCIN_DOC_DIR}/guanyinma
+    COMPONENT guanyinma)
+  install(DIRECTORY "${GY_CORE}/LICENSES/" DESTINATION ${GCIN_DOC_DIR}/guanyinma/LICENSES
+    COMPONENT guanyinma)
+  install(FILES "${GY_CORE}/LICENSE.txt" RENAME LICENSE-Guanyinma.txt DESTINATION ${GCIN_DOC_DIR}/guanyinma
+    COMPONENT guanyinma)
   set(GCIN_HAVE_GUANYINMA ON)
 endif()
 
 # ---- GTK immodules, one source tree built against each GTK
-function(gcin_gtk_im name gtk_target dest)
+function(gcin_gtk_im name component gtk_target dest)
   add_library(${name} MODULE gtk-im/imgcin.c gtk-im/gtkimcontextgcin.c)
   set_target_properties(${name} PROPERTIES
     PREFIX "" OUTPUT_NAME im-gcin LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${name})
@@ -478,19 +496,19 @@ function(gcin_gtk_im name gtk_target dest)
     CLIENT_LIB=1 DEBUG=${GCIN_DEBUG_VALUE} FREEBSD=${GCIN_FREEBSD} MAC_OS=${GCIN_MAC_OS})
   target_link_libraries(${name} PRIVATE gcin-im-client ${gtk_target} PkgConfig::X11)
   gcin_uses_private_libs(${name})
-  install(TARGETS ${name} LIBRARY DESTINATION ${dest})
+  install(TARGETS ${name} LIBRARY DESTINATION ${dest} COMPONENT ${component})
 endfunction()
 
 set(GCIN_HAVE_GTK2_IM OFF)
 if(GCIN_USE_GTK2_IM)
   pkg_check_modules(GTK2 QUIET IMPORTED_TARGET gtk+-2.0)
   if(GTK2_FOUND)
-    gcin_gtk_im(gtk-im PkgConfig::GTK2 ${GCIN_GTK2_IM_DIR})
+    gcin_gtk_im(gtk-im gtk2-im PkgConfig::GTK2 ${GCIN_GTK2_IM_DIR})
     set(GCIN_HAVE_GTK2_IM ON)
   endif()
 endif()
 if(GCIN_USE_GTK3_IM)
-  gcin_gtk_im(gtk3-im PkgConfig::GTK ${GCIN_GTK3_IM_DIR})
+  gcin_gtk_im(gtk3-im gtk3-im PkgConfig::GTK ${GCIN_GTK3_IM_DIR})
 endif()
 
 # GTK 4 finds its modules through GIO, which only loads files named lib*.so.
@@ -507,7 +525,7 @@ if(GCIN_USE_GTK4_IM)
     target_include_directories(gtk4-im PRIVATE im-client)
     target_link_libraries(gtk4-im PRIVATE gcin-im-client PkgConfig::GTK4 PkgConfig::X11)
     gcin_uses_private_libs(gtk4-im)
-    install(TARGETS gtk4-im LIBRARY DESTINATION ${GCIN_GTK4_IM_DIR})
+    install(TARGETS gtk4-im LIBRARY DESTINATION ${GCIN_GTK4_IM_DIR} COMPONENT gtk4-im)
     set(GCIN_HAVE_GTK4_IM ON)
   endif()
 endif()
@@ -539,7 +557,7 @@ function(gcin_qt_im name dir qt_core qt_gui private_includes dest)
     DEBUG=${GCIN_DEBUG_VALUE} QT_SHARED QT_IMMODULE _REENTRANT)
   target_link_libraries(${name} PRIVATE gcin-im-client ${qt_core} ${qt_gui})
   gcin_uses_private_libs(${name})
-  install(TARGETS ${name} LIBRARY DESTINATION ${dest})
+  install(TARGETS ${name} LIBRARY DESTINATION ${dest} COMPONENT ${name})
 endfunction()
 
 if(GCIN_USE_QT5 OR GCIN_USE_QT6)

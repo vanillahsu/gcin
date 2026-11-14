@@ -22,7 +22,9 @@ GTK 2/3/4、Qt 5/6 的 input method module 或 XIM 連到 gcin。
 # pkg install zh-gcin
 ```
 
-需要日文 Anthy 輸入法的話，改裝 `zh-gcin-anthy`。
+應用程式要透過各自工具包的 immodule 使用 gcin，請再裝 `zh-gcin-gtk2`、`zh-gcin-gtk3`、
+`zh-gcin-gtk4`、`zh-gcin-qt5` 或 `zh-gcin-qt6`。其他輸入法另外包成 `zh-gcin-anthy`（日文）、
+`zh-gcin-chewing`（新酷音）、`zh-gcin-guanyinma`（好打注音）和 `zh-gcin-mcbopomofo`（小麥注音）。
 
 ### 1.2. Debian / Ubuntu
 
@@ -43,7 +45,10 @@ $ cmake --build build -j
 # cmake --install build
 ```
 
-打包時可以用 `DESTDIR=/tmp/stage cmake --install build` 裝到暫存目錄。
+打包時可以用 `DESTDIR=/tmp/stage cmake --install build` 裝到暫存目錄。每個可選的模組各是一個
+component，只想包其中一個時可以只裝它，例如 `cmake --install build --component gtk4-im`。
+component 有 `anthy`、`chewing`、`mcbopomofo`、`guanyinma`、`gtk2-im`、`gtk3-im`、`gtk4-im`、
+`qt5-im`、`qt6-im`，其餘的檔案都在 `Unspecified`。
 
 常用的選項（`-D選項=ON/OFF`）：
 
