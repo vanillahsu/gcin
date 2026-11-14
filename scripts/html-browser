@@ -1,8 +1,8 @@
-#!/bin/bash
+#!/bin/sh
 
 for i in xdg-open google-chrome firefox mozilla-firefox mozilla konqueror
 do
-  which $i >& /dev/null
+  command -v $i > /dev/null 2>&1
   if [ $? = 0 ]; then
     UTF8ED=$i
     break
