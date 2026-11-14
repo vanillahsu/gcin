@@ -33,11 +33,6 @@ The easiest way to get the dependencies is the container, which has no network:
 
 `tests/check-build-options.sh` builds every optional feature turned off.
 
-Two groups of tests only run when told they are safe:
-
-- `GCIN_TEST_NO_NETWORK=1`: `test_gui` clicks at random, which can reach the button
-  that uploads phrases.
-- `GCIN_TEST_CONTAINER=1`: `test_socket` removes and recreates `/tmp/gcin-<user>`.
-
-The container sets both. Random tests use fixed seeds, so a failure repeats. They do not
+`test_socket` only runs with `GCIN_TEST_CONTAINER=1`, because it removes and recreates
+`/tmp/gcin-<user>`. The container sets it. Random tests use fixed seeds, so a failure repeats. They do not
 cover the system tray's appearance or a real Wayland desktop.

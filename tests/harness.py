@@ -19,7 +19,6 @@ HELPERS = os.environ.get('GCIN_TEST_HELPERS', '')
 DISPLAY = os.environ.get('DISPLAY', ':99')
 SCALE = float(os.environ.get('GCIN_TEST_SCALE', '1'))
 # may click every button, including the one that uploads phrases
-NO_NETWORK = os.environ.get('GCIN_TEST_NO_NETWORK') == '1'
 # may change things outside its own directories, such as /tmp/gcin-<user>
 CONTAINER = os.environ.get('GCIN_TEST_CONTAINER') == '1'
 

@@ -13,12 +13,7 @@
 #endif
 
 TSIN_HANDLE *ts;
-gboolean b_contrib, b_contrib_en, b_en;
-void load_tsin_contrib_tsin(), load_tsin_contrib_en();
-
-char private_file_src[GCIN_PATH_MAX];
-char contributed_file_src[GCIN_PATH_MAX];
-char downloaded_file_src[GCIN_PATH_MAX];
+gboolean b_en;
 
 char txt[128];
 
@@ -327,41 +322,9 @@ void disp_page()
 }
 
 
-void write_tsin_src(FILE *fw, char len, phokey_t *pho, char *s);
-
 static void cb_button_delete(GtkButton *button, gpointer user_data)
 {
   int i;
-if (b_contrib) {
-  FILE *fw;
-
-  if ((fw=fopen(private_file_src, "a"))==NULL)
-    p_err("cannot write %s", private_file_src);
-
-  for(i=0; i < PAGE_LEN; i++) {
-    if (!gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(button_check[i])))
-      continue;
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(button_check[i]), FALSE);
-
-    char len;
-    usecount_t usecount;
-    phokey_t pho[MAX_PHRASE_LEN];
-    unsigned char str[MAX_PHRASE_STR_LEN];
-    load_tsin_at_ts_idx(page_ofs+i, &len, &usecount, pho, str);
-
-	if (b_en)
-      write_tsin_src(fw, len, NULL, (char*)str);
-	else
-      write_tsin_src(fw, len, pho, (char*)str);
-  }
-
-  fclose(fw);
-  if (b_en)
-    load_tsin_contrib_en();
-  else
-	load_tsin_contrib_tsin();
-  load_ts_phrase();
-} else {
   for(i=0; i < PAGE_LEN; i++) {
     if (!gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(button_check[i])))
       continue;
@@ -377,7 +340,6 @@ if (b_contrib) {
     if (ts_idx[i]>=0)
       ts_idx[ntsN++]=ts_idx[i];
   tsN = ntsN;
-}
   disp_page();
 }
 
@@ -453,13 +415,8 @@ static void cb_button_edit(GtkButton *button, gpointer user_data)
 {
 }
 
-void ts_upload();
-
 static void cb_button_save(GtkButton *button, gpointer user_data)
 {
-if (b_contrib) {
-  ts_upload();
-} else {
   int i;
   for(i=0;i<del_ofsN;i++) {
     fseek(ts->fph, del_ofs[i] + 1, SEEK_SET);
@@ -470,7 +427,6 @@ if (b_contrib) {
 
   unix_exec("tsd2a32", ts->tsin_fname, "-o", "tsin.tmp", NULL);
   unix_exec("tsa2d32", "tsin.tmp", ts->tsin_fname, NULL);
-}
   exit(0);
 }
 
@@ -577,109 +533,6 @@ gboolean  cb_scroll_bar(GtkRange *range, GtkScrollType scroll,
   return TRUE;
 }
 
-// full_src holds GCIN_PATH_MAX bytes
-static void gen_bin(char *name, char *full_src, char *minus)
-{
-  // doesn't have to use full path because chdir(gcin user dir)
-  minus[0]=0;
-  char src[128];
-  snprintf(src, sizeof(src), "%s.src", name);
-
-  dbg("gen_bin %s %s\n", name, src);
-
-  if (get_gcin_user_fname_(src, full_src)) {
-    dbg("%s %s\n", name, full_src);
-    putenv("GCIN_NO_RELOAD=");
-    unix_exec("tsa2d32", src, name, NULL);
-    sprintf(minus, " -minus %s", name);
-  } else
-    dbg("not exist %s\n", full_src);
-}
-
-
-void free_tsin();
-
-void free_en();
-void load_en_db0(char *infname);
-
-void load_tsin_contrib(gboolean is_en, char *private_phrases, char *contributed_phrases, char *downloaded_phrases)
-{
-  char minus_priv[128];
-  gen_bin(private_phrases, private_file_src, minus_priv);
-  char minus_contributed[128];
-  gen_bin(contributed_phrases, contributed_file_src, minus_contributed);
-
-  char minus_downloaded[128];
-  gen_bin(downloaded_phrases, downloaded_file_src, minus_downloaded);
-
-  char sys_tsfname[GCIN_PATH_MAX], contrib_temp[GCIN_PATH_MAX];
-  get_sys_table_file_name(get_tag(), sys_tsfname);
-  get_gcin_user_fname("contrib-temp", contrib_temp);
-
-  char ts_user_fname[GCIN_PATH_MAX];
-  get_gcin_user_fname(get_tag(), ts_user_fname);
-
-  char *argv[16];
-  int argc=0;
-
-  argv[argc++]=GCIN_BIN_DIR"/tsd2a32";
-  argv[argc++]=ts_user_fname;
-  argv[argc++]="-b";
-  argv[argc++]="-minus";
-  argv[argc++]=sys_tsfname;
-  argv[argc++]="-o";
-  argv[argc++]=contrib_temp;
-
-  if (minus_priv[0]) {
-    argv[argc++]="-minus";
-    argv[argc++]=private_phrases;
-  }
-  if (minus_contributed[0]) {
-    argv[argc++]="-minus";
-    argv[argc++]=contributed_phrases;
-  }
-  if (minus_downloaded[0]) {
-    argv[argc++]="-minus";
-    argv[argc++]=downloaded_phrases;
-  }
-  argv[argc]=NULL;
-
-  gcin_spawn_wait(argv, FALSE);
-
-  if (is_en) {
-    free_en();
-    load_en_db0(contrib_temp);
-  } else {
-    free_tsin();
-    load_tsin_db0(contrib_temp, FALSE);
-  }
-}
-
-
-void ts_download();
-
-static void cb_button_download(GtkButton *button, gpointer user_data)
-{	
-  ts_download();
-  load_ts_phrase();
-  gtk_range_set_range(GTK_RANGE(scroll_bar), 0, tsN);
-  disp_page();
-  send_reload_tsin_db();
-}
-
-#define DOWNLOADED_PHRASES "downloaded-phrases"
-void load_tsin_contrib_tsin()
-{
-  load_tsin_contrib(FALSE, "private-phrases", "contributed-phrases", DOWNLOADED_PHRASES);
-}
-
-#define DOWNLOADED_PHRASES_EN "downloaded-phrases-en"
-void load_tsin_contrib_en()
-{
-  load_tsin_contrib(TRUE, "private-phrases-en", "contributed-phrases-en", DOWNLOADED_PHRASES_EN);
-}
-
-
 void load_en_db();
 // will be dropped in gtk3.0 ?
 GtkWidget *gtk_vscrollbar_new (GtkAdjustment *adjustment);
@@ -688,12 +541,7 @@ int main(int argc, char **argv)
 {
 
   dbg("%s\n", argv[0]);
-  b_contrib = strstr(argv[0], "ts-contribute")!=NULL;
-  b_contrib_en = strstr(argv[0], "ts-contribute-en")!=NULL;
   b_en = strstr(argv[0], "ts-edit-en")!=NULL;
-
-  if (b_contrib)
-    dbg("b_contrib\n");
 
   set_is_chs();
   load_setttings();
@@ -718,19 +566,10 @@ int main(int argc, char **argv)
 #endif
 
 
-  get_gcin_user_fname(b_en?DOWNLOADED_PHRASES_EN:DOWNLOADED_PHRASES, downloaded_file_src);
-  gcin_path_suffix(downloaded_file_src, downloaded_file_src, ".src");
-
   pinmd = &inmd[default_input_method];
 
   ts = &tsin_hand;
 
-  if (b_contrib_en) {
-    dbg("b_contrib_en\n");
-    b_en = TRUE;
-    load_tsin_contrib_en();
-    ts = &en_hand;
-  } else
   if (b_en) {
     dbg("b_en\n");
     if (argc > 1)
@@ -741,22 +580,14 @@ int main(int argc, char **argv)
   } else if (pinmd->method_type == method_type_TSIN) {
     dbg("is tsin\n");
     pho_load();
-    if (b_contrib) {
-      load_tsin_contrib_tsin();
-    } else {
-      dbg("edit\n");
-      if (argc > 1)
-        load_tsin_db_ex(&tsin_hand, argv[1], FALSE, FALSE);
-      else
-        load_tsin_db();
-    }
+    if (argc > 1)
+      load_tsin_db_ex(&tsin_hand, argv[1], FALSE, FALSE);
+    else
+      load_tsin_db();
 
     ts->ph_key_sz = 2;
   } else
   if (pinmd->filename) {
-    if (b_contrib)
-      p_err("Currently %s only supports tsin", argv[0]);
-
     dbg("gtab filename %s\n", pinmd->filename);
     init_gtab(default_input_method);
     is_gtab = TRUE;
@@ -817,7 +648,7 @@ int main(int argc, char **argv)
   hbox_buttons = gtk_hbox_new (FALSE, 0);
   gtk_box_pack_start (GTK_BOX (vbox_top), hbox_buttons, FALSE, FALSE, 0);
 
-  GtkWidget *button_delete = b_contrib ? gtk_button_new_with_label(_(_L("私密詞不上載"))):gtk_button_new_from_stock (GTK_STOCK_DELETE);
+  GtkWidget *button_delete = gtk_button_new_from_stock (GTK_STOCK_DELETE);
   gtk_box_pack_start (GTK_BOX (hbox_buttons), button_delete, FALSE, FALSE, 0);
   g_signal_connect (G_OBJECT (button_delete), "clicked",
      G_CALLBACK (cb_button_delete), NULL);
@@ -834,8 +665,7 @@ int main(int argc, char **argv)
      G_CALLBACK (cb_button_edit), NULL);
 #endif
 
-  GtkWidget *button_save =  b_contrib ? gtk_button_new_with_label(_(_L("上載詞")))
-  :gtk_button_new_from_stock (GTK_STOCK_SAVE);
+  GtkWidget *button_save = gtk_button_new_from_stock (GTK_STOCK_SAVE);
 
   gtk_box_pack_start (GTK_BOX (hbox_buttons), button_save, FALSE, FALSE, 0);
   g_signal_connect (G_OBJECT (button_save), "clicked",
@@ -846,13 +676,6 @@ int main(int argc, char **argv)
   gtk_box_pack_start (GTK_BOX (hbox_buttons), button_quit, FALSE, FALSE, 0);
   g_signal_connect (G_OBJECT (button_quit), "clicked",
      G_CALLBACK (do_exit), NULL);
-
-  if (!b_contrib && !is_gtab) {
-    GtkWidget *button_download = gtk_button_new_with_label(_(_L("下載共享詞庫")));
-    gtk_box_pack_start (GTK_BOX (hbox_buttons), button_download, FALSE, FALSE, 0);
-    g_signal_connect (G_OBJECT (button_download), "clicked",
-       G_CALLBACK (cb_button_download), NULL);
-  }
 
   g_signal_connect (G_OBJECT (mainwin), "delete_event", G_CALLBACK (do_exit), NULL);
 

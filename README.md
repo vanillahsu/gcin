@@ -40,7 +40,7 @@ GTK 2/3/4、Qt 5/6 的 input method module 或 XIM 連到 gcin。
 
 ### 1.3. 從原始碼編譯
 
-需要 CMake 3.20 以上、pkg-config、GTK+ 3、libX11、libXtst 與 libcurl 的開發套件。
+需要 CMake 3.20 以上、pkg-config、GTK+ 3、libX11 與 libXtst 的開發套件。
 GTK+ 2、GTK 4、Qt 5、Qt 6、Anthy、libchewing 與 App Indicator 有裝就會用。
 
 ```sh

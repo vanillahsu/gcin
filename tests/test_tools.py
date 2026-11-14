@@ -164,7 +164,7 @@ class Tools(GcinTest):
         long_name = 'a' * 5000
         open(self.dir + '/empty', 'w').close()
         open(self.dir + '/junk', 'wb').write(random.Random(1).randbytes(3000))
-        skip = {'gcin', 'gcin-tools', 'ts-contribute', 'ts-contribute-en'}
+        skip = {'gcin', 'gcin-tools'}
         tools = [t for t in sorted(os.listdir(ASAN_BUILD)) if os.path.isfile(ASAN_BUILD + '/' + t) and
                  os.access(ASAN_BUILD + '/' + t, os.X_OK) and '.' not in t and t not in skip]
         cases = [[], ['-h'], [long_name], ['/nonexistent'], [self.dir], ['empty'], ['junk'], ['empty', 'empty'],

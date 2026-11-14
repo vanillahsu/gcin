@@ -131,7 +131,6 @@ endif()
 pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
 pkg_check_modules(X11 REQUIRED IMPORTED_TARGET x11)
 pkg_check_modules(XTST REQUIRED IMPORTED_TARGET xtst)
-find_package(CURL REQUIRED)
 
 # ---- settings shared by the daemon, its modules and the tools
 add_library(gcin_settings INTERFACE)
@@ -262,8 +261,7 @@ set(TOOL_COMMON_SOURCES
   pinyin.cpp lang.cpp gtab-list.cpp gtab-init.cpp fullchar.cpp gtab-tsin-fname.cpp unix-exec.cpp
   gtab-util.cpp pho-lookup.cpp gtab-dbg.cpp html-browser.cpp gcin-setup-list.cpp
   gcin-setup-pho.cpp about.cpp gcin-tools-appearance.cpp gcin-setup-gtab.cpp
-  gcin-exec-script.cpp pho-kbm-name.cpp gcin-module-cb.cpp pho-kbd-util.cpp
-  ts-upload.cpp ts-download.cpp)
+  gcin-exec-script.cpp pho-kbm-name.cpp gcin-module-cb.cpp pho-kbd-util.cpp)
 gcin_c_sources(${TOOL_COMMON_SOURCES})
 add_library(gcin_tool_common STATIC ${TOOL_COMMON_SOURCES})
 target_link_libraries(gcin_tool_common PUBLIC gcin_settings)
@@ -286,7 +284,7 @@ function(gcin_tool name)
 endfunction()
 
 gcin_tool(tslearn CLIENT INSTALL)
-gcin_tool(ts-edit CLIENT INSTALL LIBS CURL::libcurl)
+gcin_tool(ts-edit CLIENT INSTALL)
 gcin_tool(juyin-learn INSTALL)
 # gcin2.so needs symbols from these objects, which a static library would not supply
 gcin_tool(sim2trad INSTALL LIBS gcin2 SOURCES sim2trad.cpp util.cpp locale.cpp gcin-conf.cpp gcin-icon.cpp)
@@ -313,7 +311,7 @@ gcin_tool(extr1 SOURCES data/extr1.c)
 install(TARGETS gcin RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # The tools choose their behavior from the name they are called by.
-foreach(pair "trad2sim:sim2trad" "ts-contribute:ts-edit" "ts-contribute-en:ts-edit" "ts-edit-en:ts-edit")
+foreach(pair "trad2sim:sim2trad" "ts-edit-en:ts-edit")
   string(REPLACE ":" ";" pair "${pair}")
   list(GET pair 0 link)
   list(GET pair 1 target)

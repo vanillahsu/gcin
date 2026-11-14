@@ -4,7 +4,7 @@ import json
 
 from harness import *
 
-KILL = 'gcin-tools|ts-edit|ts-contribute|sim2trad|trad2sim|juyin-learn|tslearn|kasumi|error-dialog'
+KILL = 'gcin-tools|ts-edit|sim2trad|trad2sim|juyin-learn|tslearn|kasumi|error-dialog'
 XENV = dict(os.environ, DISPLAY=DISPLAY)
 
 
@@ -39,8 +39,6 @@ def click(r, pid):
 class Gui(GcinTest):
     def setUp(self):
         self.needs('xdotool', 'openbox')
-        if not NO_NETWORK:
-            self.skipTest('random clicks may reach the phrase upload; run without network and set GCIN_TEST_NO_NETWORK=1')
         self.wm = subprocess.Popen(['openbox'], env=XENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(1)
 
@@ -140,7 +138,7 @@ class Spawn(GcinTest):
                    PATH=self.bin + ':' + os.environ['PATH'], GCIN_IM_CLIENT_NO_AUTO_EXEC='1',
                    LD_LIBRARY_PATH=ASAN_PREFIX + '/lib/gcin', **SAN_OPTIONS)
         # the buttons' callbacks, called once the window is up
-        calls = ['cb_alt_shift', 'cb_symbol_table', 'cb_ts_import_sys', 'cb_ts_contribute', 'cb_juying_learn']
+        calls = ['cb_alt_shift', 'cb_symbol_table', 'cb_ts_import_sys', 'cb_juying_learn']
         cmd = ['gdb', '-q', '-batch', '-ex', 'set breakpoint pending on', '-ex', 'break gtk_main', '-ex', 'run']
         for c in calls:
             cmd += ['-ex', 'call (void)%s()' % c]
@@ -157,9 +155,8 @@ class Spawn(GcinTest):
         self.assertIn('gedit %s/.gcin/symbol-table\n' % self.home, self.started())
         # tsd2a32 dumps the user's and the system's phrases, tsa2d32 rebuilds tsin32 from them
         self.assertTrue(os.path.getsize(self.home + '/.gcin/tmpfile') > 0, out[-3000:])
-        for prog in ('ts-contribute', 'juyin-learn'):
-            self.assertTrue(wait_for(lambda: subprocess.run(['pgrep', '-f', ASAN_PREFIX + '/bin/' + prog],
-                                                            capture_output=True).returncode == 0), prog)
+        self.assertTrue(wait_for(lambda: subprocess.run(['pgrep', '-f', ASAN_PREFIX + '/bin/juyin-learn'],
+                                                        capture_output=True).returncode == 0), 'juyin-learn')
         self.assertIsNone(sanitizer_report(out), out[-3000:])
 
     def setup_window(self, module, cname, conf_name, conf_text, source, load=json.load):
