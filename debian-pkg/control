@@ -16,7 +16,7 @@ Package: gcin
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}, gcin-data, gcin-tables, gcin-im-client (>= ${source:Version}), gcin-gtk2-immodule, gcin-gtk3-immodule, gcin-qt5-immodule, vorbis-tools
 Recommends: im-switch, libayatana-appindicator3-1
-Suggests: gcin-anthy, gcin-chewing, gcin-gtk4-immodule, gcin-qt6-immodule, gcin-wayland
+Suggests: gcin-anthy, gcin-chewing, gcin-gtk4-immodule, gcin-qt6-immodule, gcin-wayland, gcin-mcbopomofo, gcin-guanyinma
 Description: GTK+ based input method for Chinese users
  gcin is a GTK+ based input method which focused mainly on Traditional
  Chinese. However, it is also very useful for Simplified Chinese, Japanese,
@@ -160,3 +160,27 @@ Description: native Wayland input-method-v2 bridge for gcin
  This package provides gcin-wayland, an experimental bridge implementing
  zwp_input_method_v2 and zwp_virtual_keyboard_v1 for wlroots compositors
  such as Sway, Hyprland, labwc, and cage.
+
+Package: gcin-mcbopomofo
+Architecture: any
+Build-Profiles: <mcbopomofo>
+Depends: ${shlibs:Depends}, ${misc:Depends}, gcin (>= ${source:Version})
+Description: McBopomofo (小麥注音) module for gcin
+ gcin is a GTK+ based input method which focused mainly on Traditional
+ Chinese. However, it is also very useful for Simplified Chinese, Japanese,
+ and many other languages.
+ .
+ This package provides the McBopomofo input method module for gcin, built
+ from fcitx5-mcbopomofo.
+
+Package: gcin-guanyinma
+Architecture: any
+Build-Profiles: <guanyinma>
+Depends: ${shlibs:Depends}, ${misc:Depends}, gcin (>= ${source:Version})
+Description: Guanyinma (好打注音) module for gcin
+ gcin is a GTK+ based input method which focused mainly on Traditional
+ Chinese. However, it is also very useful for Simplified Chinese, Japanese,
+ and many other languages.
+ .
+ This package provides the Guanyinma (好打注音) input method module for gcin,
+ built from chichi77/KeyKey.

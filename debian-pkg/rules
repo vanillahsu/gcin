@@ -11,6 +11,14 @@ GTK2VER = $(shell pkg-config --variable=gtk_binary_version gtk+-2.0)
 GTK3VER = $(shell pkg-config --variable=gtk_binary_version gtk+-3.0)
 LIBDIR = /usr/lib/$(DEB_HOST_MULTIARCH)
 
+CMAKE_EXTRA =
+ifneq ($(filter mcbopomofo,$(DEB_BUILD_PROFILES)),)
+CMAKE_EXTRA += -DGCIN_USE_MCBOPOMOFO=ON -DGCIN_MCBOPOMOFO_SOURCE=$(GCIN_MCBOPOMOFO_SOURCE)
+endif
+ifneq ($(filter guanyinma,$(DEB_BUILD_PROFILES)),)
+CMAKE_EXTRA += -DGCIN_USE_GUANYINMA=ON -DGCIN_GUANYINMA_SOURCE=$(GCIN_GUANYINMA_SOURCE)
+endif
+
 %:
 	dh $@ --buildsystem=cmake
 
@@ -22,7 +30,8 @@ override_dh_auto_configure:
 		-DGCIN_USE_WAYLAND=ON \
 		-DGCIN_LIB_DIR=$(LIBDIR)/gcin \
 		-DGCIN_GTK2_IM_DIR=$(LIBDIR)/gtk-2.0/$(GTK2VER)/immodules \
-		-DGCIN_GTK3_IM_DIR=$(LIBDIR)/gtk-3.0/$(GTK3VER)/immodules
+		-DGCIN_GTK3_IM_DIR=$(LIBDIR)/gtk-3.0/$(GTK3VER)/immodules \
+		$(CMAKE_EXTRA)
 
 override_dh_install:
 	dh_install
