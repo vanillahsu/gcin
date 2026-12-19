@@ -228,12 +228,28 @@ void QGcinPlatformInputContext::cursorMoved()
 
 
 
+static int utf8_cp_to_utf16_pos(const QString &qstr, int cp_pos)
+{
+  if (cp_pos <= 0)
+    return 0;
+  int len = qstr.size();
+  int cp = 0;
+  int i = 0;
+  while (i < len && cp < cp_pos) {
+    if (qstr.at(i).isHighSurrogate() && i + 1 < len && qstr.at(i + 1).isLowSurrogate())
+      i += 2;
+    else
+      i += 1;
+    cp++;
+  }
+  return i;
+}
+
 void QGcinPlatformInputContext::update_preedit()
 {
   if (!gcin_ch)
     return;
   QList<QInputMethodEvent::Attribute> attrList;
-//  QString preedit_string;
   int preedit_cursor_position=0;
   int sub_comp_len;
   char *str=NULL;
@@ -252,14 +268,18 @@ void QGcinPlatformInputContext::update_preedit()
     return;
   }
   
+  QString preedit_string = QString::fromUtf8(str);
  
 #if DBG || 0
   dbg"update_preedit attN:%d '%s'\n", attN, str);
 #endif
   int i;
   for(i=0; i < attN; i++) {
-    int ofs0 = att[i].ofs0;
-    int len = att[i].ofs1 - att[i].ofs0;
+    int ofs0 = utf8_cp_to_utf16_pos(preedit_string, att[i].ofs0);
+    int ofs1 = utf8_cp_to_utf16_pos(preedit_string, att[i].ofs1);
+    if (ofs1 < ofs0)
+      continue;
+    int len = ofs1 - ofs0;
     QTextCharFormat format;
 
     switch (att[i].flag) {
@@ -281,9 +301,10 @@ void QGcinPlatformInputContext::update_preedit()
 	attrList.append(QInputMethodEvent::Attribute(QInputMethodEvent::TextFormat, ofs0,  len, format));    
   }
 
-  attrList.append(QInputMethodEvent::Attribute(QInputMethodEvent::Cursor,  preedit_cursor_position, 1, 0));
+  int cursor_pos = utf8_cp_to_utf16_pos(preedit_string, preedit_cursor_position);
+  attrList.append(QInputMethodEvent::Attribute(QInputMethodEvent::Cursor,  cursor_pos, 1, 0));
 
-  QInputMethodEvent im_event (QString::fromUtf8(str), attrList);
+  QInputMethodEvent im_event (preedit_string, attrList);
   send_event (im_event);
   free(str);
 }

@@ -926,6 +926,10 @@ err_ret:
   }
 
   *str = (char *)malloc(str_len);
+  if (!*str) {
+    error_proc(handle, "out of memory reading preedit from gcin server");
+    goto err_ret;
+  }
 
   if (handle_read(handle, *str, str_len)<=0) {
     free(*str);
