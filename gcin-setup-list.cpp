@@ -673,7 +673,9 @@ static GtkWidget *create_gcb_pos_opts()
 
 #include <dirent.h>
 
+#if !GTK_CHECK_VERSION(3,2,0)
 GtkWidget *gtk_hpaned_new (void);
+#endif
 
 void create_gtablist_window (void)
 {

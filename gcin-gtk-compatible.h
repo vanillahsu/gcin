@@ -115,6 +115,7 @@ static inline GtkWidget *gcin_vbox_new(gboolean homogeneous, gint spacing)
 #define gtk_hbox_new gcin_hbox_new
 #define gtk_vbox_new gcin_vbox_new
 #define gtk_vscrollbar_new(adj) gtk_scrollbar_new(GTK_ORIENTATION_VERTICAL, (adj))
+#define gtk_hpaned_new() gtk_paned_new(GTK_ORIENTATION_HORIZONTAL)
 #else
 GtkWidget *         gtk_hbox_new                        (gboolean homogeneous,
                                                          gint spacing);
@@ -123,6 +124,7 @@ GtkWidget *         gtk_vbox_new                        (gboolean homogeneous,
 #endif
 
 #if GTK_CHECK_VERSION(3,10,0)
+#define gtk_image_menu_item_new_with_label(label) gtk_menu_item_new_with_label(label)
 static inline GtkWidget *gcin_button_new_from_stock(const gchar *stock_id)
 {
   const gchar *label = stock_id;
@@ -147,7 +149,11 @@ static inline GtkWidget *gcin_button_new_from_stock(const gchar *stock_id)
 
 #if GTK_CHECK_VERSION(3,22,0)
 #define gdk_error_trap_push() gdk_x11_display_error_trap_push(gdk_display_get_default())
+#define gdk_error_trap_pop() gdk_x11_display_error_trap_pop(gdk_display_get_default())
 #define gdk_error_trap_pop_ignored() gdk_x11_display_error_trap_pop_ignored(gdk_display_get_default())
+#define gdk_flush() gdk_display_flush(gdk_display_get_default())
+#define gdk_keymap_get_default() gdk_keymap_get_for_display(gdk_display_get_default())
+#define gdk_screen_get_number(s) gdk_x11_screen_get_screen_number(s)
 #endif
 
 #if GTK_CHECK_VERSION(3,0,0)
@@ -185,6 +191,16 @@ static inline void gcin_widget_set_css_gdk_color(GtkWidget *w, const char *key, 
   gcin_widget_set_css_prop(w, key, prop, &rgba);
 }
 
+static inline void gcin_cairo_set_source_gdk_color(cairo_t *cr, const GdkColor *color)
+{
+  GdkRGBA rgba;
+  rgba.red = color->red / 65535.0;
+  rgba.green = color->green / 65535.0;
+  rgba.blue = color->blue / 65535.0;
+  rgba.alpha = 1.0;
+  gdk_cairo_set_source_rgba(cr, &rgba);
+}
+
 #define gtk_widget_override_color(w, state, color) \
   ((void)(state), gcin_widget_set_css_prop((w), "gcin-css-fg", "color", (color)))
 #define gtk_widget_override_background_color(w, state, color) \
@@ -193,4 +209,5 @@ static inline void gcin_widget_set_css_gdk_color(GtkWidget *w, const char *key, 
   ((void)(state), gcin_widget_set_css_gdk_color((w), "gcin-css-fg", "color", (color)))
 #define gtk_widget_modify_bg(w, state, color) \
   ((void)(state), gcin_widget_set_css_gdk_color((w), "gcin-css-bg", "background-color", (color)))
+#define gdk_cairo_set_source_color(cr, color) gcin_cairo_set_source_gdk_color((cr), (color))
 #endif
