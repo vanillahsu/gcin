@@ -22,6 +22,10 @@ BuildRequires:  pkgconfig(anthy-unicode)
 BuildRequires:  pkgconfig(chewing)
 BuildRequires:  qt5-qtbase-private-devel
 BuildRequires:  qt6-qtbase-private-devel
+BuildRequires:  wayland-scanner
+BuildRequires:  pkgconfig(wayland-client)
+BuildRequires:  pkgconfig(xkbcommon)
+BuildRequires:  pkgconfig(pangocairo)
 Requires:       %{name}-im_client%{?_isa} = %{version}-%{release}
 
 %description
@@ -82,6 +86,15 @@ Requires:       %{name}%{?_isa} = %{version}-%{release}
 %description chewing
 Chewing (新酷音) input in gcin with libchewing.
 
+%package wayland
+Summary:        Native Wayland input-method-v2 bridge for gcin
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+Requires:       %{name}-im_client%{?_isa} = %{version}-%{release}
+
+%description wayland
+Experimental zwp_input_method_v2 / zwp_virtual_keyboard_v1 bridge for
+using gcin with native Wayland clients under wlroots compositors.
+
 %prep
 %autosetup
 
@@ -89,6 +102,7 @@ Chewing (新酷音) input in gcin with libchewing.
 %cmake \
   -DGCIN_DOC_VERSION_DIR=OFF \
   -DGCIN_HARDENING=OFF \
+  -DGCIN_USE_WAYLAND=ON \
   -DGCIN_GTK2_IM_DIR=%{_libdir}/gtk-2.0/2.10.0/immodules \
   -DGCIN_GTK3_IM_DIR=%{_libdir}/gtk-3.0/3.0.0/immodules
 %cmake_build
@@ -104,6 +118,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/gcin-tools.desktop
 %license COPYING
 %doc AUTHORS Changelog.html README.md
 %{_bindir}/*
+%exclude %{_bindir}/gcin-wayland
 %{_datadir}/applications/gcin-tools.desktop
 %{_datadir}/gcin/
 %{_datadir}/icons/gcin/
@@ -137,6 +152,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/gcin-tools.desktop
 
 %files chewing
 %{_libdir}/gcin/chewing-module.so
+
+%files wayland
+%{_bindir}/gcin-wayland
 
 %changelog
 * Thu Nov 12 2026 Vanilla Hsu <vanillahsu@gmail.com> - 2.9.4-1
