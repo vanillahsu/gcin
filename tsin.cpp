@@ -2687,15 +2687,15 @@ fin:
   if (i==tss.c_idx && gcin_display_on_the_spot_key())
     get_in_area_pho_tsin_str(str+tn);
 
-  if (tss.c_len) {
+  if (i > 0) {
     attr[0].flag=GCIN_PREEDIT_ATTR_FLAG_UNDERLINE;
     attr[0].ofs0=0;
-    attr[0].ofs1=tss.c_len;
+    attr[0].ofs1=i;
     attrN++;
 
 
     // for firefox 4
-    if (ap_only && tss.c_idx < tss.c_len) {
+    if (ap_only && tss.c_idx < i) {
       attr[1].ofs0=tss.c_idx;
       attr[1].ofs1=tss.c_idx+1;
       attr[1].flag=GCIN_PREEDIT_ATTR_FLAG_REVERSE;

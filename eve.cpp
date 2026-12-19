@@ -83,8 +83,12 @@ void force_preedit_shift()
 
 void send_text_call_back(char *text)
 {
-  callback_str_buffer = (char *)realloc(callback_str_buffer, strlen(text)+1);
-  strcpy(callback_str_buffer, text);
+  size_t len = strlen(text) + 1;
+  char *buf = (char *)realloc(callback_str_buffer, len);
+  if (!buf)
+    return;
+  callback_str_buffer = buf;
+  memcpy(callback_str_buffer, text, len);
   fake_shift();
 }
 
@@ -154,10 +158,13 @@ void toggle_gb_output()
 static void append_str(char **buf, int *bufN, char *text, int len)
 {
   int requiredN = len + 1 + *bufN;
-  *buf = (char *)realloc(*buf, requiredN);
-  (*buf)[*bufN] = 0;
-  strcat(*buf, text);
+  char *nbuf = (char *)realloc(*buf, requiredN);
+  if (!nbuf)
+    return;
+  *buf = nbuf;
+  memcpy(*buf + *bufN, text, len);
   *bufN += len;
+  (*buf)[*bufN] = 0;
 }
 
 int trad2sim(char *str, int strN, char **out);
@@ -882,7 +889,7 @@ gboolean init_in_method2(ClientState *cs, int in_no)
       init_GCIN_module_main_functions(&gmf);
       if (!inmd[in_no].mod_cb_funcs) {
         char ttt[256];
-        strcpy(ttt, inmd[in_no].filename);
+        g_strlcpy(ttt, inmd[in_no].filename, sizeof(ttt));
 
         dbg("module %s\n", ttt);
         if (!(inmd[in_no].mod_cb_funcs = init_GCIN_module_callback_functions(ttt))) {
