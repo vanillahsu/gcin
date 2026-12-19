@@ -42,9 +42,16 @@
 #endif
 
 // The daemon and tools use Xlib throughout, so on Wayland they run through XWayland.
+// Prevent GTK from loading im-wayland.so on an X11 display (crashes in wl_proxy_get_version).
 #if GTK_CHECK_VERSION(3,10,0)
-#define gdk_init(argc, argv) (gdk_set_allowed_backends("x11"), gdk_init(argc, argv))
-#define gtk_init(argc, argv) (gdk_set_allowed_backends("x11"), gtk_init(argc, argv))
+static inline void gcin_prepare_x11_gtk(void)
+{
+  if (!g_strcmp0(g_getenv("GTK_IM_MODULE"), "wayland"))
+    g_setenv("GTK_IM_MODULE", "gtk-im-context-simple", TRUE);
+  gdk_set_allowed_backends("x11");
+}
+#define gdk_init(argc, argv) (gcin_prepare_x11_gtk(), gdk_init(argc, argv))
+#define gtk_init(argc, argv) (gcin_prepare_x11_gtk(), gtk_init(argc, argv))
 #endif
 
 
