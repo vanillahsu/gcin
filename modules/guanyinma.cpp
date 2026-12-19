@@ -147,10 +147,16 @@ static void apply(json_object *op)
 static int32_t accept_candidate(void *context, const uint8_t *s, size_t len)
 {
   const char *p = (const char *)s, *end = p + len;
-  for (; p < end; p = g_utf8_next_char(p)) {
-    gunichar c = g_utf8_get_char(p);
+  while (p < end) {
+    gunichar c = g_utf8_get_char_validated(p, end - p);
+    if (c == (gunichar)-1 || c == (gunichar)-2)
+      break;
     if ((c >= 0xe000 && c <= 0xf8ff) || c >= 0xf0000)
       return 0;
+    const char *next = g_utf8_find_next_char(p, end);
+    if (!next)
+      break;
+    p = next;
   }
   return 1;
 }

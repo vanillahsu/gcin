@@ -41,20 +41,22 @@ next_page (void)
 static gboolean
 gcin_label_show (char *pszPho, int nPos)
 {
-    char szTmp[128];
-
     if (!pszPho)
         return FALSE;
 
-    memset (szTmp, 0x00, 128);
+    if (nPos != g_nCurrentCursorPos) {
+        gtk_label_set_text (GTK_LABEL (g_pSeg[nPos].label), pszPho);
+        return TRUE;
+    }
 
-    sprintf (szTmp, "<span background=\"%s\" foreground=\"%s\">%s</span>",
-             *g_gcinModMainFuncs.mf_tsin_cursor_color,
-             *g_gcinModMainFuncs.mf_gcin_win_color_fg,
-             pszPho);
-
-    gtk_label_set_markup (GTK_LABEL (g_pSeg[nPos].label),
-                          nPos != g_nCurrentCursorPos ? pszPho : szTmp);
+    char *esc = g_markup_escape_text (pszPho, -1);
+    char *markup = g_strdup_printf ("<span background=\"%s\" foreground=\"%s\">%s</span>",
+                                    *g_gcinModMainFuncs.mf_tsin_cursor_color,
+                                    *g_gcinModMainFuncs.mf_gcin_win_color_fg,
+                                    esc);
+    gtk_label_set_markup (GTK_LABEL (g_pSeg[nPos].label), markup);
+    g_free (markup);
+    g_free (esc);
 
     return TRUE;
 }
@@ -246,13 +248,33 @@ module_get_win_geom (void)
     return;
 }
 
-// FIXME: chk
 int
 module_reset (void)
 {
-    if (!g_pWinChewing)
+    if (!g_pChewingCtx)
         return 0;
-    return 1;
+    int was = !is_empty ();
+    chewing_Reset (g_pChewingCtx);
+    gcin_label_clear (MAX_SEG_NUM);
+    module_hide_win ();
+    return was;
+}
+
+static size_t
+append_utf8_clamped (char *dst, size_t dst_size, size_t off, const char *src, size_t src_len)
+{
+    const char *p = src, *end = src + src_len;
+    while (p < end && *p) {
+        const char *next = g_utf8_find_next_char (p, end);
+        size_t n = next ? (size_t)(next - p) : (size_t)(end - p);
+        if (off + n >= dst_size)
+            break;
+        memcpy (dst + off, p, n);
+        off += n;
+        p += n;
+    }
+    dst[off] = 0;
+    return off;
 }
 
 int
@@ -275,15 +297,18 @@ module_get_preedit (char *pszStr, GCIN_PREEDIT_ATTR gcinPreeditAttr[],
         nCursor = nBufLen;
 
     const char *pszSplit = g_utf8_offset_to_pointer (pszBuf, nCursor);
-    strncat (pszStr, pszBuf, pszSplit - pszBuf);
-    strcat (pszStr, pszBopo);
-    strcat (pszStr, pszSplit);
-
-    *pnCursor = nCursor + g_utf8_strlen (pszBopo, -1);
+    size_t off = 0;
+    off = append_utf8_clamped (pszStr, GCIN_PREEDIT_MAX_STR, off, pszBuf, (size_t)(pszSplit - pszBuf));
+    off = append_utf8_clamped (pszStr, GCIN_PREEDIT_MAX_STR, off, pszBopo, strlen (pszBopo));
+    append_utf8_clamped (pszStr, GCIN_PREEDIT_MAX_STR, off, pszSplit, strlen (pszSplit));
 
     int nTotalLen = g_utf8_strlen (pszStr, -1);
     if (!nTotalLen)
         return 0;
+
+    *pnCursor = nCursor + g_utf8_strlen (pszBopo, -1);
+    if (*pnCursor > nTotalLen)
+        *pnCursor = nTotalLen;
 
     gcinPreeditAttr[0].flag = GCIN_PREEDIT_ATTR_FLAG_UNDERLINE;
     gcinPreeditAttr[0].ofs0 = 0;

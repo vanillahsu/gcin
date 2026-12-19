@@ -61,7 +61,7 @@ static void gen_passwd_idx()
 
   Server_IP_port tsrv_ip_port = srv_ip_port;
 
-  to_gcin_endian_4(&srv_ip_port.passwd.seed);
+  to_gcin_endian_4(&tsrv_ip_port.passwd.seed);
   XChangeProperty(dpy, prop_win , addr_atom, XA_STRING, 8,
      PropModeReplace, (unsigned char *)&tsrv_ip_port, sizeof(srv_ip_port));
 
@@ -211,6 +211,8 @@ void init_gcin_im_serv(Window win)
   serv_addr.sun_family = AF_UNIX;
   char sock_path[128];
   get_gcin_im_srv_sock_path(sock_path, sizeof(sock_path));
+  if (!sock_path[0])
+    p_err("cannot determine unix socket path");
   snprintf(serv_addr.sun_path, sizeof(serv_addr.sun_path), "%s", sock_path);
 
 #ifdef SUN_LEN
@@ -278,6 +280,7 @@ void init_gcin_im_serv(Window win)
   struct sockaddr_in serv_addr_tcp;
   u_short port;
 
+  gboolean bound = FALSE;
   for(port=9999; port < 20000; port++)
   {
     // tcp socket
@@ -286,8 +289,16 @@ void init_gcin_im_serv(Window win)
 
     serv_addr_tcp.sin_addr.s_addr = htonl(INADDR_ANY);
     serv_addr_tcp.sin_port = htons(port);
-    if (bind(im_tcp_sockfd, (struct sockaddr *) &serv_addr_tcp, sizeof(serv_addr_tcp)) == 0)
+    if (bind(im_tcp_sockfd, (struct sockaddr *) &serv_addr_tcp, sizeof(serv_addr_tcp)) == 0) {
+      bound = TRUE;
       break;
+    }
+  }
+  if (!bound) {
+    perror("cannot bind tcp socket");
+    close(im_tcp_sockfd);
+    im_tcp_sockfd = -1;
+    return;
   }
 
   srv_ip_port.port = serv_addr_tcp.sin_port;

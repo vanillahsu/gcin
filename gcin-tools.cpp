@@ -150,7 +150,7 @@ static void cb_ts_export()
        dbg("exec %s\n", cmd);
        char *argv[] = {GCIN_BIN_DIR"/tsd2a32", fname, "-o", (char *)selected_filename, NULL};
        spawn_wait(argv);
-       int res = 0; // some problem in system(), the exit code is not reliable
+       int res = 0; // spawn_wait does not return the exit status
        create_result_win(res, cmd);
    }
    gtk_widget_destroy (file_selector);

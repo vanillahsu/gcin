@@ -11,9 +11,10 @@
 
 #include <cstdint>
 #include <exception>
-#include <typeinfo>
 #include <memory>
 #include <string>
+#include <typeinfo>
+#include <vector>
 
 #include "Engine/Mandarin/Mandarin.h"
 #include "KeyHandler.h"
@@ -167,7 +168,7 @@ struct McbCore {
         for (const auto &cand : c->candidates)
           if (!has_private_use(cand.value))
             shown.push_back(cand);
-        if (shown.size() != c->candidates.size())
+        if (!shown.empty() && shown.size() != c->candidates.size())
           next = std::make_unique<InputStates::ChoosingCandidate>(c->composingBuffer, c->cursorIndex,
                                                                    c->originalCursor, std::move(shown));
       }
