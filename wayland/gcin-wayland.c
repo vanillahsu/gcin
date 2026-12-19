@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/timerfd.h>
 #include <unistd.h>
 
 #include <X11/Xlib.h>
@@ -64,6 +65,13 @@ typedef struct {
   uint32_t pending_purpose;
 
   bool has_keymap;
+
+  int repeat_fd;
+  int32_t repeat_rate;
+  int32_t repeat_delay;
+  bool repeating;
+  uint32_t repeat_key;
+  uint32_t repeat_time;
 } WaylandState;
 
 static volatile sig_atomic_t running = 1;
@@ -212,13 +220,36 @@ static void kb_modifiers(void *data, struct zwp_input_method_keyboard_grab_v2 *g
     zwp_virtual_keyboard_v1_modifiers(st->vkb, mods_depressed, mods_latched, mods_locked, group);
 }
 
-static void kb_key(void *data, struct zwp_input_method_keyboard_grab_v2 *grab,
-                   uint32_t serial, uint32_t time, uint32_t key, uint32_t state)
+static void repeat_stop(WaylandState *st)
 {
-  WaylandState *st = data;
-  (void)grab;
-  (void)serial;
+  st->repeating = false;
+  if (st->repeat_fd >= 0) {
+    struct itimerspec off = { { 0, 0 }, { 0, 0 } };
+    timerfd_settime(st->repeat_fd, 0, &off, NULL);
+  }
+}
 
+static void repeat_start(WaylandState *st, uint32_t key, uint32_t time)
+{
+  if (st->repeat_fd < 0 || st->repeat_rate <= 0 || st->repeat_delay < 0 ||
+      !st->xkb_keymap || !xkb_keymap_key_repeats(st->xkb_keymap, key + 8)) {
+    repeat_stop(st);
+    return;
+  }
+
+  long long interval_ns = 1000000000LL / st->repeat_rate;
+  struct itimerspec ts = {
+    .it_value = { st->repeat_delay / 1000, (st->repeat_delay % 1000) * 1000000L },
+    .it_interval = { (time_t)(interval_ns / 1000000000LL), (long)(interval_ns % 1000000000LL) },
+  };
+  st->repeat_key = key;
+  st->repeat_time = time;
+  st->repeating = true;
+  timerfd_settime(st->repeat_fd, 0, &ts, NULL);
+}
+
+static bool dispatch_key(WaylandState *st, uint32_t time, uint32_t key, uint32_t state)
+{
   bool handled = false;
   char *rstr = NULL;
 
@@ -247,15 +278,39 @@ static void kb_key(void *data, struct zwp_input_method_keyboard_grab_v2 *grab,
 
   if (!handled && st->vkb)
     zwp_virtual_keyboard_v1_key(st->vkb, time, key, state);
+
+  return handled;
+}
+
+static void kb_key(void *data, struct zwp_input_method_keyboard_grab_v2 *grab,
+                   uint32_t serial, uint32_t time, uint32_t key, uint32_t state)
+{
+  WaylandState *st = data;
+  (void)grab;
+  (void)serial;
+
+  bool handled = dispatch_key(st, time, key, state);
+
+  if (state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+    /* Only repeat keys handled by gcin; unhandled keys repeat in the app via vkb. */
+    if (handled)
+      repeat_start(st, key, time);
+    else
+      repeat_stop(st);
+  } else if (st->repeating && key == st->repeat_key) {
+    repeat_stop(st);
+  }
 }
 
 static void kb_repeat_info(void *data, struct zwp_input_method_keyboard_grab_v2 *grab,
                            int32_t rate, int32_t delay)
 {
-  (void)data;
+  WaylandState *st = data;
   (void)grab;
-  (void)rate;
-  (void)delay;
+  st->repeat_rate = rate;
+  st->repeat_delay = delay;
+  if (rate <= 0)
+    repeat_stop(st);
 }
 
 static const struct zwp_input_method_keyboard_grab_v2_listener kb_listener = {
@@ -267,6 +322,7 @@ static const struct zwp_input_method_keyboard_grab_v2_listener kb_listener = {
 
 static void release_grab(WaylandState *st)
 {
+  repeat_stop(st);
   if (st->grab) {
     zwp_input_method_keyboard_grab_v2_release(st->grab);
     st->grab = NULL;
@@ -322,8 +378,10 @@ static void im_done(void *data, struct zwp_input_method_v2 *im)
   st->content_hint = st->pending_hint;
   st->content_purpose = st->pending_purpose;
 
-  if (is_sensitive_field(st))
+  if (is_sensitive_field(st)) {
+    repeat_stop(st);
     gcin_wayland_popup_hide(&st->popup);
+  }
 
   if (st->pending_activate && !st->active) {
     st->active = true;
@@ -412,6 +470,10 @@ static const struct wl_registry_listener registry_listener = {
 static void cleanup(WaylandState *st)
 {
   release_grab(st);
+  if (st->repeat_fd >= 0) {
+    close(st->repeat_fd);
+    st->repeat_fd = -1;
+  }
   gcin_wayland_popup_destroy(&st->popup);
   if (st->vkb)
     zwp_virtual_keyboard_v1_destroy(st->vkb);
@@ -443,6 +505,7 @@ int main(void)
 {
   WaylandState st;
   memset(&st, 0, sizeof(st));
+  st.repeat_fd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
 
   signal(SIGINT, on_signal);
   signal(SIGTERM, on_signal);
@@ -495,8 +558,12 @@ int main(void)
       break;
     }
 
-    struct pollfd pfd = { .fd = wl_fd, .events = POLLIN };
-    int r = poll(&pfd, 1, -1);
+    struct pollfd pfds[2] = {
+      { .fd = wl_fd, .events = POLLIN },
+      { .fd = st.repeat_fd, .events = POLLIN },
+    };
+    nfds_t nfds = st.repeat_fd >= 0 ? 2 : 1;
+    int r = poll(pfds, nfds, -1);
     if (r < 0) {
       wl_display_cancel_read(st.display);
       if (errno == EINTR)
@@ -504,15 +571,28 @@ int main(void)
       break;
     }
 
-    if (pfd.revents & POLLIN) {
+    if (pfds[0].revents & POLLIN) {
       if (wl_display_read_events(st.display) < 0)
         break;
       if (wl_display_dispatch_pending(st.display) < 0)
         break;
     } else {
       wl_display_cancel_read(st.display);
-      if (pfd.revents & (POLLERR | POLLHUP))
+      if (pfds[0].revents & (POLLERR | POLLHUP))
         break;
+    }
+
+    if (nfds == 2 && (pfds[1].revents & POLLIN)) {
+      uint64_t expirations = 0;
+      if (read(st.repeat_fd, &expirations, sizeof(expirations)) == (ssize_t)sizeof(expirations) &&
+          st.repeating && st.active && !is_sensitive_field(&st)) {
+        for (uint64_t i = 0; i < expirations; i++) {
+          if (!dispatch_key(&st, st.repeat_time, st.repeat_key, WL_KEYBOARD_KEY_STATE_PRESSED)) {
+            repeat_stop(&st);
+            break;
+          }
+        }
+      }
     }
   }
 
