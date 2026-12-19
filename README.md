@@ -69,6 +69,7 @@ component 有 `anthy`、`chewing`、`mcbopomofo`、`guanyinma`、`gtk2-im`、`gt
 | `GCIN_USE_GUANYINMA` | OFF | 好打注音，見下文 |
 | `GCIN_USE_GTK2_IM` / `GTK3_IM` / `GTK4_IM` | ON | GTK 的 input method module |
 | `GCIN_USE_QT5` / `GCIN_USE_QT6` | ON | Qt 的 input method module |
+| `GCIN_USE_WAYLAND` | OFF | 原生 Wayland `input-method-v2` 橋接程式 `gcin-wayland`（實驗性） |
 | `GCIN_DOC_VERSION_DIR` | ON | 文件放在 `doc/gcin-<版本>`，OFF 則放在 `doc/gcin` |
 | `GCIN_HARDENING` | ON | stack protector、FORTIFY_SOURCE、RELRO 與 PIE |
 | `GCIN_DEBUG` | OFF | 除錯訊息，嚴重錯誤時 abort |
@@ -88,6 +89,12 @@ $ cmake -S . -B build -DGCIN_USE_GUANYINMA=ON -DGCIN_GUANYINMA_SOURCE=/path/to/K
 ```
 
 `GCIN_CARGO_ARGS` 可以傳給 cargo 更多參數，例如 `--offline`。
+
+原生 Wayland 橋接程式 `gcin-wayland`（需要 `wayland-client`、`xkbcommon`、`pangocairo` 與 `wayland-scanner`，protocol XML 已內附於 `wayland/protocols/`）：
+
+```sh
+$ cmake -S . -B build -DGCIN_USE_WAYLAND=ON
+```
 
 ### 1.4. 自己打包
 
@@ -113,6 +120,7 @@ gcin &
   # gio-querymodules /usr/lib/gtk-4.0/4.0.0/immodules   # 依實際路徑
   ```
 - **Qt 5 / Qt 6**：module 是 `platforminputcontexts` 的 plugin，`QT_IM_MODULE=gcin` 就會使用。
+- **原生 Wayland（`gcin-wayland`）**：在支援 `zwp_input_method_v2` 與 `zwp_virtual_keyboard_v1` 的 compositor（如 Sway、Hyprland、labwc、cage 等 wlroots 系列）下，可於啟動 `gcin` 後再執行 `gcin-wayland &`，讓純 `text-input-v3` 程式也能輸入並使用原生候選字視窗；Weston（使用 v1）與 GNOME Mutter 目前不支援此協議，仍需透過 `GTK_IM_MODULE=gcin` / `QT_IM_MODULE=gcin`。
 - **其他程式**：透過 XIM 連到 gcin，XIM 的名稱來自 `XMODIFIERS`。
 
 應用程式透過 GTK/Qt module 連線時，若發現 gcin 沒有在執行，會自動啟動它。
