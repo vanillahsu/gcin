@@ -123,15 +123,26 @@ void save_gcin_conf_str(char *name, char *str)
 {
   FILE *fp;
   char fname[GCIN_PATH_MAX];
+  char tmp[GCIN_PATH_MAX + 32];
 
   get_gcin_conf_fname(name, fname);
+  snprintf(tmp, sizeof(tmp), "%s.tmp.%ld", fname, (long)getpid());
 
-  if ((fp=fopen(fname,"wb"))==NULL) {
-    p_err("cannot create %s", fname);
+  if ((fp=fopen(tmp,"wb"))==NULL) {
+    p_err("cannot create %s", tmp);
   }
 
-  fprintf(fp, "%s", str);
-  fclose(fp);
+  size_t len = strlen(str);
+  int ok = (len == 0 || fwrite(str, 1, len, fp) == len) && fclose(fp) == 0;
+  if (!ok) {
+    unlink(tmp);
+    p_err("cannot write %s", fname);
+  }
+
+  if (rename(tmp, fname) < 0) {
+    unlink(tmp);
+    p_err("cannot rename %s to %s", tmp, fname);
+  }
 }
 
 
@@ -152,7 +163,8 @@ void get_sys_table_file_name_(char *name, char fname[])
 char *get_gcin_xim_name()
 {
   char *xim_name;
-  static char sstr[32]="gcin";
+  static char sstr[32];
+  strcpy(sstr, "gcin");
 
   if ((xim_name=getenv("XMODIFIERS"))) {
     static char find[] = "@im=";

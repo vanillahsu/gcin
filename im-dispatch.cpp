@@ -133,10 +133,14 @@ int write_enc(int fd, void *p, int n)
   if (!fd)
     return 0;
 
-  if (gcin_clients[fd].write_failed)
-    return -1;
+  if (n <= 0 || gcin_clients[fd].write_failed)
+    return n <= 0 ? 0 : -1;
 
   unsigned char *tmp = (unsigned char *)malloc(n);
+  if (!tmp) {
+    gcin_clients[fd].write_failed = TRUE;
+    return -1;
+  }
   memcpy(tmp, p, n);
   if (gcin_clients[fd].type == Connection_type_tcp) {
     __gcin_enc_mem(tmp, n, &srv_ip_port.passwd, &gcin_clients[fd].seed);
@@ -185,6 +189,8 @@ dbg("llllll\n");
   g_io_channel_unref(gcin_clients[idx].channel);
   dbg("after g_object_unref\n");
   gcin_clients[idx].fd = 0;
+  gcin_clients[idx].rx_n = 0;
+  gcin_clients[idx].rx_decrypted = FALSE;
 
   close(fd);
 }
@@ -219,36 +225,30 @@ void process_client_req(int fd)
 
 //  dbg("spot %d %d\n", req.spot_location.x, req.spot_location.y);
 
-  ClientState *cs = NULL;
+  ClientState *cs = gcin_clients[fd].cs;
+  int new_cli = 0;
+  if (!cs) {
+    cs = gcin_clients[fd].cs = tzmalloc(ClientState, 1);
+    new_cli = 1;
+  }
 
-  if (current_CS && req.client_win == current_CS->client_win) {
-    cs = current_CS;
-  } else {
-    int idx = fd;
-    cs = gcin_clients[fd].cs;
-
-    int new_cli = 0;
-    if (!cs) {
-      cs = gcin_clients[idx].cs = tzmalloc(ClientState, 1);
-      new_cli = 1;
-    }
-
+  if (cs->client_win != req.client_win) {
     cs->client_win = req.client_win;
     cs->b_gcin_protocol = TRUE;
     cs->input_style = InputStyleOverSpot;
+  }
 
-    if (gcin_init_im_enabled && new_cli)
+  if (gcin_init_im_enabled && new_cli)
+  {
+    dbg("new_cli default_input_method:%d cs:%x\n", default_input_method, cs);
+    if (!current_CS)
     {
-      dbg("new_cli default_input_method:%d cs:%x\n", default_input_method, cs);
-      if (!current_CS)
-      {
-        current_CS = cs;
-        save_CS_temp_to_current();
-      }
-
-      init_state_chinese(cs, ini_tsin_pho_mode);
-      disp_tray_icon();
+      current_CS = cs;
+      save_CS_temp_to_current();
     }
+
+    init_state_chinese(cs, ini_tsin_pho_mode);
+    disp_tray_icon();
   }
 
   if (!cs)
@@ -461,15 +461,19 @@ void process_client_req(int fd)
       }
       break;
     default:
-      dbg_time("Invalid request %x from:", req.req_no);
-      struct sockaddr_in addr;
-      socklen_t len=sizeof(addr);
-      bzero(&addr, sizeof(addr));
+      if (gcin_clients[fd].type == Connection_type_tcp) {
+        dbg_time("Invalid request %x from:", req.req_no);
+        struct sockaddr_in addr;
+        socklen_t len=sizeof(addr);
+        bzero(&addr, sizeof(addr));
 
-      if (!getpeername(fd, (struct sockaddr *)&addr, &len)) {
-        dbg("%s\n", inet_ntoa(addr.sin_addr));
+        if (!getpeername(fd, (struct sockaddr *)&addr, &len)) {
+          dbg("%s\n", inet_ntoa(addr.sin_addr));
+        } else {
+          perror("getpeername\n");
+        }
       } else {
-        perror("getpeername\n");
+        dbg_time("Invalid request %x from unix client\n", req.req_no);
       }
       shutdown_client(fd);
       break;

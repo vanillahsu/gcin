@@ -61,9 +61,14 @@ static void cb_ret(GtkWidget *widget, gpointer user_data)
 #include <string.h>
 
 // File names reach the program as arguments, so a shell never interprets them.
-static void spawn_wait(char **argv)
+static int spawn_wait(char **argv)
 {
-  g_spawn_sync(NULL, argv, NULL, (GSpawnFlags)0, NULL, NULL, NULL, NULL, NULL, NULL);
+  gint status = 0;
+  if (!g_spawn_sync(NULL, argv, NULL, (GSpawnFlags)0, NULL, NULL, NULL, NULL, &status, NULL))
+    return errno ? errno : 1;
+  if (WIFEXITED(status))
+    return WEXITSTATUS(status);
+  return 1;
 }
 
 static void create_result_win(int res, char *cmd)
@@ -128,6 +133,10 @@ static void cb_ts_export()
                               NULL);
    if (gtk_dialog_run (GTK_DIALOG (file_selector)) == GTK_RESPONSE_ACCEPT) {
        gchar *selected_filename = gtk_file_chooser_get_filename (GTK_FILE_CHOOSER (file_selector));
+       if (!selected_filename) {
+         gtk_widget_destroy (file_selector);
+         return;
+       }
        char gcin_dir[GCIN_PATH_MAX];
        get_gcin_dir(gcin_dir);
        char cmd[512];
@@ -149,9 +158,9 @@ static void cb_ts_export()
        snprintf(cmd, sizeof(cmd), GCIN_BIN_DIR"/tsd2a32 %s -o \"%s\"", fname, selected_filename);
        dbg("exec %s\n", cmd);
        char *argv[] = {GCIN_BIN_DIR"/tsd2a32", fname, "-o", (char *)selected_filename, NULL};
-       spawn_wait(argv);
-       int res = 0; // spawn_wait does not return the exit status
+       int res = spawn_wait(argv);
        create_result_win(res, cmd);
+       g_free(selected_filename);
    }
    gtk_widget_destroy (file_selector);
 }
@@ -164,10 +173,9 @@ static void ts_import(const gchar *selected_filename)
      get_gcin_dir(gcin_dir);
      snprintf(cmd, sizeof(cmd), "import %s", selected_filename);
      char *argv[] = {"/bin/sh", "-c",
-        "cd \"$1\" && \"$2\"/tsd2a32 \"$3\" > tmpfile && cat \"$4\" >> tmpfile && \"$2\"/tsa2d32 tmpfile \"$3\"",
+        "cd \"$1\" && tmp=$(mktemp) && trap 'rm -f \"$tmp\"' EXIT && \"$2\"/tsd2a32 \"$3\" > \"$tmp\" && cat \"$4\" >> \"$tmp\" && \"$2\"/tsa2d32 \"$tmp\" \"$3\"",
         "sh", gcin_dir, GCIN_BIN_DIR, tsin32_f, (char *)selected_filename, NULL};
-     spawn_wait(argv);
-     int res = 0;
+     int res = spawn_wait(argv);
      create_result_win(res, cmd);
    } else {
      char *argv[] = {GCIN_SCRIPT_DIR"/tsin-gtab-import", inmd[default_input_method].filename,
