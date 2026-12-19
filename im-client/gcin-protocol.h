@@ -15,7 +15,13 @@ typedef enum {
   GCIN_req_test_key_press = 0x400,
   GCIN_req_test_key_release = 0x800,
   GCIN_req_set_tsin_pho_mode = 0x1000,
+  GCIN_req_get_candidates = 0x2000,
 } GCIN_req_t;
+
+#define GCIN_CAND_MAX_N 15
+#define GCIN_CAND_MAX_STR 4096
+#define GCIN_CAND_FLAG_ARROW_UP 1
+#define GCIN_CAND_FLAG_ARROW_DOWN 2
 
 
 typedef struct {

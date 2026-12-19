@@ -107,8 +107,10 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
 	serv_addr.sun_family = AF_UNIX;
 	char sock_path[128];
 
-    get_gcin_im_srv_sock_path(sock_path, sizeof(sock_path));	     
+    get_gcin_im_srv_sock_path(sock_path, sizeof(sock_path));
     dbg("sock %s\n", sock_path);
+    if (!sock_path[0])
+      goto next;
 	snprintf(serv_addr.sun_path, sizeof(serv_addr.sun_path), "%s", sock_path);
 #ifdef SUN_LEN
 	servlen = SUN_LEN(&serv_addr);
@@ -134,18 +136,29 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
 				// still the application's process, which must not carry on as a copy
 				perror(execbin);
 				_exit(127);
-			} else {
+			} else if (pid > 0) {
 				int status;
 				// gcin will daemon()
 				waitpid(pid, &status, 0);
-			}		
+			}
 			
-			sleep(3);
-			if ((sockfd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0) {
-				perror("cannot open socket");				
-				sockfd = 0;				
-			}					
-		}		 
+			int tries;
+			for (tries = 0; tries < 30; tries++) {
+				usleep(100000);
+				if ((sockfd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0) {
+					perror("cannot open socket");
+					sockfd = 0;
+					break;
+				}
+				if (connect_unix(sockfd, (struct sockaddr *)&serv_addr, servlen) == 0)
+					break;
+				int retry_err = errno;
+				close(sockfd);
+				sockfd = 0;
+				if (retry_err == EAGAIN)
+					break;
+			}
+		}
 	}
 	dbg("sockfd:%d\n", sockfd);
 	goto next;	
@@ -156,7 +169,7 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
 
 
 #define MAX_TRY 3
-  int loop;
+  int loop = 0;
 
   if (!is_special_user)
   for(loop=0; loop < MAX_TRY; loop++) {
@@ -523,7 +536,22 @@ static int handle_write(GCIN_client_handle *handle, void *ptr, int n)
 #if 1
   save_old_sigaction(&save_act);
 #endif
-  int r = wait_fd(fd, POLLOUT, now_ms() + GCIN_SERVER_TIMEOUT_MS) ? write(fd, tmp, n) : -1;
+  int deadline = now_ms() + GCIN_SERVER_TIMEOUT_MS;
+  int r = 0;
+  while (r < n) {
+    if (!wait_fd(fd, POLLOUT, deadline)) {
+      r = -1;
+      break;
+    }
+    int wn = write(fd, tmp + r, n - r);
+    if (wn < 0 && errno == EINTR)
+      continue;
+    if (wn <= 0) {
+      r = wn;
+      break;
+    }
+    r += wn;
+  }
 #if 1
   restore_old_sigaction(&save_act);
 #endif
@@ -913,7 +941,7 @@ err_ret:
     goto err_ret;
   }
 
-  if (attN > GCIN_PREEDIT_ATTR_MAX_N) {
+  if (attN < 0 || attN > GCIN_PREEDIT_ATTR_MAX_N) {
     error_proc(handle, "bad preedit attribute count from gcin server");
     free(*str);
     goto err_ret;
@@ -951,6 +979,62 @@ err_ret:
   return attN;
 }
 
+
+
+int gcin_im_client_get_candidates(GCIN_client_handle *handle, char **str, int *highlight, int *flags)
+{
+  if (str)
+    *str = NULL;
+  if (highlight)
+    *highlight = -1;
+  if (flags)
+    *flags = 0;
+  if (!handle || is_special_user)
+    return 0;
+
+  GCIN_req req;
+  if (!gen_req(handle, GCIN_req_get_candidates, &req))
+    return 0;
+
+  if (handle_write(handle, &req, sizeof(req)) <= 0) {
+    error_proc(handle, "gcin_im_client_get_candidates error");
+    return 0;
+  }
+
+  int count = 0, hi = -1, fl = 0, len = 0;
+  if (handle_read(handle, &count, sizeof(count)) <= 0 ||
+      handle_read(handle, &hi, sizeof(hi)) <= 0 ||
+      handle_read(handle, &fl, sizeof(fl)) <= 0 ||
+      handle_read(handle, &len, sizeof(len)) <= 0) {
+    error_proc(handle, "cannot read candidates from gcin server");
+    return 0;
+  }
+
+  if (count < 0 || count > GCIN_CAND_MAX_N || len < 0 || len > GCIN_CAND_MAX_STR) {
+    error_proc(handle, "bad candidates reply from gcin server");
+    return 0;
+  }
+
+  if (len > 0) {
+    char *buf = (char *)malloc(len);
+    if (!buf || handle_read(handle, buf, len) <= 0) {
+      free(buf);
+      error_proc(handle, "cannot read candidates string from gcin server");
+      return 0;
+    }
+    buf[len - 1] = 0;
+    if (str)
+      *str = buf;
+    else
+      free(buf);
+  }
+
+  if (highlight)
+    *highlight = hi;
+  if (flags)
+    *flags = fl;
+  return count;
+}
 
 
 void gcin_im_client_reset(GCIN_client_handle *handle)

@@ -17,6 +17,7 @@ typedef struct GCIN_client_handle_S {
 enum {
   FLAG_GCIN_client_handle_has_focus = 1,
   FLAG_GCIN_client_handle_use_preedit = 2,
+  FLAG_GCIN_client_handle_no_popup = 4,
   FLAG_GCIN_client_handle_raise_window = 0x1000  // for mozilla, dirty fix
 };
 
@@ -59,6 +60,7 @@ void gcin_im_client_message(GCIN_client_handle *handle, char *message);
 
 #include "gcin-im-client-attr.h"
 int gcin_im_client_get_preedit(GCIN_client_handle *handle, char **str, GCIN_PREEDIT_ATTR att[], int *cursor, int *sub_comp_len);
+int gcin_im_client_get_candidates(GCIN_client_handle *handle, char **str, int *highlight, int *flags);
 
 Window find_gcin_window(Display *dpy);
 

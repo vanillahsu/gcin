@@ -121,6 +121,7 @@ void init_state_chinese(ClientState *cs, gboolean tsin_pho_mode);
 void clear_output_buffer();
 void flush_edit_buffer();
 int gcin_get_preedit(ClientState *cs, char *str, GCIN_PREEDIT_ATTR attr[], int *cursor, int *sub_comp_len);
+int gcin_get_candidates(char *buf, int buf_size, int *highlight, int *flags);
 void gcin_reset();
 void dbg_time(char *fmt,...);
 
@@ -379,6 +380,8 @@ void process_client_req(int fd)
 
 	  if (req.flag & FLAG_GCIN_client_handle_use_preedit)
         cs->use_preedit = TRUE;
+      if (req.flag & FLAG_GCIN_client_handle_no_popup)
+        cs->no_popup = TRUE;
 
       int rflags;
       rflags = 0;
@@ -425,6 +428,24 @@ void process_client_req(int fd)
       if (write_enc(fd, &sub_comp_len, sizeof(sub_comp_len)) < 0)
 		  break;
 //      dbg("uuuuuuuuuuuuuuuuu len:%d %d cursor:%d\n", len, attrN, cursor);
+      }
+      break;
+    case GCIN_req_get_candidates:
+      {
+        char str[GCIN_CAND_MAX_STR];
+        int highlight = -1, flags = 0;
+        int count = gcin_get_candidates(str, sizeof(str), &highlight, &flags);
+        int len = count > 0 ? (int)strlen(str) + 1 : 0;
+        if (write_enc(fd, &count, sizeof(count)) < 0)
+          break;
+        if (write_enc(fd, &highlight, sizeof(highlight)) < 0)
+          break;
+        if (write_enc(fd, &flags, sizeof(flags)) < 0)
+          break;
+        if (write_enc(fd, &len, sizeof(len)) < 0)
+          break;
+        if (len > 0 && write_enc(fd, str, len) < 0)
+          break;
       }
       break;
     case GCIN_req_reset:

@@ -17,6 +17,14 @@ static GtkWidget *labels_sele[SELEN], *labels_seleR[SELEN];
 static GtkWidget *eve_sele[SELEN], *eve_seleR[SELEN];
 static GtkWidget *arrow_up, *arrow_down;
 
+// Snapshot of the active candidate page for non-X11 frontends (e.g. gcin-wayland).
+static char cand_keys[SELEN];
+static char cand_texts[SELEN][256];
+static int cand_count;
+static int cand_highlight = -1;
+static int cand_flags;
+static gboolean cand_visible;
+
 void hide_selections_win();
 static cb_page_ud_t cb_page_up, cb_page_down;
 static int c_config;
@@ -248,6 +256,10 @@ void clear_sele()
 
   gtk_widget_hide(arrow_up);
   gtk_widget_hide(arrow_down);
+  cand_count = 0;
+  cand_highlight = -1;
+  cand_flags = 0;
+  cand_visible = FALSE;
   minimize_win1();
 #if 0
   hide_selections_win();
@@ -293,6 +305,15 @@ void set_sele_text(int i, char *text, int len)
   gtk_widget_show(labels_sele[i]);
 //  dbg("tt %s\n", tt);
   gtk_label_set_markup(GTK_LABEL(labels_sele[i]), tt);
+
+  if (i >= 0 && i < SELEN) {
+    cand_keys[i] = cc[0];
+    snprintf(cand_texts[i], sizeof(cand_texts[i]), "%s", utf8);
+    if (i + 1 > cand_count)
+      cand_count = i + 1;
+    if (tss.sel_pho && i == tss.pho_menu_idx)
+      cand_highlight = i;
+  }
 
   g_free(tt);
   g_free(selma);
@@ -354,6 +375,12 @@ void disp_selections(int x, int y)
 
   gtk_window_move(GTK_WINDOW(gwin1), x, y);
 
+  cand_visible = cand_count > 0;
+  if (current_CS && current_CS->no_popup) {
+    if (GTK_WIDGET_VISIBLE(gwin1))
+      gtk_widget_hide(gwin1);
+    return;
+  }
   if (!GTK_WIDGET_VISIBLE(gwin1)) {
     gtk_widget_show(gwin1);
   }
@@ -362,6 +389,7 @@ void disp_selections(int x, int y)
 void hide_selections_win()
 {
 //  dbg("hide_selections_win\n");
+  cand_visible = FALSE;
   if (!gwin1)
     return;
 
@@ -370,12 +398,43 @@ void hide_selections_win()
 
 void disp_arrow_up()
 {
+  cand_flags |= 1;
   gtk_widget_show(arrow_up);
 }
 
 void disp_arrow_down()
 {
+  cand_flags |= 2;
   gtk_widget_show(arrow_down);
+}
+
+// Writes the current visible candidate page as "<key>\t<text>\n" lines.
+int gcin_get_candidates(char *buf, int buf_size, int *highlight, int *flags)
+{
+  if (buf && buf_size > 0)
+    buf[0] = 0;
+  if (highlight)
+    *highlight = -1;
+  if (flags)
+    *flags = 0;
+
+  if (!cand_visible || cand_count <= 0)
+    return 0;
+
+  if (highlight)
+    *highlight = cand_highlight;
+  if (flags)
+    *flags = cand_flags;
+
+  int i, off = 0;
+  for (i = 0; i < cand_count && off < buf_size - 1; i++) {
+    int n = snprintf(buf + off, buf_size - off, "%c\t%s\n",
+                     cand_keys[i] ? cand_keys[i] : ' ', cand_texts[i]);
+    if (n <= 0 || off + n >= buf_size)
+      break;
+    off += n;
+  }
+  return cand_count;
 }
 
 void destroy_win1()

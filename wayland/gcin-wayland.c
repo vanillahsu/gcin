@@ -1,0 +1,521 @@
+/* Native Wayland input method bridge for gcin.
+ *
+ * Implements zwp_input_method_v2 and forwards unhandled keys back to the
+ * compositor via zwp_virtual_keyboard_v1, while delegating all input method
+ * state and composition logic to the running gcin daemon over gcin-im-client.
+ */
+
+#define _DEFAULT_SOURCE
+#include <sys/types.h>
+
+#include <errno.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+#include <X11/Xlib.h>
+#include <wayland-client.h>
+#include <xkbcommon/xkbcommon.h>
+
+#include "gcin-im-client.h"
+#include "gcin-wayland-popup.h"
+#include "input-method-unstable-v2-client-protocol.h"
+#include "virtual-keyboard-unstable-v1-client-protocol.h"
+
+/* Values from text-input-unstable-v3.xml content_hint / content_purpose. */
+#define TI_HINT_SENSITIVE_DATA 0x2
+#define TI_PURPOSE_PASSWORD 9
+#define TI_PURPOSE_PIN 10
+
+typedef struct {
+  struct wl_display *display;
+  struct wl_registry *registry;
+  struct wl_compositor *compositor;
+  struct wl_shm *shm;
+  struct wl_seat *seat;
+  struct zwp_input_method_manager_v2 *im_manager;
+  struct zwp_input_method_v2 *im;
+  struct zwp_input_method_keyboard_grab_v2 *grab;
+  struct zwp_virtual_keyboard_manager_v1 *vkb_manager;
+  struct zwp_virtual_keyboard_v1 *vkb;
+  GcinWaylandPopup popup;
+
+  struct xkb_context *xkb_ctx;
+  struct xkb_keymap *xkb_keymap;
+  struct xkb_state *xkb_state;
+
+  GCIN_client_handle *gcin;
+
+  uint32_t serial;
+  bool active;
+  bool pending_activate;
+  bool pending_deactivate;
+  bool has_preedit;
+
+  uint32_t content_hint;
+  uint32_t content_purpose;
+  uint32_t pending_hint;
+  uint32_t pending_purpose;
+
+  bool has_keymap;
+} WaylandState;
+
+static volatile sig_atomic_t running = 1;
+
+static void on_signal(int signo)
+{
+  (void)signo;
+  running = 0;
+}
+
+static bool is_sensitive_field(const WaylandState *st)
+{
+  if (st->content_hint & TI_HINT_SENSITIVE_DATA)
+    return true;
+  return st->content_purpose == TI_PURPOSE_PASSWORD || st->content_purpose == TI_PURPOSE_PIN;
+}
+
+static int32_t utf8_byte_offset(const char *s, int chars)
+{
+  const unsigned char *p = (const unsigned char *)s;
+  int n = 0;
+  if (!s || chars <= 0)
+    return 0;
+  while (*p && n < chars) {
+    p++;
+    while (*p && (*p & 0xc0) == 0x80)
+      p++;
+    n++;
+  }
+  return (int32_t)(p - (const unsigned char *)s);
+}
+
+static unsigned int xkb_mods_to_x11(struct xkb_state *state)
+{
+  unsigned int mask = 0;
+  if (!state)
+    return 0;
+  if (xkb_state_mod_name_is_active(state, XKB_MOD_NAME_SHIFT, XKB_STATE_MODS_EFFECTIVE) > 0)
+    mask |= ShiftMask;
+  if (xkb_state_mod_name_is_active(state, XKB_MOD_NAME_CAPS, XKB_STATE_MODS_EFFECTIVE) > 0)
+    mask |= LockMask;
+  if (xkb_state_mod_name_is_active(state, XKB_MOD_NAME_CTRL, XKB_STATE_MODS_EFFECTIVE) > 0)
+    mask |= ControlMask;
+  if (xkb_state_mod_name_is_active(state, XKB_MOD_NAME_ALT, XKB_STATE_MODS_EFFECTIVE) > 0)
+    mask |= Mod1Mask;
+  if (xkb_state_mod_name_is_active(state, XKB_MOD_NAME_NUM, XKB_STATE_MODS_EFFECTIVE) > 0)
+    mask |= Mod2Mask;
+  return mask;
+}
+
+static void sync_preedit(WaylandState *st)
+{
+  if (!st->gcin || !st->im)
+    return;
+
+  char *str = NULL;
+  GCIN_PREEDIT_ATTR att[GCIN_PREEDIT_ATTR_MAX_N];
+  int cursor = 0, sub_comp_len = 0;
+  gcin_im_client_get_preedit(st->gcin, &str, att, &cursor, &sub_comp_len);
+
+  if (str && str[0]) {
+    int32_t byte_cur = utf8_byte_offset(str, cursor);
+    zwp_input_method_v2_set_preedit_string(st->im, str, byte_cur, byte_cur);
+    st->has_preedit = true;
+  } else if (st->has_preedit) {
+    zwp_input_method_v2_set_preedit_string(st->im, "", 0, 0);
+    st->has_preedit = false;
+  }
+  free(str);
+}
+
+static void sync_candidates(WaylandState *st)
+{
+  if (!st->gcin || !st->im)
+    return;
+
+  char *cands = NULL;
+  int highlight = -1, flags = 0;
+  int count = gcin_im_client_get_candidates(st->gcin, &cands, &highlight, &flags);
+  if (count > 0 && cands)
+    gcin_wayland_popup_update(&st->popup, cands, count, highlight, flags);
+  else
+    gcin_wayland_popup_hide(&st->popup);
+  free(cands);
+}
+
+static void ensure_vkb(WaylandState *st)
+{
+  if (!st->vkb && st->vkb_manager && st->seat)
+    st->vkb = zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(st->vkb_manager, st->seat);
+}
+
+static void kb_keymap(void *data, struct zwp_input_method_keyboard_grab_v2 *grab,
+                      uint32_t format, int32_t fd, uint32_t size)
+{
+  WaylandState *st = data;
+  (void)grab;
+
+  if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 || size == 0) {
+    close(fd);
+    return;
+  }
+
+  char *map_shm = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+  if (map_shm == MAP_FAILED) {
+    close(fd);
+    return;
+  }
+
+  struct xkb_keymap *keymap = xkb_keymap_new_from_string(
+      st->xkb_ctx, map_shm, XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);
+  munmap(map_shm, size);
+
+  if (keymap) {
+    struct xkb_state *state = xkb_state_new(keymap);
+    if (state) {
+      xkb_state_unref(st->xkb_state);
+      xkb_keymap_unref(st->xkb_keymap);
+      st->xkb_keymap = keymap;
+      st->xkb_state = state;
+      st->has_keymap = true;
+    } else {
+      xkb_keymap_unref(keymap);
+    }
+  }
+
+  ensure_vkb(st);
+  if (st->vkb)
+    zwp_virtual_keyboard_v1_keymap(st->vkb, format, fd, size);
+
+  close(fd);
+}
+
+static void kb_modifiers(void *data, struct zwp_input_method_keyboard_grab_v2 *grab,
+                         uint32_t serial, uint32_t mods_depressed, uint32_t mods_latched,
+                         uint32_t mods_locked, uint32_t group)
+{
+  WaylandState *st = data;
+  (void)grab;
+  (void)serial;
+
+  if (st->xkb_state)
+    xkb_state_update_mask(st->xkb_state, mods_depressed, mods_latched, mods_locked, 0, 0, group);
+
+  if (st->vkb)
+    zwp_virtual_keyboard_v1_modifiers(st->vkb, mods_depressed, mods_latched, mods_locked, group);
+}
+
+static void kb_key(void *data, struct zwp_input_method_keyboard_grab_v2 *grab,
+                   uint32_t serial, uint32_t time, uint32_t key, uint32_t state)
+{
+  WaylandState *st = data;
+  (void)grab;
+  (void)serial;
+
+  bool handled = false;
+  char *rstr = NULL;
+
+  if (st->active && st->gcin && st->xkb_state && !is_sensitive_field(st)) {
+    xkb_keycode_t xkb_key = key + 8;
+    xkb_keysym_t sym = xkb_state_key_get_one_sym(st->xkb_state, xkb_key);
+    unsigned int mods = xkb_mods_to_x11(st->xkb_state);
+
+    if (state == WL_KEYBOARD_KEY_STATE_PRESSED)
+      handled = gcin_im_client_forward_key_press(st->gcin, (KeySym)sym, mods, &rstr) != 0;
+    else
+      handled = gcin_im_client_forward_key_release(st->gcin, (KeySym)sym, mods, &rstr) != 0;
+
+    if (rstr && rstr[0]) {
+      zwp_input_method_v2_commit_string(st->im, rstr);
+      handled = true;
+    }
+    free(rstr);
+
+    if (handled) {
+      sync_preedit(st);
+      zwp_input_method_v2_commit(st->im, st->serial);
+      sync_candidates(st);
+    }
+  }
+
+  if (!handled && st->vkb)
+    zwp_virtual_keyboard_v1_key(st->vkb, time, key, state);
+}
+
+static void kb_repeat_info(void *data, struct zwp_input_method_keyboard_grab_v2 *grab,
+                           int32_t rate, int32_t delay)
+{
+  (void)data;
+  (void)grab;
+  (void)rate;
+  (void)delay;
+}
+
+static const struct zwp_input_method_keyboard_grab_v2_listener kb_listener = {
+  .keymap = kb_keymap,
+  .key = kb_key,
+  .modifiers = kb_modifiers,
+  .repeat_info = kb_repeat_info,
+};
+
+static void release_grab(WaylandState *st)
+{
+  if (st->grab) {
+    zwp_input_method_keyboard_grab_v2_release(st->grab);
+    st->grab = NULL;
+  }
+}
+
+static void im_activate(void *data, struct zwp_input_method_v2 *im)
+{
+  WaylandState *st = data;
+  (void)im;
+  st->pending_activate = true;
+  st->pending_deactivate = false;
+}
+
+static void im_deactivate(void *data, struct zwp_input_method_v2 *im)
+{
+  WaylandState *st = data;
+  (void)im;
+  st->pending_deactivate = true;
+  st->pending_activate = false;
+}
+
+static void im_surrounding_text(void *data, struct zwp_input_method_v2 *im,
+                                const char *text, uint32_t cursor, uint32_t anchor)
+{
+  (void)data;
+  (void)im;
+  (void)text;
+  (void)cursor;
+  (void)anchor;
+}
+
+static void im_text_change_cause(void *data, struct zwp_input_method_v2 *im, uint32_t cause)
+{
+  (void)data;
+  (void)im;
+  (void)cause;
+}
+
+static void im_content_type(void *data, struct zwp_input_method_v2 *im,
+                            uint32_t hint, uint32_t purpose)
+{
+  WaylandState *st = data;
+  (void)im;
+  st->pending_hint = hint;
+  st->pending_purpose = purpose;
+}
+
+static void im_done(void *data, struct zwp_input_method_v2 *im)
+{
+  WaylandState *st = data;
+  st->serial++;
+  st->content_hint = st->pending_hint;
+  st->content_purpose = st->pending_purpose;
+
+  if (is_sensitive_field(st))
+    gcin_wayland_popup_hide(&st->popup);
+
+  if (st->pending_activate && !st->active) {
+    st->active = true;
+    if (st->gcin) {
+      int ret = 0;
+      gcin_im_client_focus_in(st->gcin);
+      gcin_im_client_set_flags(st->gcin,
+                               FLAG_GCIN_client_handle_use_preedit | FLAG_GCIN_client_handle_no_popup,
+                               &ret);
+    }
+    if (!st->grab) {
+      st->grab = zwp_input_method_v2_grab_keyboard(im);
+      zwp_input_method_keyboard_grab_v2_add_listener(st->grab, &kb_listener, st);
+    }
+  } else if (st->pending_deactivate && st->active) {
+    st->active = false;
+    release_grab(st);
+    gcin_wayland_popup_hide(&st->popup);
+    if (st->gcin) {
+      char *rstr = NULL;
+      gcin_im_client_focus_out2(st->gcin, &rstr);
+      if (rstr && rstr[0]) {
+        zwp_input_method_v2_commit_string(im, rstr);
+        zwp_input_method_v2_commit(im, st->serial);
+      }
+      free(rstr);
+    }
+    st->has_preedit = false;
+  }
+
+  st->pending_activate = false;
+  st->pending_deactivate = false;
+}
+
+static void im_unavailable(void *data, struct zwp_input_method_v2 *im)
+{
+  (void)data;
+  (void)im;
+  fprintf(stderr, "gcin-wayland: another input method is already active\n");
+  running = 0;
+}
+
+static const struct zwp_input_method_v2_listener im_listener = {
+  .activate = im_activate,
+  .deactivate = im_deactivate,
+  .surrounding_text = im_surrounding_text,
+  .text_change_cause = im_text_change_cause,
+  .content_type = im_content_type,
+  .done = im_done,
+  .unavailable = im_unavailable,
+};
+
+static void registry_global(void *data, struct wl_registry *registry,
+                            uint32_t name, const char *interface, uint32_t version)
+{
+  WaylandState *st = data;
+
+  if (!strcmp(interface, wl_compositor_interface.name) && !st->compositor) {
+    uint32_t bind_ver = version < 4 ? version : 4;
+    st->compositor = wl_registry_bind(registry, name, &wl_compositor_interface, bind_ver);
+  } else if (!strcmp(interface, wl_shm_interface.name) && !st->shm) {
+    st->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
+  } else if (!strcmp(interface, wl_seat_interface.name) && !st->seat) {
+    st->seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
+  } else if (!strcmp(interface, zwp_input_method_manager_v2_interface.name) && !st->im_manager) {
+    uint32_t bind_ver = version < 1 ? version : 1;
+    st->im_manager = wl_registry_bind(registry, name, &zwp_input_method_manager_v2_interface, bind_ver);
+  } else if (!strcmp(interface, zwp_virtual_keyboard_manager_v1_interface.name) && !st->vkb_manager) {
+    uint32_t bind_ver = version < 1 ? version : 1;
+    st->vkb_manager = wl_registry_bind(registry, name, &zwp_virtual_keyboard_manager_v1_interface, bind_ver);
+  }
+}
+
+static void registry_global_remove(void *data, struct wl_registry *registry, uint32_t name)
+{
+  (void)data;
+  (void)registry;
+  (void)name;
+}
+
+static const struct wl_registry_listener registry_listener = {
+  .global = registry_global,
+  .global_remove = registry_global_remove,
+};
+
+static void cleanup(WaylandState *st)
+{
+  release_grab(st);
+  gcin_wayland_popup_destroy(&st->popup);
+  if (st->vkb)
+    zwp_virtual_keyboard_v1_destroy(st->vkb);
+  if (st->vkb_manager)
+    zwp_virtual_keyboard_manager_v1_destroy(st->vkb_manager);
+  if (st->im)
+    zwp_input_method_v2_destroy(st->im);
+  if (st->im_manager)
+    zwp_input_method_manager_v2_destroy(st->im_manager);
+  if (st->seat)
+    wl_seat_destroy(st->seat);
+  if (st->shm)
+    wl_shm_destroy(st->shm);
+  if (st->compositor)
+    wl_compositor_destroy(st->compositor);
+  if (st->registry)
+    wl_registry_destroy(st->registry);
+  if (st->display)
+    wl_display_disconnect(st->display);
+
+  xkb_state_unref(st->xkb_state);
+  xkb_keymap_unref(st->xkb_keymap);
+  xkb_context_unref(st->xkb_ctx);
+
+  gcin_im_client_close(st->gcin);
+}
+
+int main(void)
+{
+  WaylandState st;
+  memset(&st, 0, sizeof(st));
+
+  signal(SIGINT, on_signal);
+  signal(SIGTERM, on_signal);
+
+  st.xkb_ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+  if (!st.xkb_ctx) {
+    fprintf(stderr, "gcin-wayland: failed to create xkb context\n");
+    return 1;
+  }
+
+  st.display = wl_display_connect(NULL);
+  if (!st.display) {
+    fprintf(stderr, "gcin-wayland: cannot connect to Wayland display\n");
+    cleanup(&st);
+    return 1;
+  }
+
+  st.registry = wl_display_get_registry(st.display);
+  wl_registry_add_listener(st.registry, &registry_listener, &st);
+  wl_display_roundtrip(st.display);
+
+  if (!st.seat || !st.im_manager || !st.vkb_manager) {
+    fprintf(stderr,
+            "gcin-wayland: compositor is missing required protocols "
+            "(wl_seat=%d input_method_v2=%d virtual_keyboard_v1=%d)\n",
+            st.seat != NULL, st.im_manager != NULL, st.vkb_manager != NULL);
+    cleanup(&st);
+    return 1;
+  }
+
+  st.gcin = gcin_im_client_open(NULL);
+  if (!st.gcin) {
+    fprintf(stderr, "gcin-wayland: failed to connect to gcin daemon\n");
+    cleanup(&st);
+    return 1;
+  }
+
+  st.im = zwp_input_method_manager_v2_get_input_method(st.im_manager, st.seat);
+  zwp_input_method_v2_add_listener(st.im, &im_listener, &st);
+  gcin_wayland_popup_init(&st.popup, st.compositor, st.shm, st.im);
+  wl_display_roundtrip(st.display);
+
+  int wl_fd = wl_display_get_fd(st.display);
+  while (running) {
+    while (wl_display_prepare_read(st.display) != 0)
+      wl_display_dispatch_pending(st.display);
+
+    if (wl_display_flush(st.display) < 0 && errno != EAGAIN) {
+      wl_display_cancel_read(st.display);
+      break;
+    }
+
+    struct pollfd pfd = { .fd = wl_fd, .events = POLLIN };
+    int r = poll(&pfd, 1, -1);
+    if (r < 0) {
+      wl_display_cancel_read(st.display);
+      if (errno == EINTR)
+        continue;
+      break;
+    }
+
+    if (pfd.revents & POLLIN) {
+      if (wl_display_read_events(st.display) < 0)
+        break;
+      if (wl_display_dispatch_pending(st.display) < 0)
+        break;
+    } else {
+      wl_display_cancel_read(st.display);
+      if (pfd.revents & (POLLERR | POLLHUP))
+        break;
+    }
+  }
+
+  cleanup(&st);
+  return 0;
+}

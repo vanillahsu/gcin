@@ -210,13 +210,17 @@ static void focus_out(GtkIMContext *context)
     return;
 
   gcin_im_client_focus_out2(self->gcin_ch, &rstr);
+  gboolean had_preedit = self->pe_started || (self->pe_str && self->pe_str[0]);
   self->pe_started = FALSE;
 
   if (rstr) {
     g_signal_emit_by_name(context, "commit", rstr);
+    free(rstr);
+  }
+  if (had_preedit) {
     clear_preedit(self);
     g_signal_emit_by_name(context, "preedit-changed");
-    free(rstr);
+    g_signal_emit_by_name(context, "preedit-end");
   }
 }
 

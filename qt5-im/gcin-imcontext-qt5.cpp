@@ -358,13 +358,15 @@ bool QGcinPlatformInputContext::filterEvent(const QEvent* event)
 				return true;
 			}
 		} else {
-			char *rstr = NULL;			
-			 result = gcin_im_client_forward_key_release(gcin_ch,   keysym, state, &rstr);
-			if (rstr)
-				free(rstr);
-				
-			if (result)
+			char *rstr = NULL;
+			result = gcin_im_client_forward_key_release(gcin_ch, keysym, state, &rstr);
+			if (rstr) {
+				send_str(rstr);
+			}
+			if (result) {
+				update_preedit();
 				return true;
+			}
 		}
 #endif
 

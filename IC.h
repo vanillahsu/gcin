@@ -59,6 +59,7 @@ typedef struct {
     gboolean    b_gcin_protocol; // TRUE : gcin    FALSE: XIM
     gboolean    b_raise_window;
     gboolean    use_preedit;
+    gboolean    no_popup;
     gboolean    tsin_pho_mode;
     short       fixed_x, fixed_y;
     short       in_method;
