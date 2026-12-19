@@ -535,7 +535,9 @@ gboolean  cb_scroll_bar(GtkRange *range, GtkScrollType scroll,
 
 void load_en_db();
 // will be dropped in gtk3.0 ?
+#if !GTK_CHECK_VERSION(3,2,0)
 GtkWidget *gtk_vscrollbar_new (GtkAdjustment *adjustment);
+#endif
 
 int main(int argc, char **argv)
 {

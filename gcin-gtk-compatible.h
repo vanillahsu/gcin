@@ -114,9 +114,19 @@ static inline GtkWidget *gcin_vbox_new(gboolean homogeneous, gint spacing)
 }
 #define gtk_hbox_new gcin_hbox_new
 #define gtk_vbox_new gcin_vbox_new
+#define gtk_vscrollbar_new(adj) gtk_scrollbar_new(GTK_ORIENTATION_VERTICAL, (adj))
 #else
 GtkWidget *         gtk_hbox_new                        (gboolean homogeneous,
                                                          gint spacing);
 GtkWidget *         gtk_vbox_new                        (gboolean homogeneous,
                                                          gint spacing);
+#endif
+
+#if GTK_CHECK_VERSION(3,14,0)
+#define gtk_tree_view_set_rules_hint(x,y) ((void)0)
+#endif
+
+#if GTK_CHECK_VERSION(3,22,0)
+#define gdk_error_trap_push() gdk_x11_display_error_trap_push(gdk_display_get_default())
+#define gdk_error_trap_pop_ignored() gdk_x11_display_error_trap_pop_ignored(gdk_display_get_default())
 #endif
