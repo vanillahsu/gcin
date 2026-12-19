@@ -149,3 +149,48 @@ static inline GtkWidget *gcin_button_new_from_stock(const gchar *stock_id)
 #define gdk_error_trap_push() gdk_x11_display_error_trap_push(gdk_display_get_default())
 #define gdk_error_trap_pop_ignored() gdk_x11_display_error_trap_pop_ignored(gdk_display_get_default())
 #endif
+
+#if GTK_CHECK_VERSION(3,0,0)
+static inline void gcin_widget_set_css_prop(GtkWidget *w, const char *key, const char *prop, const GdkRGBA *color)
+{
+  GtkStyleContext *ctx = gtk_widget_get_style_context(w);
+  GtkCssProvider *old = (GtkCssProvider *)g_object_get_data(G_OBJECT(w), key);
+  if (old) {
+    gtk_style_context_remove_provider(ctx, GTK_STYLE_PROVIDER(old));
+    g_object_set_data(G_OBJECT(w), key, NULL);
+  }
+  if (!color)
+    return;
+  gchar *str = gdk_rgba_to_string(color);
+  gchar *css = g_strdup_printf("* { %s: %s; }", prop, str);
+  GtkCssProvider *prov = gtk_css_provider_new();
+  gtk_css_provider_load_from_data(prov, css, -1, NULL);
+  gtk_style_context_add_provider(ctx, GTK_STYLE_PROVIDER(prov), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  g_object_set_data_full(G_OBJECT(w), key, prov, g_object_unref);
+  g_free(css);
+  g_free(str);
+}
+
+static inline void gcin_widget_set_css_gdk_color(GtkWidget *w, const char *key, const char *prop, const GdkColor *color)
+{
+  if (!color) {
+    gcin_widget_set_css_prop(w, key, prop, NULL);
+    return;
+  }
+  GdkRGBA rgba;
+  rgba.red = color->red / 65535.0;
+  rgba.green = color->green / 65535.0;
+  rgba.blue = color->blue / 65535.0;
+  rgba.alpha = 1.0;
+  gcin_widget_set_css_prop(w, key, prop, &rgba);
+}
+
+#define gtk_widget_override_color(w, state, color) \
+  ((void)(state), gcin_widget_set_css_prop((w), "gcin-css-fg", "color", (color)))
+#define gtk_widget_override_background_color(w, state, color) \
+  ((void)(state), gcin_widget_set_css_prop((w), "gcin-css-bg", "background-color", (color)))
+#define gtk_widget_modify_fg(w, state, color) \
+  ((void)(state), gcin_widget_set_css_gdk_color((w), "gcin-css-fg", "color", (color)))
+#define gtk_widget_modify_bg(w, state, color) \
+  ((void)(state), gcin_widget_set_css_gdk_color((w), "gcin-css-bg", "background-color", (color)))
+#endif
