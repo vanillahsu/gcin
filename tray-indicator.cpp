@@ -147,6 +147,7 @@ static void create_indicator_menu(char *icon, char *icon_state)
   if (!handle) {
     if (
 #if USE_AY_INDICATOR  
+    !(handle = dlopen("libayatana-appindicator3.so.1", RTLD_LAZY)) &&
     !(handle = dlopen("libayatana-appindicator3.so", RTLD_LAZY)) &&
 #endif    
     !(handle = dlopen("libappindicator.so", RTLD_LAZY)) && !(handle = dlopen("libappindicator.so.1", RTLD_LAZY)) && !(handle = dlopen("libappindicator3.so.1", RTLD_LAZY))) {

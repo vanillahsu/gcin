@@ -15,7 +15,7 @@ Vcs-Browser: https://github.com/vanillahsu/gcin
 Package: gcin
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}, gcin-data, gcin-tables, gcin-im-client (>= ${source:Version}), gcin-gtk2-immodule, gcin-gtk3-immodule, gcin-qt5-immodule, vorbis-tools
-Recommends: im-switch
+Recommends: im-switch, libayatana-appindicator3-1
 Suggests: gcin-anthy, gcin-chewing, gcin-gtk4-immodule, gcin-qt6-immodule, gcin-wayland
 Description: GTK+ based input method for Chinese users
  gcin is a GTK+ based input method which focused mainly on Traditional
