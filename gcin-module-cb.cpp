@@ -19,8 +19,11 @@ GCIN_module_callback_functions *init_GCIN_module_callback_functions(char *sofile
 
   dbg("dlopen %s\n", sofile);
   if (!(handle = dlopen(sofile, RTLD_LAZY))) {
-    if ((error = dlerror()) != NULL)
-      box_warn(error);
+    if ((error = dlerror()) != NULL) {
+      gchar *utf8 = g_locale_to_utf8(error, -1, NULL, NULL, NULL);
+      box_warn("%s", utf8 ? utf8 : error);
+      g_free(utf8);
+    }
     return NULL;
   }
 

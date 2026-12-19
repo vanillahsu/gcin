@@ -151,8 +151,11 @@ static void create_indicator_menu(char *icon, char *icon_state)
     !(handle = dlopen("libayatana-appindicator3.so", RTLD_LAZY)) &&
 #endif    
     !(handle = dlopen("libappindicator.so", RTLD_LAZY)) && !(handle = dlopen("libappindicator.so.1", RTLD_LAZY)) && !(handle = dlopen("libappindicator3.so.1", RTLD_LAZY))) {
-      if ((ld_error = dlerror()) != NULL)
-        box_warn(ld_error);
+      if ((ld_error = dlerror()) != NULL) {
+        gchar *utf8 = g_locale_to_utf8(ld_error, -1, NULL, NULL, NULL);
+        box_warn("%s", utf8 ? utf8 : ld_error);
+        g_free(utf8);
+      }
       return;
     }
   }
