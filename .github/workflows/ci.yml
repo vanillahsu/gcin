@@ -27,3 +27,7 @@ jobs:
         run: |
           docker build -q -t gcin-test -f tests/Dockerfile tests
           docker run --rm -v "$PWD:/src:ro" gcin-test /src/tests/check-build-options.sh
+      - name: Build and install gcin-wayland
+        run: |
+          docker run --rm -v "$PWD:/src:ro" gcin-test sh -c \
+            'cmake -S /src -B /tmp/wl-build -DCMAKE_INSTALL_PREFIX=/tmp/wl-prefix -DGCIN_USE_WAYLAND=ON && cmake --build /tmp/wl-build --target gcin-wayland -j && cmake --install /tmp/wl-build --component wayland'
