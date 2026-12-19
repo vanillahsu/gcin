@@ -36,6 +36,8 @@ override_dh_auto_configure:
 override_dh_install:
 	dh_install
 	rm -f debian/gcin/usr/bin/gcin-wayland
+	rm -f debian/gcin-data/usr/share/icons/gcin/guanyinma.png
+	rm -f debian/gcin-data/usr/share/icons/gcin/mcbopomofo.png
 
 override_dh_installchangelogs:
 	dh_installchangelogs Changelog.html
