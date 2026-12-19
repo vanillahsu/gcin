@@ -76,8 +76,9 @@ static gboolean cb_rearm_listener(gpointer data)
 {
   Connection_type type=(Connection_type) GPOINTER_TO_INT(data);
 
-  g_io_add_watch(g_io_channel_unix_new(type==Connection_type_unix ? im_sockfd:im_tcp_sockfd),
-                 G_IO_IN, cb_new_gcin_client, data);
+  GIOChannel *ch = g_io_channel_unix_new(type==Connection_type_unix ? im_sockfd:im_tcp_sockfd);
+  g_io_add_watch(ch, G_IO_IN, cb_new_gcin_client, data);
+  g_io_channel_unref(ch);
   return FALSE;
 }
 
@@ -247,8 +248,10 @@ void init_gcin_im_serv(Window win)
 
   dbg("im_sockfd:%d\n", im_sockfd);
 
-  g_io_add_watch(g_io_channel_unix_new(im_sockfd), G_IO_IN, cb_new_gcin_client,
+  GIOChannel *unix_ch = g_io_channel_unix_new(im_sockfd);
+  g_io_add_watch(unix_ch, G_IO_IN, cb_new_gcin_client,
                 GINT_TO_POINTER(Connection_type_unix));
+  g_io_channel_unref(unix_ch);
 
   Display *dpy = GDK_DISPLAY();
 
@@ -315,6 +318,8 @@ void init_gcin_im_serv(Window win)
 
   gen_passwd_idx();
 
-  g_io_add_watch(g_io_channel_unix_new(im_tcp_sockfd), G_IO_IN, cb_new_gcin_client,
+  GIOChannel *tcp_ch = g_io_channel_unix_new(im_tcp_sockfd);
+  g_io_add_watch(tcp_ch, G_IO_IN, cb_new_gcin_client,
                 GINT_TO_POINTER(Connection_type_tcp));
+  g_io_channel_unref(tcp_ch);
 }

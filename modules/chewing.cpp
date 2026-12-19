@@ -509,7 +509,9 @@ module_change_font_size (void)
             gtk_widget_modify_fg (pLabel, GTK_STATE_NORMAL, &colorFG);
 #else
             GdkRGBA rgbfg;
-            gdk_rgba_parse(&rgbfg, gdk_color_to_string(&colorFG));
+            gchar *color_str = gdk_color_to_string(&colorFG);
+            gdk_rgba_parse(&rgbfg, color_str);
+            g_free(color_str);
             gtk_widget_override_color(pLabel, GTK_STATE_FLAG_NORMAL, &rgbfg);
 #endif
         }

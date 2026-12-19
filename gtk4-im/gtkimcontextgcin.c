@@ -255,7 +255,7 @@ static void set_cursor_location(GtkIMContext *context, GdkRectangle *area)
       scale = gdk_surface_get_scale_factor(surface);
   }
 
-  gcin_im_client_set_cursor_location(self->gcin_ch, (int)x * scale, (int)y * scale);
+  gcin_im_client_set_cursor_location(self->gcin_ch, (int)(x * scale), (int)(y * scale));
 }
 
 static void set_use_preedit(GtkIMContext *context, gboolean use_preedit)
