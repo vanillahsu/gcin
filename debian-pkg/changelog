@@ -1,3 +1,15 @@
+gcin (2.9.4+patchkit-1) unstable; urgency=low
+
+  * gcin-patchkit fork of gcin 2.9.4 built with CMake.
+  * Add GTK 4 and Qt 6 input method modules and fix Wayland client bugs.
+  * Add native Wayland input-method-v2 bridge package (gcin-wayland) with
+    key repeat, HiDPI scaling, memfd shm buffers, config font/colors, and
+    man page.
+  * Load libayatana-appindicator3.so.1 at runtime and recommend it.
+  * Remove ts-contribute and shared phrase download.
+
+ -- Vanilla Hsu <vanillahsu@gmail.com>  Sat, 19 Dec 2026 15:05:00 +0800
+
 gcin (2.9.4+eliu-0) unstable; urgency=low
 
   * for Ubuntu 12.04 (gtk3)
