@@ -381,6 +381,11 @@ static void im_done(void *data, struct zwp_input_method_v2 *im)
   if (is_sensitive_field(st)) {
     repeat_stop(st);
     gcin_wayland_popup_hide(&st->popup);
+    if (st->has_preedit && st->im) {
+      zwp_input_method_v2_set_preedit_string(st->im, "", 0, 0);
+      zwp_input_method_v2_commit(st->im, st->serial);
+      st->has_preedit = false;
+    }
   }
 
   if (st->pending_activate && !st->active) {
@@ -553,13 +558,18 @@ int main(void)
     while (wl_display_prepare_read(st.display) != 0)
       wl_display_dispatch_pending(st.display);
 
-    if (wl_display_flush(st.display) < 0 && errno != EAGAIN) {
-      wl_display_cancel_read(st.display);
-      break;
+    short wl_events = POLLIN;
+    if (wl_display_flush(st.display) < 0) {
+      if (errno == EAGAIN) {
+        wl_events |= POLLOUT;
+      } else {
+        wl_display_cancel_read(st.display);
+        break;
+      }
     }
 
     struct pollfd pfds[2] = {
-      { .fd = wl_fd, .events = POLLIN },
+      { .fd = wl_fd, .events = wl_events },
       { .fd = st.repeat_fd, .events = POLLIN },
     };
     nfds_t nfds = st.repeat_fd >= 0 ? 2 : 1;

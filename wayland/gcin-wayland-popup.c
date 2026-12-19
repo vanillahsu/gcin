@@ -11,6 +11,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -163,12 +164,14 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
 
   int *item_w = calloc((size_t)n, sizeof(int));
   int *item_h = calloc((size_t)n, sizeof(int));
+  if (!item_w || !item_h)
+    goto out_layout;
   int total_w = POPUP_PAD_X * 2;
   int max_h = 0;
   for (int i = 0; i < n; i++) {
-    char buf[300];
-    snprintf(buf, sizeof(buf), "%c %s", keys[i], items[i] ? items[i] : "");
+    char *buf = g_strdup_printf("%c %s", keys[i], items[i] ? items[i] : "");
     pango_layout_set_text(layout, buf, -1);
+    g_free(buf);
     pango_layout_get_pixel_size(layout, &item_w[i], &item_h[i]);
     total_w += item_w[i] + (i > 0 ? POPUP_GAP_X : 0);
     if (item_h[i] > max_h)
@@ -191,6 +194,9 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
 
   int total_h = max_h + POPUP_PAD_Y * 2;
   int stride = cairo_format_stride_for_width(CAIRO_FORMAT_ARGB32, total_w);
+  if (total_w <= 0 || total_h <= 0 || stride <= 0 ||
+      (size_t)total_h > (size_t)INT32_MAX / (size_t)stride)
+    goto out_layout;
   size_t shm_size = (size_t)stride * (size_t)total_h;
 
   int fd = create_shm_file(shm_size);
@@ -219,9 +225,9 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   /* Draw each candidate */
   int x = POPUP_PAD_X;
   for (int i = 0; i < n; i++) {
-    char buf[300];
-    snprintf(buf, sizeof(buf), "%c %s", keys[i], items[i] ? items[i] : "");
+    char *buf = g_strdup_printf("%c %s", keys[i], items[i] ? items[i] : "");
     pango_layout_set_text(layout, buf, -1);
+    g_free(buf);
 
     if (i == highlight) {
       cairo_set_source_rgb(cr, 0.15, 0.15, 0.15);
