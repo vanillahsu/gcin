@@ -124,6 +124,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/gcin-tools.desktop
 %{_datadir}/icons/gcin/
 %{_datadir}/icons/hicolor/64x64/apps/gcin.png
 %{_mandir}/man1/*
+%exclude %{_mandir}/man1/gcin-wayland.1*
 %dir %{_libdir}/gcin
 %{_libdir}/gcin/gcin*.so
 %{_libdir}/gcin/intcode-module.so
@@ -155,6 +156,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/gcin-tools.desktop
 
 %files wayland
 %{_bindir}/gcin-wayland
+%{_mandir}/man1/gcin-wayland.1*
 
 %changelog
 * Thu Nov 12 2026 Vanilla Hsu <vanillahsu@gmail.com> - 2.9.4-1

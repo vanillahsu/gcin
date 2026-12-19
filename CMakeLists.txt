@@ -635,6 +635,8 @@ if(GCIN_USE_WAYLAND)
   target_link_libraries(gcin-wayland PRIVATE gcin-im-client PkgConfig::WAYLAND_DEPS PkgConfig::X11)
   gcin_uses_private_libs(gcin-wayland)
   install(TARGETS gcin-wayland RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT wayland)
+  install(FILES man/gcin-wayland.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
+    PERMISSIONS OWNER_READ GROUP_READ WORLD_READ COMPONENT wayland)
   set(GCIN_HAVE_WAYLAND ON)
 endif()
 
@@ -671,6 +673,7 @@ install(FILES README.md Changelog.html DESTINATION ${GCIN_DOC_DIR})
 install(FILES menu/gcin-tools.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 
 file(GLOB GCIN_MANPAGES man/*.1)
+list(REMOVE_ITEM GCIN_MANPAGES "${CMAKE_SOURCE_DIR}/man/gcin-wayland.1")
 install(FILES ${GCIN_MANPAGES} DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
   PERMISSIONS OWNER_READ GROUP_READ WORLD_READ)
 

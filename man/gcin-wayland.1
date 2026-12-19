@@ -1,0 +1,60 @@
+.TH GCIN-WAYLAND 1 "19 DEC 2026" "GCIN 2.9.4" "gcin input method platform"
+.SH NAME
+gcin-wayland \- native Wayland input-method-v2 bridge for gcin
+.SH SYNOPSIS
+.B gcin-wayland
+.SH DESCRIPTION
+.B gcin-wayland
+bridges native Wayland clients speaking
+.B text-input-unstable-v3
+to a running
+.BR gcin (1)
+daemon over the gcin IM client protocol.
+It implements
+.B zwp_input_method_v2
+to receive key events, forwards unhandled keys back to the compositor via
+.BR zwp_virtual_keyboard_v1 ,
+handles key repeat via
+.BR timerfd ,
+and renders the candidate popup window using Wayland shared memory buffers and PangoCairo.
+.PP
+This bridge requires a Wayland compositor that supports both
+.B zwp_input_method_v2
+and
+.B zwp_virtual_keyboard_v1
+(such as Sway, Hyprland, labwc, cage, and other wlroots-based compositors).
+Weston (which uses input-method-v1) and GNOME Mutter are not supported by this protocol;
+applications there should continue to use
+.B GTK_IM_MODULE=gcin
+or
+.BR QT_IM_MODULE=gcin .
+.PP
+Password and sensitive input fields are bypassed automatically so that
+typed secrets are never intercepted or shown as preedit text.
+.SH USAGE
+Start
+.BR gcin (1)
+first (running under XWayland), then launch
+.B gcin-wayland
+in the background:
+.PP
+.nf
+gcin &
+gcin-wayland &
+.fi
+.SH ENVIRONMENT
+.TP
+.B WAYLAND_DISPLAY
+Wayland compositor socket to connect to.
+.TP
+.B GCIN_IM_CLIENT_NO_AUTO_EXEC
+When set, prevents
+.B gcin-wayland
+from attempting to auto-start
+.BR gcin (1)
+if the daemon is not running.
+.SH SEE ALSO
+.BR gcin (1),
+.BR gcin-tools (1).
+.SH AUTHOR
+gcin-wayland is part of gcin-patchkit.
