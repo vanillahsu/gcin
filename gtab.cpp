@@ -182,7 +182,7 @@ void lookup_gtabn(char *ch, char *out)
   int keysN = ch_to_gtab_keys(tinmd, ch, keys);
 
   int i;
-  for(i=0; i < keysN; i++) {
+  for(i=0; i < keysN && tbufN < 128; i++) {
     int tlen, klen;
     char t[CH_SZ * 10 + 1];
 
@@ -204,9 +204,9 @@ void lookup_gtabn(char *ch, char *out)
   for(i=0; i < tbufN; i++) {
 #define MAX_DISP_MATCH 40
     if (strlen(out) < MAX_DISP_MATCH) {
-      strcat(out, tbuf[i]);
+      g_strlcat(out, tbuf[i], 512);
       if (i < tbufN-1)
-        strcat(out, " |");
+        g_strlcat(out, " |", 512);
     }
 
     free(tbuf[i]);

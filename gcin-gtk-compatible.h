@@ -201,6 +201,23 @@ static inline void gcin_cairo_set_source_gdk_color(cairo_t *cr, const GdkColor *
   gdk_cairo_set_source_rgba(cr, &rgba);
 }
 
+static inline gboolean gcin_gdk_color_parse(const gchar *spec, GdkColor *color)
+{
+  GdkRGBA rgba;
+  if (!gdk_rgba_parse(&rgba, spec))
+    return FALSE;
+  color->pixel = 0;
+  color->red = (guint16)(rgba.red * 65535.0 + 0.5);
+  color->green = (guint16)(rgba.green * 65535.0 + 0.5);
+  color->blue = (guint16)(rgba.blue * 65535.0 + 0.5);
+  return TRUE;
+}
+
+static inline gchar *gcin_gdk_color_to_string(const GdkColor *color)
+{
+  return g_strdup_printf("#%04x%04x%04x", color->red, color->green, color->blue);
+}
+
 #define gtk_widget_override_color(w, state, color) \
   ((void)(state), gcin_widget_set_css_prop((w), "gcin-css-fg", "color", (color)))
 #define gtk_widget_override_background_color(w, state, color) \
@@ -210,4 +227,6 @@ static inline void gcin_cairo_set_source_gdk_color(cairo_t *cr, const GdkColor *
 #define gtk_widget_modify_bg(w, state, color) \
   ((void)(state), gcin_widget_set_css_gdk_color((w), "gcin-css-bg", "background-color", (color)))
 #define gdk_cairo_set_source_color(cr, color) gcin_cairo_set_source_gdk_color((cr), (color))
+#define gdk_color_parse gcin_gdk_color_parse
+#define gdk_color_to_string gcin_gdk_color_to_string
 #endif
