@@ -75,7 +75,7 @@ void get_en_miss_cand(FILE *fp, char *s, int slen, char best[][MAX_PHRASE_LEN+1]
     }
 
     ln[0]=0;
-    if (fread(ln, phsz, clen, fp) < 0) {
+    if (fread(ln, phsz, clen, fp) != (size_t)clen) {
        break;
     }
      ln[clen]=0;
