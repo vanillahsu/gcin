@@ -59,8 +59,10 @@
 #define gtk_widget_set_halign(x,y);
 #endif
 
+#if !GTK_CHECK_VERSION(2,91,1) || GTK_CHECK_VERSION(3,14,0)
+#define gtk_window_set_has_resize_grip(x,y) ((void)0)
+#endif
 #if !GTK_CHECK_VERSION(2,91,1)
-#define gtk_window_set_has_resize_grip(x,y);
 #define gtk_widget_set_hexpand(x,y);
 #define gtk_widget_set_vexpand(x,y);
 #endif
@@ -97,7 +99,24 @@
 #endif
 #endif
 
+#if GTK_CHECK_VERSION(3,2,0)
+static inline GtkWidget *gcin_hbox_new(gboolean homogeneous, gint spacing)
+{
+  GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, spacing);
+  gtk_box_set_homogeneous(GTK_BOX(box), homogeneous);
+  return box;
+}
+static inline GtkWidget *gcin_vbox_new(gboolean homogeneous, gint spacing)
+{
+  GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, spacing);
+  gtk_box_set_homogeneous(GTK_BOX(box), homogeneous);
+  return box;
+}
+#define gtk_hbox_new gcin_hbox_new
+#define gtk_vbox_new gcin_vbox_new
+#else
 GtkWidget *         gtk_hbox_new                        (gboolean homogeneous,
                                                          gint spacing);
 GtkWidget *         gtk_vbox_new                        (gboolean homogeneous,
                                                          gint spacing);
+#endif
