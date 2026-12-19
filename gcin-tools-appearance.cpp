@@ -738,7 +738,7 @@ void create_appearance_conf_window()
 //  gtk_grid_set_column_homogeneous(GTK_GRID(hbox_cancel_ok), TRUE);
   gtk_box_pack_start (GTK_BOX (vbox_top), hbox_cancel_ok, FALSE, FALSE, 0);
 
-  GtkWidget *button_cancel = gtk_button_new_from_stock (GTK_STOCK_CANCEL);
+  GtkWidget *button_cancel = gcin_button_new_from_stock ("gtk-cancel");
   if (button_order)
     gtk_box_pack_end (GTK_BOX (hbox_cancel_ok), button_cancel, TRUE, TRUE, 0);
   else
@@ -748,7 +748,7 @@ void create_appearance_conf_window()
                             G_CALLBACK (close_appearance_conf_window),
                             G_OBJECT (gcin_appearance_conf_window));
 
-  GtkWidget *button_close = gtk_button_new_from_stock (GTK_STOCK_OK);
+  GtkWidget *button_close = gcin_button_new_from_stock ("gtk-ok");
 
   if (button_order)
     gtk_box_pack_end (GTK_BOX (hbox_cancel_ok), button_close, TRUE, TRUE, 0);
@@ -762,7 +762,7 @@ void create_appearance_conf_window()
   GTK_WIDGET_SET_FLAGS (button_close, GTK_CAN_DEFAULT);
   gtk_widget_grab_default (button_close);
 
-  GtkWidget *button_help = gtk_button_new_from_stock (GTK_STOCK_HELP);
+  GtkWidget *button_help = gcin_button_new_from_stock ("gtk-help");
   gtk_box_pack_end (GTK_BOX (hbox_cancel_ok), button_help, FALSE, FALSE, 0);
 
   g_signal_connect (G_OBJECT (button_help), "clicked",

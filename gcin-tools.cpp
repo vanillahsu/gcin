@@ -540,7 +540,7 @@ static void create_main_win()
 #if GTK_CHECK_VERSION(3,10,0)
 	gtk_button_new_with_label("問題");
 #else
-  gtk_button_new_from_stock (GTK_STOCK_HELP);
+  gcin_button_new_from_stock ("gtk-help");
 #endif
   gtk_box_pack_start (GTK_BOX (vbox), button_help, TRUE, TRUE, 0);
   g_signal_connect (G_OBJECT (button_help), "clicked",
@@ -551,7 +551,7 @@ static void create_main_win()
 #if GTK_CHECK_VERSION(3,10,0)
 	gtk_button_new_with_label("離開");
 #else
-  gtk_button_new_from_stock (GTK_STOCK_QUIT);
+  gcin_button_new_from_stock ("gtk-quit");
 #endif
   gtk_box_pack_start (GTK_BOX (vbox), button_quit, TRUE, TRUE, 0);
   g_signal_connect (G_OBJECT (button_quit), "clicked",

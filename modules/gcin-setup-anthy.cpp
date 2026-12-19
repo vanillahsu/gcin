@@ -101,8 +101,8 @@ void module_setup_window_create()
 
   GtkWidget *hbox_cancel_ok = gtk_hbox_new(FALSE, 10);
   gtk_box_pack_start(GTK_BOX(vbox), hbox_cancel_ok, FALSE, FALSE, 5);
-  GtkWidget *button_cancel = gtk_button_new_from_stock(GTK_STOCK_CANCEL);
-  GtkWidget *button_ok = gtk_button_new_from_stock(GTK_STOCK_OK);
+  GtkWidget *button_cancel = gcin_button_new_from_stock("gtk-cancel");
+  GtkWidget *button_ok = gcin_button_new_from_stock("gtk-ok");
   gboolean button_order;
   g_object_get(gtk_settings_get_default(), "gtk-alternative-button-order", &button_order, NULL);
   if (button_order) {

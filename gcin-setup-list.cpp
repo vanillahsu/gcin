@@ -939,7 +939,7 @@ void create_gtablist_window (void)
 #if GTK_CHECK_VERSION(3,10,0)
 	button = gtk_button_new_with_label("取消");
 #else
-  button = gtk_button_new_from_stock (GTK_STOCK_CANCEL);
+  button = gcin_button_new_from_stock ("gtk-cancel");
 #endif
   g_signal_connect (G_OBJECT (button), "clicked",
                     G_CALLBACK (cb_cancel), treeview);
@@ -950,7 +950,7 @@ void create_gtablist_window (void)
 #if GTK_CHECK_VERSION(3,10,0)
 	button2 = gtk_button_new_with_label("OK");
 #else
-  button2 = gtk_button_new_from_stock (GTK_STOCK_OK);
+  button2 = gcin_button_new_from_stock ("gtk-ok");
 #endif
   g_signal_connect (G_OBJECT (button2), "clicked",
                     G_CALLBACK (cb_ok), model);

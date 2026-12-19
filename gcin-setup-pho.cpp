@@ -674,7 +674,7 @@ void create_kbm_window()
 #if GTK_CHECK_VERSION(3,10,0)
    GtkWidget *button_cancel = gtk_button_new_with_label("取消");
 #else
-  GtkWidget *button_cancel = gtk_button_new_from_stock (GTK_STOCK_CANCEL);
+  GtkWidget *button_cancel = gcin_button_new_from_stock ("gtk-cancel");
 #endif
   if (button_order)
     gtk_box_pack_end (GTK_BOX (hbox_cancel_ok), button_cancel, TRUE, TRUE, 0);
@@ -683,7 +683,7 @@ void create_kbm_window()
 #if GTK_CHECK_VERSION(3,10,0)
    GtkWidget *button_ok = gtk_button_new_with_label("OK");
 #else
-  GtkWidget *button_ok = gtk_button_new_from_stock (GTK_STOCK_OK);
+  GtkWidget *button_ok = gcin_button_new_from_stock ("gtk-ok");
 #endif
 
   if (button_order)

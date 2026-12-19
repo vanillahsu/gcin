@@ -419,7 +419,7 @@ void create_gtab_conf_window()
   GtkWidget *hbox_cancel_ok = gtk_hbox_new (FALSE, 10);
   gtk_box_pack_start (GTK_BOX (vbox_top), hbox_cancel_ok, FALSE, FALSE, 0);
 
-  GtkWidget *button_cancel = gtk_button_new_from_stock (GTK_STOCK_CANCEL);
+  GtkWidget *button_cancel = gcin_button_new_from_stock ("gtk-cancel");
   if (button_order)
     gtk_box_pack_end (GTK_BOX (hbox_cancel_ok), button_cancel, TRUE, TRUE, 0);
   else
@@ -429,7 +429,7 @@ void create_gtab_conf_window()
                             G_CALLBACK (close_gtab_conf_window),
                             G_OBJECT (gcin_gtab_conf_window));
 
-  GtkWidget *button_ok = gtk_button_new_from_stock (GTK_STOCK_OK);
+  GtkWidget *button_ok = gcin_button_new_from_stock ("gtk-ok");
 
   if (button_order)
     gtk_box_pack_end (GTK_BOX (hbox_cancel_ok), button_ok, TRUE, TRUE, 0);
@@ -444,7 +444,7 @@ void create_gtab_conf_window()
   gtk_widget_grab_default (button_ok);
 
 
-  GtkWidget *button_help = gtk_button_new_from_stock (GTK_STOCK_HELP);
+  GtkWidget *button_help = gcin_button_new_from_stock ("gtk-help");
   gtk_box_pack_end (GTK_BOX (hbox_cancel_ok), button_help, FALSE, FALSE, 0);
 
   g_signal_connect (G_OBJECT (button_help), "clicked",

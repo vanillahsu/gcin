@@ -393,12 +393,12 @@ static void cb_button_find(GtkButton *button, gpointer user_data)
   gtk_box_pack_start (GTK_BOX (last_row), lab, FALSE, FALSE, 0);
   find_textentry = gtk_entry_new();
   gtk_box_pack_start (GTK_BOX (last_row), find_textentry, FALSE, FALSE, 5);
-  GtkWidget *button_ok = gtk_button_new_from_stock (GTK_STOCK_OK);
+  GtkWidget *button_ok = gcin_button_new_from_stock ("gtk-ok");
   g_signal_connect (G_OBJECT (button_ok), "clicked",
      G_CALLBACK (cb_button_find_ok), NULL);
   gtk_box_pack_start (GTK_BOX (last_row), button_ok, FALSE, FALSE, 5);
 
-  GtkWidget *button_close = gtk_button_new_from_stock (GTK_STOCK_CLOSE);
+  GtkWidget *button_close = gcin_button_new_from_stock ("gtk-close");
   g_signal_connect (G_OBJECT (button_close), "clicked",
      G_CALLBACK (cb_button_close), NULL);
   gtk_box_pack_start (GTK_BOX (last_row), button_close, FALSE, FALSE, 5);
@@ -650,31 +650,31 @@ int main(int argc, char **argv)
   hbox_buttons = gtk_hbox_new (FALSE, 0);
   gtk_box_pack_start (GTK_BOX (vbox_top), hbox_buttons, FALSE, FALSE, 0);
 
-  GtkWidget *button_delete = gtk_button_new_from_stock (GTK_STOCK_DELETE);
+  GtkWidget *button_delete = gcin_button_new_from_stock ("gtk-delete");
   gtk_box_pack_start (GTK_BOX (hbox_buttons), button_delete, FALSE, FALSE, 0);
   g_signal_connect (G_OBJECT (button_delete), "clicked",
      G_CALLBACK (cb_button_delete), NULL);
 
-  GtkWidget *button_find = gtk_button_new_from_stock (GTK_STOCK_FIND);
+  GtkWidget *button_find = gcin_button_new_from_stock ("gtk-find");
   gtk_box_pack_start (GTK_BOX (hbox_buttons), button_find, FALSE, FALSE, 0);
   g_signal_connect (G_OBJECT (button_find), "clicked",
      G_CALLBACK (cb_button_find), NULL);
 
 #if 0
-  GtkWidget *button_edit = gtk_button_new_from_stock (GTK_STOCK_EDIT);
+  GtkWidget *button_edit = gcin_button_new_from_stock ("gtk-edit");
   gtk_box_pack_start (GTK_BOX (hbox_buttons), button_edit, FALSE, FALSE, 0);
   g_signal_connect (G_OBJECT (button_edit), "clicked",
      G_CALLBACK (cb_button_edit), NULL);
 #endif
 
-  GtkWidget *button_save = gtk_button_new_from_stock (GTK_STOCK_SAVE);
+  GtkWidget *button_save = gcin_button_new_from_stock ("gtk-save");
 
   gtk_box_pack_start (GTK_BOX (hbox_buttons), button_save, FALSE, FALSE, 0);
   g_signal_connect (G_OBJECT (button_save), "clicked",
      G_CALLBACK (cb_button_save), NULL);
 
 
-  GtkWidget *button_quit = gtk_button_new_from_stock (GTK_STOCK_QUIT);
+  GtkWidget *button_quit = gcin_button_new_from_stock ("gtk-quit");
   gtk_box_pack_start (GTK_BOX (hbox_buttons), button_quit, FALSE, FALSE, 0);
   g_signal_connect (G_OBJECT (button_quit), "clicked",
      G_CALLBACK (do_exit), NULL);

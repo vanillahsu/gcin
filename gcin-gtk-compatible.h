@@ -122,6 +122,25 @@ GtkWidget *         gtk_vbox_new                        (gboolean homogeneous,
                                                          gint spacing);
 #endif
 
+#if GTK_CHECK_VERSION(3,10,0)
+static inline GtkWidget *gcin_button_new_from_stock(const gchar *stock_id)
+{
+  const gchar *label = stock_id;
+  if (!g_strcmp0(stock_id, "gtk-ok")) label = "_OK";
+  else if (!g_strcmp0(stock_id, "gtk-cancel")) label = "_Cancel";
+  else if (!g_strcmp0(stock_id, "gtk-close")) label = "_Close";
+  else if (!g_strcmp0(stock_id, "gtk-quit")) label = "_Quit";
+  else if (!g_strcmp0(stock_id, "gtk-help")) label = "_Help";
+  else if (!g_strcmp0(stock_id, "gtk-delete")) label = "_Delete";
+  else if (!g_strcmp0(stock_id, "gtk-find")) label = "_Find";
+  else if (!g_strcmp0(stock_id, "gtk-edit")) label = "_Edit";
+  else if (!g_strcmp0(stock_id, "gtk-save")) label = "_Save";
+  return gtk_button_new_with_mnemonic(label);
+}
+#else
+#define gcin_button_new_from_stock gtk_button_new_from_stock
+#endif
+
 #if GTK_CHECK_VERSION(3,14,0)
 #define gtk_tree_view_set_rules_hint(x,y) ((void)0)
 #endif

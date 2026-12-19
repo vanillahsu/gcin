@@ -150,14 +150,14 @@ void module_setup_window_create ()
     hbox_cancel_ok = gtk_hbox_new (FALSE, 10);
     gtk_box_pack_start (GTK_BOX (vbox_top), hbox_cancel_ok , FALSE, FALSE, 5);
 
-    button_cancel = gtk_button_new_from_stock (GTK_STOCK_CANCEL);
+    button_cancel = gcin_button_new_from_stock ("gtk-cancel");
     gboolean button_order;
     g_object_get(gtk_settings_get_default(), "gtk-alternative-button-order", &button_order, NULL);
     if (button_order)
       gtk_box_pack_end (GTK_BOX (hbox_cancel_ok), button_cancel, TRUE, TRUE, 0);
     else
       gtk_box_pack_start (GTK_BOX (hbox_cancel_ok), button_cancel, TRUE, TRUE, 0);
-    button_ok = gtk_button_new_from_stock (GTK_STOCK_OK);
+    button_ok = gcin_button_new_from_stock ("gtk-ok");
     // hbox_cancel_ok is a box in GTK 3 too, not a grid
     if (button_order)
       gtk_box_pack_end (GTK_BOX (hbox_cancel_ok), button_ok, TRUE, TRUE, 5);
