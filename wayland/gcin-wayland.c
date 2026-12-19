@@ -425,7 +425,9 @@ static void im_unavailable(void *data, struct zwp_input_method_v2 *im)
 {
   (void)data;
   (void)im;
-  fprintf(stderr, "gcin-wayland: another input method is already active\n");
+  fprintf(stderr,
+          "gcin-wayland: another input method is already active "
+          "(stop conflicting clients such as fcitx5, ibus, or squeekboard)\n");
   running = 0;
 }
 

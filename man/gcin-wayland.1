@@ -42,6 +42,20 @@ in the background:
 gcin &
 gcin-wayland &
 .fi
+.PP
+Only one
+.B zwp_input_method_v2
+client may be bound to a seat at a time.
+If
+.B gcin-wayland
+exits with
+.IR "another input method is already active" ,
+stop any conflicting input method or on-screen keyboard first (for example
+.BR fcitx5 ,
+.BR ibus ,
+or
+.B squeekboard
+which is enabled by default on Raspberry Pi OS Bookworm).
 .SH ENVIRONMENT
 .TP
 .B WAYLAND_DISPLAY
