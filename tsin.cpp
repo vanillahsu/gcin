@@ -1702,7 +1702,13 @@ int tsin_pho_sel(int c)
       if (tss.c_idx == tss.c_len)
           sel_idx = tss.c_len - len;
   }    
-    
+
+  if (sel_idx < 0 || sel_idx + len > tss.c_len) {
+    tss.current_page = tss.sel_pho = poo.ityp3_pho = 0;
+    hide_selections_win();
+    return 1;
+  }
+
   set_chpho_ch(&tss.chpho[sel_idx], sel_text, len, is_pho_phrase);
 
   set_fixed(sel_idx, len);
