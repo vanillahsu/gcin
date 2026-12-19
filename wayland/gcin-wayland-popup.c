@@ -5,6 +5,7 @@
  * zwp_input_popup_surface_v2 so the compositor places it near the cursor.
  */
 
+#define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 
 #include "gcin-wayland-popup.h"
@@ -34,11 +35,17 @@
 
 static int create_shm_file(size_t size)
 {
-  char tmpl[] = "/tmp/gcin-wl-XXXXXX";
-  int fd = mkstemp(tmpl);
-  if (fd < 0)
-    return -1;
-  unlink(tmpl);
+  int fd = -1;
+#ifdef __linux__
+  fd = memfd_create("gcin-wl-popup", MFD_CLOEXEC);
+#endif
+  if (fd < 0) {
+    char tmpl[] = "/tmp/gcin-wl-XXXXXX";
+    fd = mkstemp(tmpl);
+    if (fd < 0)
+      return -1;
+    unlink(tmpl);
+  }
   int r;
   do {
     r = ftruncate(fd, (off_t)size);
@@ -75,6 +82,74 @@ static const struct zwp_input_popup_surface_v2_listener popup_listener = {
   .text_input_rectangle = popup_text_input_rectangle,
 };
 
+static int read_conf_str(const char *name, char *buf, size_t len)
+{
+  const char *home = getenv("HOME");
+  if (!home || !home[0])
+    return 0;
+  char *path = g_build_filename(home, ".gcin", "config", name, NULL);
+  FILE *fp = fopen(path, "r");
+  g_free(path);
+  if (!fp)
+    return 0;
+  if (!fgets(buf, (int)len, fp)) {
+    fclose(fp);
+    return 0;
+  }
+  fclose(fp);
+  size_t n = strlen(buf);
+  while (n > 0 && (buf[n - 1] == '\n' || buf[n - 1] == '\r' || buf[n - 1] == ' ' || buf[n - 1] == '\t'))
+    buf[--n] = '\0';
+  return n > 0;
+}
+
+static int parse_hex_color(const char *s, double out[3])
+{
+  unsigned int r, g, b;
+  if (!s || s[0] != '#')
+    return 0;
+  size_t n = strlen(s + 1);
+  if (n == 6 && sscanf(s + 1, "%2x%2x%2x", &r, &g, &b) == 3) {
+    out[0] = r / 255.0;
+    out[1] = g / 255.0;
+    out[2] = b / 255.0;
+    return 1;
+  }
+  if (n == 3 && sscanf(s + 1, "%1x%1x%1x", &r, &g, &b) == 3) {
+    out[0] = (r * 17) / 255.0;
+    out[1] = (g * 17) / 255.0;
+    out[2] = (b * 17) / 255.0;
+    return 1;
+  }
+  return 0;
+}
+
+static void load_popup_style(GcinWaylandPopup *p)
+{
+  char buf[64];
+  p->font_size = 13;
+  p->use_custom_colors = 0;
+  p->bg[0] = 0.98; p->bg[1] = 0.98; p->bg[2] = 0.98;
+  p->fg[0] = 0.10; p->fg[1] = 0.10; p->fg[2] = 0.10;
+  p->sel_key[0] = 1.00; p->sel_key[1] = 0.92; p->sel_key[2] = 0.25;
+
+  if (read_conf_str("gcin-font-size-tsin-presel", buf, sizeof(buf)) ||
+      read_conf_str("gcin-font-size", buf, sizeof(buf))) {
+    int sz = atoi(buf);
+    if (sz >= 8 && sz <= 72)
+      p->font_size = sz;
+  }
+  if (read_conf_str("gcin-win-color-use", buf, sizeof(buf)) && atoi(buf) != 0) {
+    p->use_custom_colors = 1;
+    if (read_conf_str("gcin-win-color-bg", buf, sizeof(buf)))
+      parse_hex_color(buf, p->bg);
+    if (read_conf_str("gcin-win-color-fg", buf, sizeof(buf)))
+      parse_hex_color(buf, p->fg);
+  }
+  if (read_conf_str("gcin-sel-key-color", buf, sizeof(buf)))
+    parse_hex_color(buf, p->sel_key);
+}
+
 void gcin_wayland_popup_init(GcinWaylandPopup *p, struct wl_compositor *compositor,
                              struct wl_shm *shm, struct zwp_input_method_v2 *im)
 {
@@ -82,6 +157,15 @@ void gcin_wayland_popup_init(GcinWaylandPopup *p, struct wl_compositor *composit
   p->compositor = compositor;
   p->shm = shm;
   p->im = im;
+  p->scale = 1;
+  load_popup_style(p);
+}
+
+void gcin_wayland_popup_set_scale(GcinWaylandPopup *p, int scale)
+{
+  if (scale < 1)
+    scale = 1;
+  p->scale = scale;
 }
 
 void gcin_wayland_popup_hide(GcinWaylandPopup *p)
@@ -159,7 +243,9 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   cairo_surface_t *scratch = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
   cairo_t *scr = cairo_create(scratch);
   PangoLayout *layout = pango_cairo_create_layout(scr);
-  PangoFontDescription *desc = pango_font_description_from_string("Sans 13");
+  char font_str[32];
+  snprintf(font_str, sizeof(font_str), "Sans %d", p->font_size > 0 ? p->font_size : 13);
+  PangoFontDescription *desc = pango_font_description_from_string(font_str);
   pango_layout_set_font_description(layout, desc);
 
   int *item_w = calloc((size_t)n, sizeof(int));
@@ -193,11 +279,14 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   }
 
   int total_h = max_h + POPUP_PAD_Y * 2;
-  int stride = cairo_format_stride_for_width(CAIRO_FORMAT_ARGB32, total_w);
-  if (total_w <= 0 || total_h <= 0 || stride <= 0 ||
-      (size_t)total_h > (size_t)INT32_MAX / (size_t)stride)
+  int scale = p->scale > 0 ? p->scale : 1;
+  int buf_w = total_w * scale;
+  int buf_h = total_h * scale;
+  int stride = cairo_format_stride_for_width(CAIRO_FORMAT_ARGB32, buf_w);
+  if (total_w <= 0 || total_h <= 0 || buf_w <= 0 || buf_h <= 0 || stride <= 0 ||
+      (size_t)buf_h > (size_t)INT32_MAX / (size_t)stride)
     goto out_layout;
-  size_t shm_size = (size_t)stride * (size_t)total_h;
+  size_t shm_size = (size_t)stride * (size_t)buf_h;
 
   int fd = create_shm_file(shm_size);
   if (fd < 0) {
@@ -211,11 +300,12 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   }
 
   cairo_surface_t *surf = cairo_image_surface_create_for_data(
-      (unsigned char *)data, CAIRO_FORMAT_ARGB32, total_w, total_h, stride);
+      (unsigned char *)data, CAIRO_FORMAT_ARGB32, buf_w, buf_h, stride);
   cairo_t *cr = cairo_create(surf);
+  cairo_scale(cr, (double)scale, (double)scale);
 
   /* Background + border */
-  cairo_set_source_rgb(cr, 0.98, 0.98, 0.98);
+  cairo_set_source_rgb(cr, p->bg[0], p->bg[1], p->bg[2]);
   cairo_paint(cr);
   cairo_set_source_rgb(cr, 0.6, 0.6, 0.6);
   cairo_set_line_width(cr, 1.0);
@@ -233,9 +323,9 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
       cairo_set_source_rgb(cr, 0.15, 0.15, 0.15);
       cairo_rectangle(cr, x - 4, POPUP_PAD_Y - 2, item_w[i] + 8, max_h + 4);
       cairo_fill(cr);
-      cairo_set_source_rgb(cr, 1.0, 0.92, 0.25);
+      cairo_set_source_rgb(cr, p->sel_key[0], p->sel_key[1], p->sel_key[2]);
     } else {
-      cairo_set_source_rgb(cr, 0.1, 0.1, 0.1);
+      cairo_set_source_rgb(cr, p->fg[0], p->fg[1], p->fg[2]);
     }
 
     cairo_move_to(cr, x, POPUP_PAD_Y + (max_h - item_h[i]) / 2.0);
@@ -245,7 +335,7 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
 
   if (arrows) {
     pango_layout_set_text(layout, arrows, -1);
-    cairo_set_source_rgb(cr, 0.35, 0.35, 0.35);
+    cairo_set_source_rgb(cr, p->fg[0], p->fg[1], p->fg[2]);
     cairo_move_to(cr, x, POPUP_PAD_Y + (max_h - arrow_h) / 2.0);
     pango_cairo_show_layout(cr, layout);
   }
@@ -262,15 +352,17 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
 
   struct wl_shm_pool *pool = wl_shm_create_pool(p->shm, fd, (int32_t)shm_size);
   struct wl_buffer *buffer = wl_shm_pool_create_buffer(
-      pool, 0, total_w, total_h, stride, WL_SHM_FORMAT_ARGB8888);
+      pool, 0, buf_w, buf_h, stride, WL_SHM_FORMAT_ARGB8888);
   wl_buffer_add_listener(buffer, &buffer_listener, NULL);
   wl_shm_pool_destroy(pool);
 
   munmap(data, shm_size);
   close(fd);
 
+  if (wl_surface_get_version(p->surface) >= 3)
+    wl_surface_set_buffer_scale(p->surface, scale);
   wl_surface_attach(p->surface, buffer, 0, 0);
-  wl_surface_damage_buffer(p->surface, 0, 0, total_w, total_h);
+  wl_surface_damage_buffer(p->surface, 0, 0, buf_w, buf_h);
   wl_surface_commit(p->surface);
 
 out_layout:

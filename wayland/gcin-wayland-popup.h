@@ -12,10 +12,17 @@ typedef struct {
   struct zwp_input_method_v2 *im;
   struct wl_surface *surface;
   struct zwp_input_popup_surface_v2 *popup;
+  int scale;
+  int font_size;
+  int use_custom_colors;
+  double bg[3];
+  double fg[3];
+  double sel_key[3];
 } GcinWaylandPopup;
 
 void gcin_wayland_popup_init(GcinWaylandPopup *p, struct wl_compositor *compositor,
                              struct wl_shm *shm, struct zwp_input_method_v2 *im);
+void gcin_wayland_popup_set_scale(GcinWaylandPopup *p, int scale);
 void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
                                int count, int highlight, int flags);
 void gcin_wayland_popup_hide(GcinWaylandPopup *p);

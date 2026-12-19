@@ -40,6 +40,8 @@ typedef struct {
   struct wl_compositor *compositor;
   struct wl_shm *shm;
   struct wl_seat *seat;
+  struct wl_output *output;
+  int output_scale;
   struct zwp_input_method_manager_v2 *im_manager;
   struct zwp_input_method_v2 *im;
   struct zwp_input_method_keyboard_grab_v2 *grab;
@@ -441,6 +443,42 @@ static const struct zwp_input_method_v2_listener im_listener = {
   .unavailable = im_unavailable,
 };
 
+static void output_geometry(void *data, struct wl_output *output, int32_t x, int32_t y,
+                            int32_t physical_width, int32_t physical_height, int32_t subpixel,
+                            const char *make, const char *model, int32_t transform)
+{
+  (void)data; (void)output; (void)x; (void)y; (void)physical_width; (void)physical_height;
+  (void)subpixel; (void)make; (void)model; (void)transform;
+}
+
+static void output_mode(void *data, struct wl_output *output, uint32_t flags,
+                        int32_t width, int32_t height, int32_t refresh)
+{
+  (void)data; (void)output; (void)flags; (void)width; (void)height; (void)refresh;
+}
+
+static void output_done(void *data, struct wl_output *output)
+{
+  (void)data; (void)output;
+}
+
+static void output_scale(void *data, struct wl_output *output, int32_t factor)
+{
+  WaylandState *st = data;
+  (void)output;
+  if (factor >= 1) {
+    st->output_scale = factor;
+    gcin_wayland_popup_set_scale(&st->popup, factor);
+  }
+}
+
+static const struct wl_output_listener output_listener = {
+  .geometry = output_geometry,
+  .mode = output_mode,
+  .done = output_done,
+  .scale = output_scale,
+};
+
 static void registry_global(void *data, struct wl_registry *registry,
                             uint32_t name, const char *interface, uint32_t version)
 {
@@ -453,6 +491,10 @@ static void registry_global(void *data, struct wl_registry *registry,
     st->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
   } else if (!strcmp(interface, wl_seat_interface.name) && !st->seat) {
     st->seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
+  } else if (!strcmp(interface, wl_output_interface.name) && !st->output) {
+    uint32_t bind_ver = version < 2 ? version : 2;
+    st->output = wl_registry_bind(registry, name, &wl_output_interface, bind_ver);
+    wl_output_add_listener(st->output, &output_listener, st);
   } else if (!strcmp(interface, zwp_input_method_manager_v2_interface.name) && !st->im_manager) {
     uint32_t bind_ver = version < 1 ? version : 1;
     st->im_manager = wl_registry_bind(registry, name, &zwp_input_method_manager_v2_interface, bind_ver);
@@ -490,6 +532,8 @@ static void cleanup(WaylandState *st)
     zwp_input_method_v2_destroy(st->im);
   if (st->im_manager)
     zwp_input_method_manager_v2_destroy(st->im_manager);
+  if (st->output)
+    wl_output_destroy(st->output);
   if (st->seat)
     wl_seat_destroy(st->seat);
   if (st->shm)
@@ -553,6 +597,8 @@ int main(void)
   st.im = zwp_input_method_manager_v2_get_input_method(st.im_manager, st.seat);
   zwp_input_method_v2_add_listener(st.im, &im_listener, &st);
   gcin_wayland_popup_init(&st.popup, st.compositor, st.shm, st.im);
+  if (st.output_scale >= 1)
+    gcin_wayland_popup_set_scale(&st.popup, st.output_scale);
   wl_display_roundtrip(st.display);
 
   int wl_fd = wl_display_get_fd(st.display);
