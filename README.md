@@ -11,6 +11,7 @@ GTK 2/3/4、Qt 5/6 的 input method module 或 XIM 連到 gcin。
 相對於 gcin 2.9.4，gcin-patchkit 另外加上：
 
 - GTK 4 與 Qt 6 的 input method module，並修正 Wayland、HiDPI 與密碼欄位的問題。
+- 原生 Wayland `input-method-v2` 橋接程式 `gcin-wayland`（支援 wlroots compositor、長按連發、HiDPI 縮放、設定熱重載與垂直選字窗）。
 - 新酷音（libchewing）、小麥注音（McBopomofo）與好打注音（Guanyinma）模組；這些模組和日文 Anthy 都有自己的設定視窗。
 - 改用 CMake 建置，拿掉原本的 `./configure`，以及 Qt 3、Qt 4 與 Windows 的建置；程式碼裡的 Windows 分支也一併刪除。
 - 一套在 Xvfb 裡實際打字的測試，見 [tests/README.md](tests/README.md)。
@@ -52,7 +53,7 @@ $ cmake --build build -j
 打包時可以用 `DESTDIR=/tmp/stage cmake --install build` 裝到暫存目錄。每個可選的模組各是一個
 component，只想包其中一個時可以只裝它，例如 `cmake --install build --component gtk4-im`。
 component 有 `anthy`、`chewing`、`mcbopomofo`、`guanyinma`、`gtk2-im`、`gtk3-im`、`gtk4-im`、
-`qt5-im`、`qt6-im`，其餘的檔案都在 `Unspecified`。
+`qt5-im`、`qt6-im`、`wayland`，其餘的檔案都在 `Unspecified`。
 
 常用的選項（`-D選項=ON/OFF`）：
 
@@ -98,7 +99,10 @@ $ cmake -S . -B build -DGCIN_USE_WAYLAND=ON
 
 ### 1.4. 自己打包
 
-- **Debian：** 把 `debian-pkg` 複製成 `debian`，再執行 `dpkg-buildpackage -b -us -uc`。
+- **Debian：** 把 `debian-pkg` 複製成 `debian`，再執行 `dpkg-buildpackage -b -us -uc`；也可以直接用 Docker 腳本一鍵打包（`-e` 會一併建置 `gcin-mcbopomofo` 與 `gcin-guanyinma`）：
+  ```sh
+  $ ./scripts/build-deb.sh -b debian:12 -p linux/arm64 -e -o dist/bookworm-arm64
+  ```
 - **RPM：** 用 `git archive --prefix=gcin-2.9.4/ -o gcin-2.9.4.tar.gz HEAD` 做出原始碼壓縮檔，放到
   `~/rpmbuild/SOURCES`，再執行 `rpmbuild -bb gcin.spec`。
 
@@ -557,6 +561,7 @@ $ gdb $HOME/gcin-debug/bin/gcin
 
 ```sh
 $ tests/docker-run.sh
+$ tests/wayland-sway-test.sh   # 原生 Wayland (headless Sway) 端到端測試
 ```
 
 會在 Debian 13 容器裡建置 gcin，在 Xvfb 中實際打字測試。細節見 [tests/README.md](tests/README.md)。
