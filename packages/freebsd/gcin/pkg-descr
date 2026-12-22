@@ -1,0 +1,3 @@
+gcin (gcin-patchkit) is a GTK-based Chinese input method server for X Window,
+supporting Bopomofo, Tsin, Cangjie, Array, Dayi, and other table-based input
+methods as well as loadable modules and GTK/Qt/XIM/Wayland bridges.
