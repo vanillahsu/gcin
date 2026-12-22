@@ -17,7 +17,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#ifdef __linux__
 #include <sys/timerfd.h>
+#endif
 #include <unistd.h>
 
 #include <X11/Xlib.h>
@@ -225,14 +227,17 @@ static void kb_modifiers(void *data, struct zwp_input_method_keyboard_grab_v2 *g
 static void repeat_stop(WaylandState *st)
 {
   st->repeating = false;
+#ifdef __linux__
   if (st->repeat_fd >= 0) {
     struct itimerspec off = { { 0, 0 }, { 0, 0 } };
     timerfd_settime(st->repeat_fd, 0, &off, NULL);
   }
+#endif
 }
 
 static void repeat_start(WaylandState *st, uint32_t key, uint32_t time)
 {
+#ifdef __linux__
   if (st->repeat_fd < 0 || st->repeat_rate <= 0 || st->repeat_delay < 0 ||
       !st->xkb_keymap || !xkb_keymap_key_repeats(st->xkb_keymap, key + 8)) {
     repeat_stop(st);
@@ -248,6 +253,11 @@ static void repeat_start(WaylandState *st, uint32_t key, uint32_t time)
   st->repeat_time = time;
   st->repeating = true;
   timerfd_settime(st->repeat_fd, 0, &ts, NULL);
+#else
+  (void)key;
+  (void)time;
+  repeat_stop(st);
+#endif
 }
 
 static bool dispatch_key(WaylandState *st, uint32_t time, uint32_t key, uint32_t state)
@@ -556,7 +566,11 @@ int main(void)
 {
   WaylandState st;
   memset(&st, 0, sizeof(st));
+#ifdef __linux__
   st.repeat_fd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
+#else
+  st.repeat_fd = -1;
+#endif
 
   signal(SIGINT, on_signal);
   signal(SIGTERM, on_signal);
