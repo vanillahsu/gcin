@@ -31,3 +31,5 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src:ro" gcin-test sh -c \
             'cmake -S /src -B /tmp/wl-build -DCMAKE_INSTALL_PREFIX=/tmp/wl-prefix -DGCIN_USE_WAYLAND=ON && cmake --build /tmp/wl-build --target gcin-wayland -j && cmake --install /tmp/wl-build --component wayland'
+      - name: Run Sway end-to-end gcin-wayland test
+        run: tests/wayland-sway-test.sh

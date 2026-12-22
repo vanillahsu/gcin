@@ -122,6 +122,21 @@ gcin &
 - **Qt 5 / Qt 6**：module 是 `platforminputcontexts` 的 plugin，`QT_IM_MODULE=gcin` 就會使用。
 - **原生 Wayland（`gcin-wayland`）**：在支援 `zwp_input_method_v2` 與 `zwp_virtual_keyboard_v1` 的 compositor（如 Sway、Hyprland、labwc、cage 等 wlroots 系列）下，可於啟動 `gcin` 後再執行 `gcin-wayland &`，讓純 `text-input-v3` 程式也能輸入並使用原生候選字視窗；Weston（使用 v1）與 GNOME Mutter 目前不支援此協議，仍需透過 `GTK_IM_MODULE=gcin` / `QT_IM_MODULE=gcin`。
   - 若出現 `another input method is already active`，代表已有其他程式佔住 `zwp_input_method_v2`（常見為 `fcitx5`、`ibus` 或虛擬鍵盤如 Raspberry Pi OS Bookworm 預設自動啟動的 `squeekboard`）；請先停止該程式（例如 `pkill -x squeekboard`），或於系統設定停用螢幕虛擬鍵盤後再啟動 `gcin-wayland`。
+  - 候選窗會自動從 `~/.gcin/config/` 讀取字型大小、配色與垂直選字窗設定（`gtab-vertical-select`），並支援檔案變更時熱重載。
+- **Raspberry Pi OS Bookworm / `labwc`（含 reTerminal）設定範例**：
+  1. 在 **Preferences → Raspberry Pi Configuration → Display → On-screen keyboard** 關掉 `squeekboard`。
+  2. 在 `~/.config/labwc/environment` 寫入（原生 Wayland 程式走 `gcin-wayland`，XWayland 程式走 XIM）：
+     ```sh
+     GTK_IM_MODULE=wayland
+     QT_IM_MODULE=wayland
+     XMODIFIERS=@im=gcin
+     ```
+  3. 在 `~/.config/labwc/autostart` 寫入：
+     ```sh
+     gcin &
+     (sleep 1; gcin-wayland) &
+     ```
+  4. 若需要好打注音或小麥注音，請另外安裝 `gcin-guanyinma` / `gcin-mcbopomofo` 套件。
 - **其他程式**：透過 XIM 連到 gcin，XIM 的名稱來自 `XMODIFIERS`。
 
 應用程式透過 GTK/Qt module 連線時，若發現 gcin 沒有在執行，會自動啟動它。
