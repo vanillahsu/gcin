@@ -29,6 +29,7 @@ if [ -z "$OUTDIR" ]; then
   OUTDIR="$SRC/dist/$TAG"
 fi
 mkdir -p "$OUTDIR"
+OUTDIR=$(cd "$OUTDIR" && pwd)
 
 docker run --rm ${PLATFORM[@]+"${PLATFORM[@]}"} \
   -e EXTRAS="$EXTRAS" \
