@@ -17,8 +17,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
-#ifdef __linux__
+#if defined(__linux__)
 #include <sys/timerfd.h>
+#elif defined(__FreeBSD__)
+#include <sys/event.h>
 #endif
 #include <unistd.h>
 
@@ -227,32 +229,45 @@ static void kb_modifiers(void *data, struct zwp_input_method_keyboard_grab_v2 *g
 static void repeat_stop(WaylandState *st)
 {
   st->repeating = false;
-#ifdef __linux__
+#if defined(__linux__)
   if (st->repeat_fd >= 0) {
     struct itimerspec off = { { 0, 0 }, { 0, 0 } };
     timerfd_settime(st->repeat_fd, 0, &off, NULL);
+  }
+#elif defined(__FreeBSD__)
+  if (st->repeat_fd >= 0) {
+    struct kevent ev;
+    EV_SET(&ev, 1, EVFILT_TIMER, EV_DELETE, 0, 0, NULL);
+    kevent(st->repeat_fd, &ev, 1, NULL, 0, NULL);
   }
 #endif
 }
 
 static void repeat_start(WaylandState *st, uint32_t key, uint32_t time)
 {
-#ifdef __linux__
+#if defined(__linux__) || defined(__FreeBSD__)
   if (st->repeat_fd < 0 || st->repeat_rate <= 0 || st->repeat_delay < 0 ||
       !st->xkb_keymap || !xkb_keymap_key_repeats(st->xkb_keymap, key + 8)) {
     repeat_stop(st);
     return;
   }
 
+  st->repeat_key = key;
+  st->repeat_time = time;
+  st->repeating = true;
+#if defined(__linux__)
   long long interval_ns = 1000000000LL / st->repeat_rate;
   struct itimerspec ts = {
     .it_value = { st->repeat_delay / 1000, (st->repeat_delay % 1000) * 1000000L },
     .it_interval = { (time_t)(interval_ns / 1000000000LL), (long)(interval_ns % 1000000000LL) },
   };
-  st->repeat_key = key;
-  st->repeat_time = time;
-  st->repeating = true;
   timerfd_settime(st->repeat_fd, 0, &ts, NULL);
+#elif defined(__FreeBSD__)
+  struct kevent ev;
+  int64_t delay_ms = st->repeat_delay > 0 ? st->repeat_delay : 1;
+  EV_SET(&ev, 1, EVFILT_TIMER, EV_ADD | EV_ONESHOT, NOTE_MSECONDS, delay_ms, NULL);
+  kevent(st->repeat_fd, &ev, 1, NULL, 0, NULL);
+#endif
 #else
   (void)key;
   (void)time;
@@ -566,8 +581,10 @@ int main(void)
 {
   WaylandState st;
   memset(&st, 0, sizeof(st));
-#ifdef __linux__
+#if defined(__linux__)
   st.repeat_fd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
+#elif defined(__FreeBSD__)
+  st.repeat_fd = kqueue();
 #else
   st.repeat_fd = -1;
 #endif
@@ -655,6 +672,7 @@ int main(void)
     }
 
     if (nfds == 2 && (pfds[1].revents & POLLIN)) {
+#if defined(__linux__)
       uint64_t expirations = 0;
       if (read(st.repeat_fd, &expirations, sizeof(expirations)) == (ssize_t)sizeof(expirations) &&
           st.repeating && st.active && !is_sensitive_field(&st)) {
@@ -665,6 +683,22 @@ int main(void)
           }
         }
       }
+#elif defined(__FreeBSD__)
+      struct kevent ev;
+      struct timespec zero = { 0, 0 };
+      int nev = kevent(st.repeat_fd, NULL, 0, &ev, 1, &zero);
+      if (nev > 0 && st.repeating && st.active && !is_sensitive_field(&st)) {
+        if (!dispatch_key(&st, st.repeat_time, st.repeat_key, WL_KEYBOARD_KEY_STATE_PRESSED)) {
+          repeat_stop(&st);
+        } else {
+          int64_t interval_ms = st.repeat_rate > 0 ? 1000 / st.repeat_rate : 1;
+          if (interval_ms < 1)
+            interval_ms = 1;
+          EV_SET(&ev, 1, EVFILT_TIMER, EV_ADD | EV_ONESHOT, NOTE_MSECONDS, interval_ms, NULL);
+          kevent(st.repeat_fd, &ev, 1, NULL, 0, NULL);
+        }
+      }
+#endif
     }
   }
 

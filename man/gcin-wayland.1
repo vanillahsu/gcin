@@ -15,7 +15,10 @@ It implements
 to receive key events, forwards unhandled keys back to the compositor via
 .BR zwp_virtual_keyboard_v1 ,
 handles key repeat via
-.BR timerfd ,
+.BR timerfd
+(Linux) or
+.BR kqueue
+(FreeBSD),
 and renders the candidate popup window using Wayland shared memory buffers and PangoCairo.
 .PP
 This bridge requires a Wayland compositor that supports both
