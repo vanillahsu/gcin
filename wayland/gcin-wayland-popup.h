@@ -1,6 +1,7 @@
 #ifndef GCIN_WAYLAND_POPUP_H
 #define GCIN_WAYLAND_POPUP_H
 
+#include <time.h>
 #include <wayland-client.h>
 
 struct zwp_input_method_v2;
@@ -15,6 +16,8 @@ typedef struct {
   int scale;
   int font_size;
   int use_custom_colors;
+  int vertical;
+  time_t config_mtime;
   double bg[3];
   double fg[3];
   double sel_key[3];

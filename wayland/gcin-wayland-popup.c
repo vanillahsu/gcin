@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <cairo.h>
@@ -124,11 +125,37 @@ static int parse_hex_color(const char *s, double out[3])
   return 0;
 }
 
+static time_t latest_style_mtime(void)
+{
+  static const char *const keys[] = {
+    "gcin-font-size-tsin-presel",
+    "gcin-font-size",
+    "gcin-win-color-use",
+    "gcin-win-color-bg",
+    "gcin-win-color-fg",
+    "gcin-sel-key-color",
+    "gtab-vertical-select",
+  };
+  const char *home = getenv("HOME");
+  if (!home || !home[0])
+    return 0;
+  time_t latest = 0;
+  for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+    char *path = g_build_filename(home, ".gcin", "config", keys[i], NULL);
+    struct stat st;
+    if (stat(path, &st) == 0 && st.st_mtime > latest)
+      latest = st.st_mtime;
+    g_free(path);
+  }
+  return latest;
+}
+
 static void load_popup_style(GcinWaylandPopup *p)
 {
   char buf[64];
   p->font_size = 13;
   p->use_custom_colors = 0;
+  p->vertical = 0;
   p->bg[0] = 0.98; p->bg[1] = 0.98; p->bg[2] = 0.98;
   p->fg[0] = 0.10; p->fg[1] = 0.10; p->fg[2] = 0.10;
   p->sel_key[0] = 1.00; p->sel_key[1] = 0.92; p->sel_key[2] = 0.25;
@@ -148,6 +175,9 @@ static void load_popup_style(GcinWaylandPopup *p)
   }
   if (read_conf_str("gcin-sel-key-color", buf, sizeof(buf)))
     parse_hex_color(buf, p->sel_key);
+  if (read_conf_str("gtab-vertical-select", buf, sizeof(buf)))
+    p->vertical = atoi(buf) != 0;
+  p->config_mtime = latest_style_mtime();
 }
 
 void gcin_wayland_popup_init(GcinWaylandPopup *p, struct wl_compositor *compositor,
@@ -204,6 +234,10 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
     return;
   }
 
+  /* Hot-reload style if any ~/.gcin/config file changed. */
+  if (latest_style_mtime() != p->config_mtime)
+    load_popup_style(p);
+
   /* Split "<key>\t<text>\n" lines into display items. */
   char *copy = strdup(candidates);
   if (!copy)
@@ -252,16 +286,25 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   int *item_h = calloc((size_t)n, sizeof(int));
   if (!item_w || !item_h)
     goto out_layout;
-  int total_w = POPUP_PAD_X * 2;
+  int total_w = 0;
+  int total_h = 0;
+  int max_w = 0;
   int max_h = 0;
+  int gap_y = 4;
   for (int i = 0; i < n; i++) {
     char *buf = g_strdup_printf("%c %s", keys[i], items[i] ? items[i] : "");
     pango_layout_set_text(layout, buf, -1);
     g_free(buf);
     pango_layout_get_pixel_size(layout, &item_w[i], &item_h[i]);
-    total_w += item_w[i] + (i > 0 ? POPUP_GAP_X : 0);
-    if (item_h[i] > max_h)
-      max_h = item_h[i];
+    if (p->vertical) {
+      if (item_w[i] > max_w)
+        max_w = item_w[i];
+      total_h += item_h[i] + (i > 0 ? gap_y : 0);
+    } else {
+      total_w += item_w[i] + (i > 0 ? POPUP_GAP_X : 0);
+      if (item_h[i] > max_h)
+        max_h = item_h[i];
+    }
   }
 
   int arrow_w = 0, arrow_h = 0;
@@ -273,12 +316,24 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   if (arrows) {
     pango_layout_set_text(layout, arrows, -1);
     pango_layout_get_pixel_size(layout, &arrow_w, &arrow_h);
-    total_w += POPUP_GAP_X + arrow_w;
-    if (arrow_h > max_h)
-      max_h = arrow_h;
+    if (p->vertical) {
+      if (arrow_w > max_w)
+        max_w = arrow_w;
+      total_h += gap_y + arrow_h;
+    } else {
+      total_w += POPUP_GAP_X + arrow_w;
+      if (arrow_h > max_h)
+        max_h = arrow_h;
+    }
   }
 
-  int total_h = max_h + POPUP_PAD_Y * 2;
+  if (p->vertical) {
+    total_w = max_w + POPUP_PAD_X * 2;
+    total_h += POPUP_PAD_Y * 2;
+  } else {
+    total_w += POPUP_PAD_X * 2;
+    total_h = max_h + POPUP_PAD_Y * 2;
+  }
   int scale = p->scale > 0 ? p->scale : 1;
   int buf_w = total_w * scale;
   int buf_h = total_h * scale;
@@ -314,6 +369,7 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
 
   /* Draw each candidate */
   int x = POPUP_PAD_X;
+  int y = POPUP_PAD_Y;
   for (int i = 0; i < n; i++) {
     char *buf = g_strdup_printf("%c %s", keys[i], items[i] ? items[i] : "");
     pango_layout_set_text(layout, buf, -1);
@@ -321,22 +377,34 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
 
     if (i == highlight) {
       cairo_set_source_rgb(cr, 0.15, 0.15, 0.15);
-      cairo_rectangle(cr, x - 4, POPUP_PAD_Y - 2, item_w[i] + 8, max_h + 4);
+      if (p->vertical)
+        cairo_rectangle(cr, POPUP_PAD_X - 4, y - 1, max_w + 8, item_h[i] + 2);
+      else
+        cairo_rectangle(cr, x - 4, POPUP_PAD_Y - 2, item_w[i] + 8, max_h + 4);
       cairo_fill(cr);
       cairo_set_source_rgb(cr, p->sel_key[0], p->sel_key[1], p->sel_key[2]);
     } else {
       cairo_set_source_rgb(cr, p->fg[0], p->fg[1], p->fg[2]);
     }
 
-    cairo_move_to(cr, x, POPUP_PAD_Y + (max_h - item_h[i]) / 2.0);
-    pango_cairo_show_layout(cr, layout);
-    x += item_w[i] + POPUP_GAP_X;
+    if (p->vertical) {
+      cairo_move_to(cr, POPUP_PAD_X, y);
+      pango_cairo_show_layout(cr, layout);
+      y += item_h[i] + gap_y;
+    } else {
+      cairo_move_to(cr, x, POPUP_PAD_Y + (max_h - item_h[i]) / 2.0);
+      pango_cairo_show_layout(cr, layout);
+      x += item_w[i] + POPUP_GAP_X;
+    }
   }
 
   if (arrows) {
     pango_layout_set_text(layout, arrows, -1);
     cairo_set_source_rgb(cr, p->fg[0], p->fg[1], p->fg[2]);
-    cairo_move_to(cr, x, POPUP_PAD_Y + (max_h - arrow_h) / 2.0);
+    if (p->vertical)
+      cairo_move_to(cr, POPUP_PAD_X, y);
+    else
+      cairo_move_to(cr, x, POPUP_PAD_Y + (max_h - arrow_h) / 2.0);
     pango_cairo_show_layout(cr, layout);
   }
 
