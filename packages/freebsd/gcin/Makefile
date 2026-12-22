@@ -1,0 +1,62 @@
+PORTNAME=	gcin
+DISTVERSION=	2.9.4
+PORTREVISION?=	2
+CATEGORIES=	chinese textproc gnome
+
+MAINTAINER=	vanilla@FreeBSD.org
+COMMENT?=	Traditional Chinese input utility in X
+WWW=		https://github.com/vanillahsu/gcin
+
+LICENSE?=	LGPL21
+
+USE_GITHUB=	yes
+GH_ACCOUNT=	vanillahsu
+GH_TAGNAME=	v2.9.4-patchkit.2
+
+BUILD_GCIN_LIST?=	base
+
+USES?=		cmake gnome pkgconfig
+
+.if ${BUILD_GCIN_LIST:Mbase} == "base"
+LIB_DEPENDS=	libpng16.so:graphics/png
+USES+=		xorg
+USE_GNOME=	gtk30
+USE_XORG=	x11 xtst xext
+USE_LDCONFIG=	${PREFIX}/lib/gcin
+.endif
+
+CMAKE_ARGS+=	-DGCIN_USE_I18N:BOOL=OFF \
+		-DGCIN_USE_XIM:BOOL=OFF \
+		-DGCIN_USE_TRAY:BOOL=OFF \
+		-DGCIN_USE_GCB:BOOL=OFF \
+		-DGCIN_USE_ANTHY:BOOL=OFF \
+		-DGCIN_USE_CHEWING:BOOL=OFF \
+		-DGCIN_USE_MCBOPOMOFO:BOOL=OFF \
+		-DGCIN_USE_GUANYINMA:BOOL=OFF \
+		-DGCIN_USE_INDICATOR:BOOL=OFF \
+		-DGCIN_USE_GTK2_IM:BOOL=OFF \
+		-DGCIN_USE_GTK3_IM:BOOL=OFF \
+		-DGCIN_USE_GTK4_IM:BOOL=OFF \
+		-DGCIN_USE_QT5:BOOL=OFF \
+		-DGCIN_USE_QT6:BOOL=OFF \
+		-DGCIN_USE_WAYLAND:BOOL=OFF
+
+.if ${BUILD_GCIN_LIST:Mbase} == "base"
+CMAKE_ARGS+=	-DGCIN_USE_XIM:BOOL=ON \
+		-DGCIN_USE_TRAY:BOOL=ON \
+		-DGCIN_USE_GCB:BOOL=ON
+.elif ${BUILD_GCIN_LIST:Manthy} == "anthy"
+CMAKE_ARGS+=	-DGCIN_USE_ANTHY:BOOL=ON
+.elif ${BUILD_GCIN_LIST:Mchewing} == "chewing"
+CMAKE_ARGS+=	-DGCIN_USE_CHEWING:BOOL=ON
+.elif ${BUILD_GCIN_LIST:Mmcbopomofo} == "mcbopomofo"
+CMAKE_ARGS+=	-DGCIN_USE_MCBOPOMOFO:BOOL=ON \
+		-DGCIN_MCBOPOMOFO_SOURCE=${WRKSRC}/mcbopomofo-src
+.elif ${BUILD_GCIN_LIST:Mguanyinma} == "guanyinma"
+LICENSE=	MIT
+CMAKE_ARGS+=	-DGCIN_USE_GUANYINMA:BOOL=ON
+.elif ${BUILD_GCIN_LIST:Mwayland} == "wayland"
+CMAKE_ARGS+=	-DGCIN_USE_WAYLAND:BOOL=ON
+.endif
+
+.include <bsd.port.mk>
