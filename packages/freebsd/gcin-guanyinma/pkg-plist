@@ -4,4 +4,6 @@ share/icons/gcin/guanyinma.png
 %%DOCSDIR%%/guanyinma/LICENSE-Guanyinma.txt
 %%DOCSDIR%%/guanyinma/LICENSE.txt
 %%DOCSDIR%%/guanyinma/LICENSING.md
-%%DOCSDIR%%/guanyinma/LICENSES/
+%%DOCSDIR%%/guanyinma/LICENSES/Formosa-OpenVanilla-NOTICES.txt
+%%DOCSDIR%%/guanyinma/LICENSES/Unicode-LICENSE.txt
+%%DOCSDIR%%/guanyinma/LICENSES/android-ndk/libunwind-LICENSE.txt

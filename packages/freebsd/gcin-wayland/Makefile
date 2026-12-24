@@ -9,6 +9,7 @@ LIB_DEPENDS=	libgcin-im-client.so:chinese/gcin \
 BUILD_DEPENDS=	wayland-scanner:graphics/wayland
 RUN_DEPENDS=	gcin>0:chinese/gcin
 
+USES=		cmake gnome pkgconfig xorg
 USE_GNOME=	cairo pango
 USE_XORG=	x11
 

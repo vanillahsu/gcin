@@ -8,6 +8,7 @@ LIB_DEPENDS=	libfmt.so:devel/libfmt \
 		libjson-c.so:devel/json-c
 RUN_DEPENDS=	gcin>0:chinese/gcin
 
+USES=		cmake compiler:c++20-lang gnome pkgconfig
 USE_GNOME=	gtk30
 USE_GITHUB=	yes
 GH_TUPLE=	openvanilla:fcitx5-mcbopomofo:faa4972:mcb/mcbopomofo-src
