@@ -198,6 +198,14 @@ void gcin_wayland_popup_set_scale(GcinWaylandPopup *p, int scale)
   p->scale = scale;
 }
 
+void gcin_wayland_popup_set_surface_listener(GcinWaylandPopup *p,
+                                             const struct wl_surface_listener *listener,
+                                             void *data)
+{
+  p->surface_listener = listener;
+  p->surface_listener_data = data;
+}
+
 void gcin_wayland_popup_hide(GcinWaylandPopup *p)
 {
   if (p->popup) {
@@ -414,6 +422,8 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
 
   if (!p->surface) {
     p->surface = wl_compositor_create_surface(p->compositor);
+    if (p->surface_listener)
+      wl_surface_add_listener(p->surface, p->surface_listener, p->surface_listener_data);
     p->popup = zwp_input_method_v2_get_input_popup_surface(p->im, p->surface);
     zwp_input_popup_surface_v2_add_listener(p->popup, &popup_listener, p);
   }
