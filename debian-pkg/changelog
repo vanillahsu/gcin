@@ -1,3 +1,13 @@
+gcin (2.9.4+patchkit-5) unstable; urgency=low
+
+  * Fix release workflow create-release job to pass --repo explicitly.
+  * Add mouse wheel paging, clickable page arrows, and hover highlight to
+    gcin-wayland candidate popup.
+  * Add --help, --version, --debug flags, daemon reconnect, preedit range
+    support, and gcin-wayland.service template.
+
+ -- Vanilla Hsu <vanillahsu@gmail.com>  Fri, 25 Dec 2026 15:31:00 +0800
+
 gcin (2.9.4+patchkit-4) unstable; urgency=low
 
   * Add wl_pointer click-to-select candidate support in gcin-wayland.
