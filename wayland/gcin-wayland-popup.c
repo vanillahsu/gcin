@@ -152,6 +152,7 @@ static int parse_hex_color(const char *s, double out[3])
 static time_t latest_style_mtime(void)
 {
   static const char *const keys[] = {
+    "gcin-font-name",
     "gcin-font-size-tsin-presel",
     "gcin-font-size",
     "gcin-win-color-use",
@@ -177,6 +178,7 @@ static time_t latest_style_mtime(void)
 static void load_popup_style(GcinWaylandPopup *p)
 {
   char buf[64];
+  snprintf(p->font_name, sizeof(p->font_name), "%s", "Sans");
   p->font_size = 13;
   p->use_custom_colors = 0;
   p->vertical = 0;
@@ -184,6 +186,8 @@ static void load_popup_style(GcinWaylandPopup *p)
   p->fg[0] = 0.10; p->fg[1] = 0.10; p->fg[2] = 0.10;
   p->sel_key[0] = 1.00; p->sel_key[1] = 0.92; p->sel_key[2] = 0.25;
 
+  if (!read_conf_str("gcin-font-name", p->font_name, sizeof(p->font_name)))
+    snprintf(p->font_name, sizeof(p->font_name), "%s", "Sans");
   if (read_conf_str("gcin-font-size-tsin-presel", buf, sizeof(buf)) ||
       read_conf_str("gcin-font-size", buf, sizeof(buf))) {
     int sz = atoi(buf);
@@ -344,9 +348,10 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   cairo_surface_t *scratch = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
   cairo_t *scr = cairo_create(scratch);
   PangoLayout *layout = pango_cairo_create_layout(scr);
-  char font_str[32];
-  snprintf(font_str, sizeof(font_str), "Sans %d", p->font_size > 0 ? p->font_size : 13);
+  char *font_str = g_strdup_printf("%s %d", p->font_name[0] ? p->font_name : "Sans",
+                                   p->font_size > 0 ? p->font_size : 13);
   PangoFontDescription *desc = pango_font_description_from_string(font_str);
+  g_free(font_str);
   pango_layout_set_font_description(layout, desc);
 
   int *item_w = calloc((size_t)n, sizeof(int));

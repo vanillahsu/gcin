@@ -33,6 +33,7 @@ typedef struct {
   void *surface_listener_data;
   int scale;
   int scale_120;
+  char font_name[128];
   int font_size;
   int use_custom_colors;
   int vertical;
