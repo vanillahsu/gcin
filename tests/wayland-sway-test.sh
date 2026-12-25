@@ -79,12 +79,32 @@ sleep 0.5
 wtype -k Return
 sleep 0.5
 wtype -k Return
+sleep 0.5
+
+# Trigger popup hot-reload and vertical layout while gcin-wayland is running
+printf "1\n" > "$HOME/.gcin/config/gtab-vertical-select"
+printf "16\n" > "$HOME/.gcin/config/gcin-font-size-tsin-presel"
+printf "1\n" > "$HOME/.gcin/config/gcin-win-color-use"
+printf "#202020\n" > "$HOME/.gcin/config/gcin-win-color-bg"
+printf "#eeeeee\n" > "$HOME/.gcin/config/gcin-win-color-fg"
+sleep 1.1
+
+# Open candidate popup with vertical layout and select candidate 1
+wtype -d 50 "ej/ "
+sleep 0.3
+wtype -k Down
+sleep 0.3
+wtype -k 1
+sleep 0.3
+wtype -k Return
+sleep 0.3
+wtype -k Return
 sleep 1
 
 kill -0 "$GWPID" 2>/dev/null || { echo "ERROR: gcin-wayland exited unexpectedly" >&2; cat /tmp/gcin-wl.log >&2; exit 1; }
 kill -0 "$GPID" 2>/dev/null || { echo "ERROR: gcin exited unexpectedly" >&2; cat /tmp/gcin.log >&2; exit 1; }
 
-EXPECTED="616263e5b7a5e7a88b0d"
+PREFIX="616263e5b7a5e7a88b0d"
 ACTUAL=$(od -An -tx1 /tmp/out.txt | tr -d " \n")
 
 kill "$GWPID" "$GPID" "$FPID" "$SPID" 2>/dev/null || true
@@ -96,11 +116,20 @@ if [ -s /tmp/gcin-wl.log ]; then
   exit 1
 fi
 
-if [ "$ACTUAL" != "$EXPECTED" ]; then
-  echo "FAIL: expected hex $EXPECTED (abc工程\\r), got $ACTUAL" >&2
-  cat /tmp/out.txt >&2 || true
+case "$ACTUAL" in
+  "$PREFIX"*)
+    ;;
+  *)
+    echo "FAIL: expected output starting with hex $PREFIX (abc工程\\r), got $ACTUAL" >&2
+    cat /tmp/out.txt >&2 || true
+    exit 1
+    ;;
+esac
+
+if [ "${#ACTUAL}" -le "${#PREFIX}" ]; then
+  echo "FAIL: vertical candidate selection produced no extra output (got $ACTUAL)" >&2
   exit 1
 fi
 
-echo "OK: gcin-wayland end-to-end test passed (abc工程)"
+echo "OK: gcin-wayland end-to-end test passed (abc工程 + vertical hot-reload selection)"
 '
