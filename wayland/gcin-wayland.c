@@ -18,9 +18,13 @@
 #include <string.h>
 #include <sys/mman.h>
 #if defined(__linux__)
+#include <linux/input-event-codes.h>
 #include <sys/timerfd.h>
 #elif defined(__FreeBSD__)
 #include <sys/event.h>
+#endif
+#ifndef BTN_LEFT
+#define BTN_LEFT 0x110
 #endif
 #include <unistd.h>
 
@@ -52,6 +56,10 @@ typedef struct {
   struct wl_compositor *compositor;
   struct wl_shm *shm;
   struct wl_seat *seat;
+  struct wl_pointer *pointer;
+  bool pointer_on_popup;
+  double pointer_x;
+  double pointer_y;
   WaylandOutput outputs[MAX_WL_OUTPUTS];
   struct wl_output *active_output;
   int output_scale;
@@ -356,6 +364,156 @@ static const struct zwp_input_method_keyboard_grab_v2_listener kb_listener = {
   .repeat_info = kb_repeat_info,
 };
 
+static void forward_selection_key(WaylandState *st, char sel_key)
+{
+  unsigned char uc = (unsigned char)sel_key;
+  if (uc < 0x20 || uc > 0x7e)
+    return;
+  if (!st->active || !st->gcin || !st->im || is_sensitive_field(st))
+    return;
+
+  char *rstr = NULL;
+  bool handled = gcin_im_client_forward_key_press(st->gcin, (KeySym)uc, 0, &rstr) != 0;
+  if (rstr && rstr[0]) {
+    zwp_input_method_v2_commit_string(st->im, rstr);
+    handled = true;
+  }
+  free(rstr);
+
+  if (handled) {
+    sync_preedit(st);
+    zwp_input_method_v2_commit(st->im, st->serial);
+    sync_candidates(st);
+  }
+}
+
+static void pointer_enter(void *data, struct wl_pointer *pointer, uint32_t serial,
+                          struct wl_surface *surface, wl_fixed_t surface_x, wl_fixed_t surface_y)
+{
+  WaylandState *st = data;
+  (void)pointer;
+  (void)serial;
+  if (st->popup.surface && surface == st->popup.surface) {
+    st->pointer_on_popup = true;
+    st->pointer_x = wl_fixed_to_double(surface_x);
+    st->pointer_y = wl_fixed_to_double(surface_y);
+  } else {
+    st->pointer_on_popup = false;
+  }
+}
+
+static void pointer_leave(void *data, struct wl_pointer *pointer, uint32_t serial,
+                          struct wl_surface *surface)
+{
+  WaylandState *st = data;
+  (void)pointer;
+  (void)serial;
+  if (!surface || surface == st->popup.surface)
+    st->pointer_on_popup = false;
+}
+
+static void pointer_motion(void *data, struct wl_pointer *pointer, uint32_t time,
+                           wl_fixed_t surface_x, wl_fixed_t surface_y)
+{
+  WaylandState *st = data;
+  (void)pointer;
+  (void)time;
+  if (st->pointer_on_popup) {
+    st->pointer_x = wl_fixed_to_double(surface_x);
+    st->pointer_y = wl_fixed_to_double(surface_y);
+  }
+}
+
+static void pointer_button(void *data, struct wl_pointer *pointer, uint32_t serial,
+                           uint32_t time, uint32_t button, uint32_t state)
+{
+  WaylandState *st = data;
+  (void)pointer;
+  (void)serial;
+  (void)time;
+  if (button != BTN_LEFT || state != WL_POINTER_BUTTON_STATE_PRESSED)
+    return;
+  if (!st->pointer_on_popup || !st->popup.surface)
+    return;
+  char sel_key = gcin_wayland_popup_hit_test(&st->popup,
+                                             (int)st->pointer_x,
+                                             (int)st->pointer_y);
+  if (sel_key)
+    forward_selection_key(st, sel_key);
+}
+
+static void pointer_axis(void *data, struct wl_pointer *pointer, uint32_t time,
+                         uint32_t axis, wl_fixed_t value)
+{
+  (void)data; (void)pointer; (void)time; (void)axis; (void)value;
+}
+
+static void pointer_frame(void *data, struct wl_pointer *pointer)
+{
+  (void)data; (void)pointer;
+}
+
+static void pointer_axis_source(void *data, struct wl_pointer *pointer, uint32_t axis_source)
+{
+  (void)data; (void)pointer; (void)axis_source;
+}
+
+static void pointer_axis_stop(void *data, struct wl_pointer *pointer, uint32_t time, uint32_t axis)
+{
+  (void)data; (void)pointer; (void)time; (void)axis;
+}
+
+static void pointer_axis_discrete(void *data, struct wl_pointer *pointer, uint32_t axis, int32_t discrete)
+{
+  (void)data; (void)pointer; (void)axis; (void)discrete;
+}
+
+static const struct wl_pointer_listener pointer_listener = {
+  .enter = pointer_enter,
+  .leave = pointer_leave,
+  .motion = pointer_motion,
+  .button = pointer_button,
+  .axis = pointer_axis,
+  .frame = pointer_frame,
+  .axis_source = pointer_axis_source,
+  .axis_stop = pointer_axis_stop,
+  .axis_discrete = pointer_axis_discrete,
+};
+
+static void destroy_pointer(WaylandState *st)
+{
+  if (!st->pointer)
+    return;
+  if (wl_pointer_get_version(st->pointer) >= WL_POINTER_RELEASE_SINCE_VERSION)
+    wl_pointer_release(st->pointer);
+  else
+    wl_pointer_destroy(st->pointer);
+  st->pointer = NULL;
+  st->pointer_on_popup = false;
+}
+
+static void seat_capabilities(void *data, struct wl_seat *seat, uint32_t capabilities)
+{
+  WaylandState *st = data;
+  bool has_pointer = (capabilities & WL_SEAT_CAPABILITY_POINTER) != 0;
+  if (has_pointer && !st->pointer) {
+    st->pointer = wl_seat_get_pointer(seat);
+    wl_pointer_add_listener(st->pointer, &pointer_listener, st);
+  } else if (!has_pointer && st->pointer) {
+    destroy_pointer(st);
+  }
+}
+
+static void seat_name(void *data, struct wl_seat *seat, const char *name)
+{
+  (void)data; (void)seat; (void)name;
+}
+
+static const struct wl_seat_listener seat_listener = {
+  .capabilities = seat_capabilities,
+  .name = seat_name,
+};
+
 static void release_grab(WaylandState *st)
 {
   repeat_stop(st);
@@ -416,6 +574,7 @@ static void im_done(void *data, struct zwp_input_method_v2 *im)
 
   if (is_sensitive_field(st)) {
     repeat_stop(st);
+    st->pointer_on_popup = false;
     gcin_wayland_popup_hide(&st->popup);
     if (st->has_preedit && st->im) {
       zwp_input_method_v2_set_preedit_string(st->im, "", 0, 0);
@@ -440,6 +599,7 @@ static void im_done(void *data, struct zwp_input_method_v2 *im)
   } else if (st->pending_deactivate && st->active) {
     st->active = false;
     release_grab(st);
+    st->pointer_on_popup = false;
     gcin_wayland_popup_hide(&st->popup);
     if (st->gcin) {
       char *rstr = NULL;
@@ -558,7 +718,9 @@ static void registry_global(void *data, struct wl_registry *registry,
   } else if (!strcmp(interface, wl_shm_interface.name) && !st->shm) {
     st->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
   } else if (!strcmp(interface, wl_seat_interface.name) && !st->seat) {
-    st->seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
+    uint32_t bind_ver = version < 5 ? version : 5;
+    st->seat = wl_registry_bind(registry, name, &wl_seat_interface, bind_ver);
+    wl_seat_add_listener(st->seat, &seat_listener, st);
   } else if (!strcmp(interface, wl_output_interface.name)) {
     for (int i = 0; i < MAX_WL_OUTPUTS; i++) {
       if (!st->outputs[i].output) {
@@ -623,8 +785,13 @@ static void cleanup(WaylandState *st)
       st->outputs[i].output = NULL;
     }
   }
-  if (st->seat)
-    wl_seat_destroy(st->seat);
+  destroy_pointer(st);
+  if (st->seat) {
+    if (wl_seat_get_version(st->seat) >= WL_SEAT_RELEASE_SINCE_VERSION)
+      wl_seat_release(st->seat);
+    else
+      wl_seat_destroy(st->seat);
+  }
   if (st->shm)
     wl_shm_destroy(st->shm);
   if (st->compositor)

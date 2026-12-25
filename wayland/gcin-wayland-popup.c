@@ -208,6 +208,9 @@ void gcin_wayland_popup_set_surface_listener(GcinWaylandPopup *p,
 
 void gcin_wayland_popup_hide(GcinWaylandPopup *p)
 {
+  free(p->hitboxes);
+  p->hitboxes = NULL;
+  p->hitbox_count = 0;
   if (p->popup) {
     zwp_input_popup_surface_v2_destroy(p->popup);
     p->popup = NULL;
@@ -216,6 +219,20 @@ void gcin_wayland_popup_hide(GcinWaylandPopup *p)
     wl_surface_destroy(p->surface);
     p->surface = NULL;
   }
+}
+
+char gcin_wayland_popup_hit_test(const GcinWaylandPopup *p, int x, int y)
+{
+  if (!p || !p->hitboxes)
+    return 0;
+  for (int i = 0; i < p->hitbox_count; i++) {
+    const GcinWaylandHitbox *hb = &p->hitboxes[i];
+    if (hb->key != ' ' && hb->key != '\0' &&
+        x >= hb->x && x < hb->x + hb->w &&
+        y >= hb->y && y < hb->y + hb->h)
+      return hb->key;
+  }
+  return 0;
 }
 
 void gcin_wayland_popup_destroy(GcinWaylandPopup *p)
@@ -292,7 +309,8 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
 
   int *item_w = calloc((size_t)n, sizeof(int));
   int *item_h = calloc((size_t)n, sizeof(int));
-  if (!item_w || !item_h)
+  GcinWaylandHitbox *new_hitboxes = calloc((size_t)n, sizeof(GcinWaylandHitbox));
+  if (!item_w || !item_h || !new_hitboxes)
     goto out_layout;
   int total_w = 0;
   int total_h = 0;
@@ -383,12 +401,27 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
     pango_layout_set_text(layout, buf, -1);
     g_free(buf);
 
+    int hx, hy, hw, hh;
+    if (p->vertical) {
+      hx = POPUP_PAD_X - 4;
+      hy = y - 1;
+      hw = max_w + 8;
+      hh = item_h[i] + 2;
+    } else {
+      hx = x - 4;
+      hy = POPUP_PAD_Y - 2;
+      hw = item_w[i] + 8;
+      hh = max_h + 4;
+    }
+    new_hitboxes[i].x = hx;
+    new_hitboxes[i].y = hy;
+    new_hitboxes[i].w = hw;
+    new_hitboxes[i].h = hh;
+    new_hitboxes[i].key = keys[i];
+
     if (i == highlight) {
       cairo_set_source_rgb(cr, 0.15, 0.15, 0.15);
-      if (p->vertical)
-        cairo_rectangle(cr, POPUP_PAD_X - 4, y - 1, max_w + 8, item_h[i] + 2);
-      else
-        cairo_rectangle(cr, x - 4, POPUP_PAD_Y - 2, item_w[i] + 8, max_h + 4);
+      cairo_rectangle(cr, hx, hy, hw, hh);
       cairo_fill(cr);
       cairo_set_source_rgb(cr, p->sel_key[0], p->sel_key[1], p->sel_key[2]);
     } else {
@@ -443,7 +476,13 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   wl_surface_damage_buffer(p->surface, 0, 0, buf_w, buf_h);
   wl_surface_commit(p->surface);
 
+  free(p->hitboxes);
+  p->hitboxes = new_hitboxes;
+  p->hitbox_count = n;
+  new_hitboxes = NULL;
+
 out_layout:
+  free(new_hitboxes);
   pango_font_description_free(desc);
   g_object_unref(layout);
   cairo_destroy(scr);

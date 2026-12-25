@@ -8,6 +8,14 @@ struct zwp_input_method_v2;
 struct zwp_input_popup_surface_v2;
 
 typedef struct {
+  int x;
+  int y;
+  int w;
+  int h;
+  char key;
+} GcinWaylandHitbox;
+
+typedef struct {
   struct wl_compositor *compositor;
   struct wl_shm *shm;
   struct zwp_input_method_v2 *im;
@@ -23,6 +31,8 @@ typedef struct {
   double bg[3];
   double fg[3];
   double sel_key[3];
+  GcinWaylandHitbox *hitboxes;
+  int hitbox_count;
 } GcinWaylandPopup;
 
 void gcin_wayland_popup_init(GcinWaylandPopup *p, struct wl_compositor *compositor,
@@ -33,6 +43,7 @@ void gcin_wayland_popup_set_surface_listener(GcinWaylandPopup *p,
                                              void *data);
 void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
                                int count, int highlight, int flags);
+char gcin_wayland_popup_hit_test(const GcinWaylandPopup *p, int x, int y);
 void gcin_wayland_popup_hide(GcinWaylandPopup *p);
 void gcin_wayland_popup_destroy(GcinWaylandPopup *p);
 
