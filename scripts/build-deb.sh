@@ -88,5 +88,6 @@ if [ -s /tmp/dups.txt ]; then
   cat /tmp/dups.txt
   exit 1
 fi
+(cd /out && sha256sum *.deb > SHA256SUMS)
 ls -lh /out/
 '

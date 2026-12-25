@@ -1,3 +1,13 @@
+gcin (2.9.4+patchkit-3) unstable; urgency=low
+
+  * Track per-output HiDPI scale via wl_surface.enter in gcin-wayland.
+  * Add FreeBSD kqueue key repeat support to gcin-wayland.
+  * Add popup style hot-reload and vertical candidate layout support.
+  * Avoid loading im-wayland.so in X11 GTK 3 daemon and tools.
+  * Add scripts/build-deb.sh with SHA256SUMS and release workflow.
+
+ -- Vanilla Hsu <vanillahsu@gmail.com>  Fri, 25 Dec 2026 13:25:00 +0800
+
 gcin (2.9.4+patchkit-1) unstable; urgency=low
 
   * gcin-patchkit fork of gcin 2.9.4 built with CMake.

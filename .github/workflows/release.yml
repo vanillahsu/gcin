@@ -1,0 +1,46 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to attach release assets to (e.g. v2.9.4-patchkit.3)
+        required: true
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - base: debian:12
+            label: bookworm-amd64
+          - base: debian:13
+            label: trixie-amd64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Debian packages
+        run: |
+          ./scripts/build-deb.sh -b ${{ matrix.base }} -e -o "dist/${{ matrix.label }}"
+      - name: Rename SHA256SUMS per distro
+        run: |
+          mv "dist/${{ matrix.label }}/SHA256SUMS" "dist/${{ matrix.label }}/SHA256SUMS-${{ matrix.label }}"
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: debs-${{ matrix.label }}
+          path: dist/${{ matrix.label }}/*
+      - name: Attach assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          gh release upload "$TAG" dist/${{ matrix.label }}/* --clobber
