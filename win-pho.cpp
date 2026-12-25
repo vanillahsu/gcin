@@ -167,19 +167,24 @@ void create_win_pho_gui_simple()
   }
 
 
-  GtkWidget *align = gtk_alignment_new (0, 0, 0, 0);
   label_pho_sele = gtk_label_new(NULL);
+#if GTK_CHECK_VERSION(3,14,0)
+  gtk_widget_set_halign (label_pho_sele, GTK_ALIGN_START);
+  gtk_widget_set_valign (label_pho_sele, GTK_ALIGN_START);
+  GtkWidget *align = label_pho_sele;
+#else
+  GtkWidget *align = gtk_alignment_new (0, 0, 0, 0);
+  gtk_container_add (GTK_CONTAINER (align), label_pho_sele);
+#endif
 
   if (!pho_in_row1) {
     gtk_box_pack_start (GTK_BOX (vbox_top), align, FALSE, FALSE, 0);
-    gtk_container_add (GTK_CONTAINER (align), label_pho_sele);
   } else {
     GtkWidget *hbox_row1 = gtk_hbox_new (FALSE, 0);
     gtk_box_pack_start (GTK_BOX (vbox_top), hbox_row1, FALSE, FALSE, 0);
     gtk_box_pack_start (GTK_BOX (hbox_row1), event_box_pho, FALSE, FALSE, 0);
 
     gtk_box_pack_start (GTK_BOX (hbox_row1), align, FALSE, FALSE, 0);
-    gtk_container_add (GTK_CONTAINER (align), label_pho_sele);
   }
 
 

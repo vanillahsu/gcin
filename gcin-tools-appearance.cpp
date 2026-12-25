@@ -95,7 +95,13 @@ static gboolean cb_appearance_conf_ok( GtkWidget *widget,
 
 #if GTK_CHECK_VERSION(2,4,0)
   char fname[MAX_GCIN_STR];
+#if GTK_CHECK_VERSION(3,22,0)
+  gchar *chosen_font = gtk_font_chooser_get_font(GTK_FONT_CHOOSER(font_sel));
+  g_strlcpy(fname, chosen_font ? chosen_font : "", sizeof(fname));
+  g_free(chosen_font);
+#else
   g_strlcpy(fname, gtk_font_button_get_font_name(GTK_FONT_BUTTON(font_sel)), sizeof(fname));
+#endif
   int len = strlen(fname)-1;
 
   while (len > 0 && isdigit(fname[len])) {
@@ -153,12 +159,12 @@ static gboolean cb_appearance_conf_ok( GtkWidget *widget,
 #endif
 #endif
 
-  gchar *cstr = gtk_color_selection_palette_to_string(&gcin_win_gcolor_fg, 1);
+  gchar *cstr = gdk_color_to_string(&gcin_win_gcolor_fg);
   dbg("color fg %s\n", cstr);
   save_gcin_conf_str(GCIN_WIN_COLOR_FG, cstr);
   g_free(cstr);
 
-  cstr = gtk_color_selection_palette_to_string(&gcin_win_gcolor_bg, 1);
+  cstr = gdk_color_to_string(&gcin_win_gcolor_bg);
   dbg("color bg %s\n", cstr);
   save_gcin_conf_str(GCIN_WIN_COLOR_BG, cstr);
   g_free(cstr);
@@ -170,7 +176,7 @@ static gboolean cb_appearance_conf_ok( GtkWidget *widget,
   save_gcin_conf_int(GCIN_STATUS_WIN, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(check_button_gcin_status_win)));
 #endif
 
-  cstr = gtk_color_selection_palette_to_string(&gcin_sel_key_gcolor, 1);
+  cstr = gdk_color_to_string(&gcin_sel_key_gcolor);
   dbg("selkey color %s\n", cstr);
   save_gcin_conf_str(GCIN_SEL_KEY_COLOR, cstr);
   g_free(cstr);
@@ -178,7 +184,7 @@ static gboolean cb_appearance_conf_ok( GtkWidget *widget,
   int idx = gtk_combo_box_get_active (GTK_COMBO_BOX (opt_gcin_edit_display));
   save_gcin_conf_int(GCIN_EDIT_DISPLAY, edit_disp[idx].keynum);
 
-  cstr = gtk_color_selection_palette_to_string(&tsin_cursor_gcolor, 1);
+  cstr = gdk_color_to_string(&tsin_cursor_gcolor);
   dbg("color %s\n", cstr);
   save_gcin_conf_str(TSIN_CURSOR_COLOR, cstr);
   g_free(cstr);
@@ -206,11 +212,21 @@ static void cb_savecb_gcin_win_color_fg(GtkWidget *widget, gpointer user_data)
   COLORSEL *sel = (COLORSEL *)user_data;
   GtkWidget *color_selector = sel->color_selector;
   GdkColor *col = sel->color;
+#if GTK_CHECK_VERSION(3,4,0)
+  GdkRGBA rgba;
+  gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(color_selector), &rgba);
+  col->red = (guint16)(rgba.red * 65535.0 + 0.5);
+  col->green = (guint16)(rgba.green * 65535.0 + 0.5);
+  col->blue = (guint16)(rgba.blue * 65535.0 + 0.5);
+#else
   gtk_color_selection_get_current_color(GTK_COLOR_SELECTION(gtk_color_selection_dialog_get_color_selection(GTK_COLOR_SELECTION_DIALOG(color_selector))), col);
+#endif
 
   if (sel->color == &gcin_win_gcolor_fg) {
 #if !GTK_CHECK_VERSION(2,91,6)
     gtk_widget_modify_fg(label_win_color_test, GTK_STATE_NORMAL, col);
+#elif GTK_CHECK_VERSION(3,4,0)
+    gtk_widget_override_color(label_win_color_test, GTK_STATE_FLAG_NORMAL, &rgba);
 #else
     GdkRGBA rgbfg;
     gdk_rgba_parse(&rgbfg, gdk_color_to_string(col));
@@ -219,6 +235,8 @@ static void cb_savecb_gcin_win_color_fg(GtkWidget *widget, gpointer user_data)
   } else {
 #if !GTK_CHECK_VERSION(2,91,6)
     gtk_widget_modify_bg(event_box_win_color_test, GTK_STATE_NORMAL, col);
+#elif GTK_CHECK_VERSION(3,4,0)
+    gtk_widget_override_background_color(event_box_win_color_test, GTK_STATE_FLAG_NORMAL, &rgba);
 #else
     GdkRGBA rgbbg;
     gdk_rgba_parse(&rgbbg, gdk_color_to_string(col));
@@ -231,6 +249,18 @@ static gboolean cb_gcin_win_color_fg( GtkWidget *widget,
                                    gpointer   data)
 {
   COLORSEL *sel = (COLORSEL *)data;
+#if GTK_CHECK_VERSION(3,4,0)
+  GtkWidget *color_selector = gtk_color_chooser_dialog_new (sel->title, NULL);
+
+  gdk_color_parse(*sel->color_str, sel->color);
+
+  GdkRGBA rgba;
+  rgba.red = sel->color->red / 65535.0;
+  rgba.green = sel->color->green / 65535.0;
+  rgba.blue = sel->color->blue / 65535.0;
+  rgba.alpha = 1.0;
+  gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(color_selector), &rgba);
+#else
   GtkWidget *color_selector = gtk_color_selection_dialog_new (sel->title);
 
   gdk_color_parse(*sel->color_str, sel->color);
@@ -238,6 +268,7 @@ static gboolean cb_gcin_win_color_fg( GtkWidget *widget,
   gtk_color_selection_set_current_color(
           GTK_COLOR_SELECTION(gtk_color_selection_dialog_get_color_selection(GTK_COLOR_SELECTION_DIALOG(color_selector))),
           sel->color);
+#endif
 
 
   sel->color_selector = color_selector;
@@ -263,22 +294,31 @@ void disp_fg_bg_color()
     gtk_widget_modify_bg(event_box_win_color_test, GTK_STATE_NORMAL, NULL);
   }
 
-  char *key_color = gtk_color_selection_palette_to_string(&gcin_sel_key_gcolor, 1);
+  char *key_color = gdk_color_to_string(&gcin_sel_key_gcolor);
   char tt[512];
 #if PANGO_VERSION_CHECK(1,22,0)
   sprintf(tt, "<span foreground=\"%s\" font=\"%d\">7</span><span font=\"%d\">測試</span>", key_color, gcin_font_size_tsin_presel, gcin_font_size_tsin_presel);
 #else
   sprintf(tt, "<span foreground=\"%s\" font_desc=\"%d\">7</span><span font_desc=\"%d\">測試</span>", key_color, gcin_font_size_tsin_presel, gcin_font_size_tsin_presel);
 #endif
+  g_free(key_color);
 
   gtk_label_set_markup(GTK_LABEL(label_win_color_test), tt);
 }
 
 static void cb_save_gcin_sel_key_color(GtkWidget *widget, gpointer user_data)
 {
+#if GTK_CHECK_VERSION(3,4,0)
+  GdkRGBA rgba;
+  gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(user_data), &rgba);
+  gcin_sel_key_gcolor.red = (guint16)(rgba.red * 65535.0 + 0.5);
+  gcin_sel_key_gcolor.green = (guint16)(rgba.green * 65535.0 + 0.5);
+  gcin_sel_key_gcolor.blue = (guint16)(rgba.blue * 65535.0 + 0.5);
+#else
   GtkColorSelectionDialog *color_selector = (GtkColorSelectionDialog *)user_data;
   gtk_color_selection_get_current_color(GTK_COLOR_SELECTION(gtk_color_selection_dialog_get_color_selection(color_selector)), &gcin_sel_key_gcolor);
-  gcin_sel_key_color = gtk_color_selection_palette_to_string(&gcin_sel_key_gcolor, 1);
+#endif
+  gcin_sel_key_color = gdk_color_to_string(&gcin_sel_key_gcolor);
 
   g_snprintf(eng_color_full_str, 128, "<span foreground=\"%s\">%s</span>", gcin_sel_key_color, eng_full_str);
   g_snprintf(cht_color_full_str, 128, "<span foreground=\"%s\">%s</span>", gcin_sel_key_color, cht_full_str);
@@ -289,11 +329,21 @@ static void cb_save_gcin_sel_key_color(GtkWidget *widget, gpointer user_data)
 
 static gboolean cb_gcin_sel_key_color( GtkWidget *widget, gpointer data)
 {
+#if GTK_CHECK_VERSION(3,4,0)
+   GtkWidget *color_selector = gtk_color_chooser_dialog_new (_(_L("選擇鍵的顏色")), NULL);
+   GdkRGBA rgba;
+   rgba.red = gcin_sel_key_gcolor.red / 65535.0;
+   rgba.green = gcin_sel_key_gcolor.green / 65535.0;
+   rgba.blue = gcin_sel_key_gcolor.blue / 65535.0;
+   rgba.alpha = 1.0;
+   gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(color_selector), &rgba);
+#else
    GtkWidget *color_selector = gtk_color_selection_dialog_new (_(_L("選擇鍵的顏色")));
 
    gtk_color_selection_set_current_color(
            GTK_COLOR_SELECTION(gtk_color_selection_dialog_get_color_selection(GTK_COLOR_SELECTION_DIALOG(color_selector))),
            &gcin_sel_key_gcolor);
+#endif
 
 
    gtk_widget_show(color_selector);
@@ -386,19 +436,37 @@ static gboolean cb_gcin_win_color_use(GtkToggleButton *togglebutton, gpointer us
 
 static void cb_save_tsin_cursor_color(GtkWidget *widget, gpointer user_data)
 {
+#if GTK_CHECK_VERSION(3,4,0)
+  GdkRGBA rgba;
+  gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(user_data), &rgba);
+  tsin_cursor_gcolor.red = (guint16)(rgba.red * 65535.0 + 0.5);
+  tsin_cursor_gcolor.green = (guint16)(rgba.green * 65535.0 + 0.5);
+  tsin_cursor_gcolor.blue = (guint16)(rgba.blue * 65535.0 + 0.5);
+#else
   GtkColorSelectionDialog *color_selector = (GtkColorSelectionDialog *)user_data;
   gtk_color_selection_get_current_color(GTK_COLOR_SELECTION(gtk_color_selection_dialog_get_color_selection(color_selector)), &tsin_cursor_gcolor);
+#endif
 
   gtk_widget_modify_bg(label_cursor, GTK_STATE_NORMAL, &tsin_cursor_gcolor);
 }
 
 static gboolean cb_tsin_cursor_color( GtkWidget *widget, gpointer   data )
 {
+#if GTK_CHECK_VERSION(3,4,0)
+   GtkWidget *color_selector = gtk_color_chooser_dialog_new (_(_L("編輯區游標的顏色")), NULL);
+   GdkRGBA rgba;
+   rgba.red = tsin_cursor_gcolor.red / 65535.0;
+   rgba.green = tsin_cursor_gcolor.green / 65535.0;
+   rgba.blue = tsin_cursor_gcolor.blue / 65535.0;
+   rgba.alpha = 1.0;
+   gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(color_selector), &rgba);
+#else
    GtkWidget *color_selector = gtk_color_selection_dialog_new (_(_L("編輯區游標的顏色")));
 
    gtk_color_selection_set_current_color(
            GTK_COLOR_SELECTION(gtk_color_selection_dialog_get_color_selection(GTK_COLOR_SELECTION_DIALOG(color_selector))),
            &tsin_cursor_gcolor);
+#endif
 
    gtk_widget_show((GtkWidget*)color_selector);
 #if 1

@@ -488,16 +488,27 @@ void create_win_gtab_gui_simple()
   if (b_need_label_edit) {
     hbox_edit = gtk_hbox_new (FALSE, 0);
     gtk_container_add (GTK_CONTAINER (vbox_top), hbox_edit);
+    label_edit = gtk_label_new(NULL);
+#if GTK_CHECK_VERSION(3,14,0)
+    gtk_widget_set_halign (label_edit, GTK_ALIGN_START);
+    gtk_widget_set_valign (label_edit, GTK_ALIGN_START);
+    gtk_box_pack_start (GTK_BOX (hbox_edit), label_edit, FALSE, FALSE, 0);
+#else
     GtkWidget *align_edit = gtk_alignment_new (0, 0.0, 0, 0);
     gtk_box_pack_start (GTK_BOX (hbox_edit), align_edit, FALSE, FALSE, 0);
-    label_edit = gtk_label_new(NULL);
     gtk_container_add (GTK_CONTAINER (align_edit), label_edit);
+#endif
   }
 
-  GtkWidget *align = gtk_alignment_new (0, 0.0, 0, 0);
-
   label_gtab_sele = gtk_label_new(NULL);
+#if GTK_CHECK_VERSION(3,14,0)
+  gtk_widget_set_halign (label_gtab_sele, GTK_ALIGN_START);
+  gtk_widget_set_valign (label_gtab_sele, GTK_ALIGN_START);
+  GtkWidget *align = label_gtab_sele;
+#else
+  GtkWidget *align = gtk_alignment_new (0, 0.0, 0, 0);
   gtk_container_add (GTK_CONTAINER (align), label_gtab_sele);
+#endif
 
   if (!gtab_in_row1) {
     if (!gtab_vertical_select_on())

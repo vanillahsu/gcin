@@ -62,8 +62,12 @@ gint inmd_switch_popup_handler (GtkWidget *widget, GdkEvent *event)
 
   if (event->type == GDK_BUTTON_PRESS) {
     event_button = (GdkEventButton *) event;
+#if GTK_CHECK_VERSION(3,22,0)
+    gtk_menu_popup_at_pointer(GTK_MENU(menu), event_button->window ? event : NULL);
+#else
     gtk_menu_popup (GTK_MENU(menu), NULL, NULL, NULL, NULL,
                     event_button->button, event_button->time);
+#endif
     return TRUE;
   }
 
@@ -73,6 +77,7 @@ gint inmd_switch_popup_handler (GtkWidget *widget, GdkEvent *event)
 void show_inmd_menu()
 {
   GdkEventButton eve;
+  memset(&eve, 0, sizeof(eve));
 
   eve.type = GDK_BUTTON_PRESS;
   eve.button = 1;
@@ -93,5 +98,9 @@ void inmd_popup_tray()
   if (!menu)
     create_inmd_switch();
 
+#if GTK_CHECK_VERSION(3,22,0)
+  gtk_menu_popup_at_pointer(GTK_MENU(menu), NULL);
+#else
   gtk_menu_popup (GTK_MENU(menu), NULL, NULL, NULL, NULL, 1, gtk_get_current_event_time());
+#endif
 }

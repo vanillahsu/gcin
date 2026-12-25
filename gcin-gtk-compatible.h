@@ -152,6 +152,20 @@ static inline GtkWidget *gcin_button_new_from_stock(const gchar *stock_id)
 
 #if GTK_CHECK_VERSION(3,14,0)
 #define gtk_tree_view_set_rules_hint(x,y) ((void)0)
+static inline GtkWidget *gcin_arrow_new(GtkArrowType arrow_type, GtkShadowType shadow_type)
+{
+  (void)shadow_type;
+  const char *icon = "pan-down-symbolic";
+  switch (arrow_type) {
+    case GTK_ARROW_UP:    icon = "pan-up-symbolic"; break;
+    case GTK_ARROW_DOWN:  icon = "pan-down-symbolic"; break;
+    case GTK_ARROW_LEFT:  icon = "pan-start-symbolic"; break;
+    case GTK_ARROW_RIGHT: icon = "pan-end-symbolic"; break;
+    default:              icon = NULL; break;
+  }
+  return icon ? gtk_image_new_from_icon_name(icon, GTK_ICON_SIZE_MENU) : gtk_image_new();
+}
+#define gtk_arrow_new gcin_arrow_new
 #endif
 
 #if GTK_CHECK_VERSION(3,22,0)

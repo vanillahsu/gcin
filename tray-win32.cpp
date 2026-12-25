@@ -265,7 +265,11 @@ static void cb_popup(GtkStatusIcon *status_icon, guint button, guint activate_ti
 //      dbg("tray_menu %x\n", tray_menu);
       if (!tray_menu)
         tray_menu = create_tray_menu(mitems_main);
+#if GTK_CHECK_VERSION(3,22,0)
+      gtk_menu_popup_at_pointer(GTK_MENU(tray_menu), NULL);
+#else
       gtk_menu_popup(GTK_MENU(tray_menu), NULL, NULL, NULL, NULL, button, activate_time);
+#endif
       break;
   }
 }
@@ -331,7 +335,11 @@ static void cb_popup_state(GtkStatusIcon *status_icon, guint button, guint activ
       if (!tray_menu_state)
         tray_menu_state = create_tray_menu(mitems_state);
 
+#if GTK_CHECK_VERSION(3,22,0)
+      gtk_menu_popup_at_pointer(GTK_MENU(tray_menu_state), NULL);
+#else
       gtk_menu_popup(GTK_MENU(tray_menu_state), NULL, NULL, NULL, NULL, button, activate_time);
+#endif
       break;
     }
   }

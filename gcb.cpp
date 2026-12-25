@@ -73,13 +73,45 @@ static void update_hist_button()
   }
 }
 
+static void gcin_apply_geometry(GtkWindow *win, const char *geom)
+{
+#if GTK_CHECK_VERSION(3,20,0)
+  if (!win || !geom || !geom[0])
+    return;
+  char sx = 0, sy = 0;
+  int x = 0, y = 0;
+  if (sscanf(geom, "%c%d%c%d", &sx, &x, &sy, &y) != 4)
+    return;
+  int w = 0, h = 0;
+  gtk_window_get_size(win, &w, &h);
+  int sw = dpy_xl, sh = dpy_yl;
+  if (sw <= 0 || sh <= 0) {
+    GdkDisplay *display = gdk_display_get_default();
+    GdkMonitor *monitor = display ? gdk_display_get_primary_monitor(display) : NULL;
+    if (!monitor && display)
+      monitor = gdk_display_get_monitor(display, 0);
+    if (monitor) {
+      GdkRectangle rect;
+      gdk_monitor_get_geometry(monitor, &rect);
+      sw = rect.width;
+      sh = rect.height;
+    }
+  }
+  int mx = (sx == '-') ? (sw - w - x) : x;
+  int my = (sy == '-') ? (sh - h - y) : y;
+  gtk_window_move(win, mx, my);
+#else
+  gtk_window_parse_geometry(win, geom);
+#endif
+}
+
 static void show_hist_window()
 {
   update_hist_button();
 
   gtk_window_resize(GTK_WINDOW(hist_window), 1, 1);
   gtk_widget_show_all (hist_window);
-  gtk_window_parse_geometry(GTK_WINDOW(hist_window),geomstr);
+  gcin_apply_geometry(GTK_WINDOW(hist_window), geomstr);
   gtk_window_present(GTK_WINDOW(hist_window));
 }
 
@@ -92,7 +124,7 @@ void set_win_title(const gchar *text)
 
 gboolean timeout_resize_win(gpointer data)
 {
-   gtk_window_parse_geometry(GTK_WINDOW(mainwin),geomstr);
+   gcin_apply_geometry(GTK_WINDOW(mainwin), geomstr);
    return FALSE;
 }
 
@@ -500,7 +532,7 @@ void gcb_main()
 #endif
 
 #if 1
-  gtk_window_parse_geometry(GTK_WINDOW(mainwin),geomstr);
+  gcin_apply_geometry(GTK_WINDOW(mainwin), geomstr);
 #endif
 }
 

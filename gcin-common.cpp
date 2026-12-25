@@ -97,7 +97,33 @@ void set_label_font_size(GtkWidget *label, int size)
   pango_font_description_merge(font, nfont, TRUE);
   pango_font_description_free(nfont);
 #endif
+#if GTK_CHECK_VERSION(3,16,0)
+  GtkStyleContext *ctx = gtk_widget_get_style_context(label);
+  GtkCssProvider *old = (GtkCssProvider *)g_object_get_data(G_OBJECT(label), "gcin-css-font");
+  if (old) {
+    gtk_style_context_remove_provider(ctx, GTK_STYLE_PROVIDER(old));
+    g_object_set_data(G_OBJECT(label), "gcin-css-font", NULL);
+  }
+  const char *family = pango_font_description_get_family(font);
+  gint psize = pango_font_description_get_size(font);
+  const char *unit = pango_font_description_get_size_is_absolute(font) ? "px" : "pt";
+  gchar *css = NULL;
+  if (family && psize > 0)
+    css = g_strdup_printf("* { font-family: \"%s\"; font-size: %d%s; }", family, psize / PANGO_SCALE, unit);
+  else if (psize > 0)
+    css = g_strdup_printf("* { font-size: %d%s; }", psize / PANGO_SCALE, unit);
+  else if (family)
+    css = g_strdup_printf("* { font-family: \"%s\"; }", family);
+  if (css) {
+    GtkCssProvider *prov = gtk_css_provider_new();
+    gtk_css_provider_load_from_data(prov, css, -1, NULL);
+    gtk_style_context_add_provider(ctx, GTK_STYLE_PROVIDER(prov), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_set_data_full(G_OBJECT(label), "gcin-css-font", prov, g_object_unref);
+    g_free(css);
+  }
+#else
   gtk_widget_override_font(label, font);
+#endif
 }
 
 // the width of ascii space in firefly song

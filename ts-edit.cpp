@@ -619,11 +619,18 @@ int main(int argc, char **argv)
   GtkWidget *hbox_page = gtk_hbox_new (FALSE, 0);
   gtk_box_pack_start (GTK_BOX (vbox_top), hbox_page, TRUE, FALSE, 0);
 
+#if GTK_CHECK_VERSION(3,14,0)
+  GtkWidget *vbox_page = gtk_vbox_new (TRUE, 0);
+  gtk_widget_set_hexpand (vbox_page, TRUE);
+  gtk_widget_set_vexpand (vbox_page, TRUE);
+  gtk_box_pack_start (GTK_BOX (hbox_page), vbox_page, TRUE, TRUE, 0);
+#else
   GtkWidget *align_page = gtk_alignment_new(0, 0, 1.0, 1.0);
   gtk_box_pack_start (GTK_BOX (hbox_page), align_page, TRUE, TRUE, 0);
 
   GtkWidget *vbox_page = gtk_vbox_new (TRUE, 0);
   gtk_container_add (GTK_CONTAINER(align_page), vbox_page);
+#endif
 
   scroll_bar = gtk_vscrollbar_new(
   GTK_ADJUSTMENT(gtk_adjustment_new(tsN - PAGE_LEN,0, tsN, 1,PAGE_LEN,PAGE_LEN)));
@@ -641,9 +648,15 @@ int main(int argc, char **argv)
 
     labels[i]=gtk_label_new(NULL);
 
+#if GTK_CHECK_VERSION(3,14,0)
+    gtk_widget_set_halign (labels[i], GTK_ALIGN_START);
+    gtk_widget_set_valign (labels[i], GTK_ALIGN_START);
+    gtk_box_pack_start (GTK_BOX (hbox), labels[i], FALSE, FALSE, 0);
+#else
     GtkWidget *align = gtk_alignment_new (0, 0, 0, 0);
     gtk_container_add(GTK_CONTAINER(align), labels[i]);
     gtk_box_pack_start (GTK_BOX (hbox), align, FALSE, FALSE, 0);
+#endif
   }
 
 

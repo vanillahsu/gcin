@@ -463,7 +463,23 @@ gboolean delayed_start_cb(gpointer data)
 
 void get_dpy_xyl()
 {
+#if GTK_CHECK_VERSION(3,22,0)
+	GdkDisplay *display = gdk_display_get_default();
+	GdkMonitor *monitor = gdk_display_get_primary_monitor(display);
+	if (!monitor)
+		monitor = gdk_display_get_monitor(display, 0);
+	if (monitor) {
+		GdkRectangle geom;
+		gdk_monitor_get_geometry(monitor, &geom);
+		dpy_xl = geom.width;
+		dpy_yl = geom.height;
+		return;
+	}
+	dpy_xl = 0;
+	dpy_yl = 0;
+#else
 	dpy_xl = gdk_screen_width(), dpy_yl = gdk_screen_height();
+#endif
 }
 
 void screen_size_changed(GdkScreen *screen, gpointer user_data)
