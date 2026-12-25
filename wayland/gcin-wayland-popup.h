@@ -11,12 +11,16 @@ struct wp_viewport;
 struct zwp_input_method_v2;
 struct zwp_input_popup_surface_v2;
 
+#define GCIN_WAYLAND_HIT_NONE 0
+#define GCIN_WAYLAND_HIT_PAGE_UP (-1)
+#define GCIN_WAYLAND_HIT_PAGE_DOWN (-2)
+
 typedef struct {
   int x;
   int y;
   int w;
   int h;
-  char key;
+  int action;
 } GcinWaylandHitbox;
 
 typedef struct {
@@ -43,6 +47,11 @@ typedef struct {
   double sel_key[3];
   GcinWaylandHitbox *hitboxes;
   int hitbox_count;
+  int hover_index;
+  char *last_candidates;
+  int last_count;
+  int last_highlight;
+  int last_flags;
 } GcinWaylandPopup;
 
 void gcin_wayland_popup_init(GcinWaylandPopup *p, struct wl_compositor *compositor,
@@ -56,7 +65,9 @@ void gcin_wayland_popup_set_surface_listener(GcinWaylandPopup *p,
                                              void *data);
 void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
                                int count, int highlight, int flags);
-char gcin_wayland_popup_hit_test(const GcinWaylandPopup *p, int x, int y);
+int gcin_wayland_popup_hit_test(const GcinWaylandPopup *p, int x, int y);
+void gcin_wayland_popup_set_hover(GcinWaylandPopup *p, int x, int y);
+void gcin_wayland_popup_clear_hover(GcinWaylandPopup *p);
 void gcin_wayland_popup_hide(GcinWaylandPopup *p);
 void gcin_wayland_popup_destroy(GcinWaylandPopup *p);
 

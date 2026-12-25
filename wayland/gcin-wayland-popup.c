@@ -217,6 +217,7 @@ void gcin_wayland_popup_init(GcinWaylandPopup *p, struct wl_compositor *composit
   p->im = im;
   p->scale = 1;
   p->scale_120 = 120;
+  p->hover_index = -1;
   load_popup_style(p);
 }
 
@@ -248,6 +249,12 @@ void gcin_wayland_popup_hide(GcinWaylandPopup *p)
   free(p->hitboxes);
   p->hitboxes = NULL;
   p->hitbox_count = 0;
+  p->hover_index = -1;
+  free(p->last_candidates);
+  p->last_candidates = NULL;
+  p->last_count = 0;
+  p->last_highlight = -1;
+  p->last_flags = 0;
   if (p->fractional_scale) {
     wp_fractional_scale_v1_destroy(p->fractional_scale);
     p->fractional_scale = NULL;
@@ -267,18 +274,47 @@ void gcin_wayland_popup_hide(GcinWaylandPopup *p)
   p->scale_120 = 120;
 }
 
-char gcin_wayland_popup_hit_test(const GcinWaylandPopup *p, int x, int y)
+static int hit_test_index(const GcinWaylandPopup *p, int x, int y)
 {
   if (!p || !p->hitboxes)
-    return 0;
+    return -1;
   for (int i = 0; i < p->hitbox_count; i++) {
     const GcinWaylandHitbox *hb = &p->hitboxes[i];
-    if (hb->key != ' ' && hb->key != '\0' &&
+    if (hb->action != GCIN_WAYLAND_HIT_NONE && hb->action != ' ' &&
         x >= hb->x && x < hb->x + hb->w &&
         y >= hb->y && y < hb->y + hb->h)
-      return hb->key;
+      return i;
   }
-  return 0;
+  return -1;
+}
+
+int gcin_wayland_popup_hit_test(const GcinWaylandPopup *p, int x, int y)
+{
+  int idx = hit_test_index(p, x, y);
+  return idx >= 0 ? p->hitboxes[idx].action : GCIN_WAYLAND_HIT_NONE;
+}
+
+static void render_popup(GcinWaylandPopup *p, const char *candidates,
+                         int count, int highlight, int flags);
+
+void gcin_wayland_popup_set_hover(GcinWaylandPopup *p, int x, int y)
+{
+  if (!p || !p->surface || !p->last_candidates || p->last_count <= 0)
+    return;
+  int idx = hit_test_index(p, x, y);
+  if (idx == p->hover_index)
+    return;
+  p->hover_index = idx;
+  render_popup(p, p->last_candidates, p->last_count, p->last_highlight, p->last_flags);
+}
+
+void gcin_wayland_popup_clear_hover(GcinWaylandPopup *p)
+{
+  if (!p || p->hover_index < 0)
+    return;
+  p->hover_index = -1;
+  if (p->surface && p->last_candidates && p->last_count > 0)
+    render_popup(p, p->last_candidates, p->last_count, p->last_highlight, p->last_flags);
 }
 
 void gcin_wayland_popup_destroy(GcinWaylandPopup *p)
@@ -299,6 +335,30 @@ static char *format_item(const char *line, char *key_out)
 
 void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
                                int count, int highlight, int flags)
+{
+  if (!p->compositor || !p->shm || !p->im || !candidates || count <= 0) {
+    gcin_wayland_popup_hide(p);
+    return;
+  }
+
+  /* Cache latest state for hover redraws. */
+  if (p->last_candidates != candidates) {
+    char *dup = strdup(candidates);
+    if (dup) {
+      free(p->last_candidates);
+      p->last_candidates = dup;
+    }
+  }
+  p->last_count = count;
+  p->last_highlight = highlight;
+  p->last_flags = flags;
+  p->hover_index = -1;
+
+  render_popup(p, candidates, count, highlight, flags);
+}
+
+static void render_popup(GcinWaylandPopup *p, const char *candidates,
+                         int count, int highlight, int flags)
 {
   if (!p->compositor || !p->shm || !p->im || !candidates || count <= 0) {
     gcin_wayland_popup_hide(p);
@@ -356,7 +416,8 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
 
   int *item_w = calloc((size_t)n, sizeof(int));
   int *item_h = calloc((size_t)n, sizeof(int));
-  GcinWaylandHitbox *new_hitboxes = calloc((size_t)n, sizeof(GcinWaylandHitbox));
+  GcinWaylandHitbox *new_hitboxes = calloc((size_t)n + 2, sizeof(GcinWaylandHitbox));
+  int hb_count = n;
   if (!item_w || !item_h || !new_hitboxes)
     goto out_layout;
   int total_w = 0;
@@ -489,13 +550,18 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
     new_hitboxes[i].y = hy;
     new_hitboxes[i].w = hw;
     new_hitboxes[i].h = hh;
-    new_hitboxes[i].key = keys[i];
+    new_hitboxes[i].action = (unsigned char)keys[i];
 
     if (i == highlight) {
       cairo_set_source_rgb(cr, 0.15, 0.15, 0.15);
       cairo_rectangle(cr, hx, hy, hw, hh);
       cairo_fill(cr);
       cairo_set_source_rgb(cr, p->sel_key[0], p->sel_key[1], p->sel_key[2]);
+    } else if (i == p->hover_index) {
+      cairo_set_source_rgba(cr, 0.5, 0.5, 0.5, 0.22);
+      cairo_rectangle(cr, hx, hy, hw, hh);
+      cairo_fill(cr);
+      cairo_set_source_rgb(cr, p->fg[0], p->fg[1], p->fg[2]);
     } else {
       cairo_set_source_rgb(cr, p->fg[0], p->fg[1], p->fg[2]);
     }
@@ -512,12 +578,28 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   }
 
   if (arrows) {
+    int ax = p->vertical ? POPUP_PAD_X : x;
+    int ay = p->vertical ? y : POPUP_PAD_Y + (max_h - arrow_h) / 2;
+    int ahx = ax - 2;
+    int ahy = ay - 2;
+    int ahw = arrow_w + 4;
+    int ahh = arrow_h + 4;
+    bool has_up = (flags & GCIN_CAND_FLAG_ARROW_UP) != 0;
+    bool has_down = (flags & GCIN_CAND_FLAG_ARROW_DOWN) != 0;
+
+    if (has_up && has_down) {
+      int half_w = ahw / 2;
+      new_hitboxes[hb_count++] = (GcinWaylandHitbox){ ahx, ahy, half_w, ahh, GCIN_WAYLAND_HIT_PAGE_UP };
+      new_hitboxes[hb_count++] = (GcinWaylandHitbox){ ahx + half_w, ahy, ahw - half_w, ahh, GCIN_WAYLAND_HIT_PAGE_DOWN };
+    } else if (has_up) {
+      new_hitboxes[hb_count++] = (GcinWaylandHitbox){ ahx, ahy, ahw, ahh, GCIN_WAYLAND_HIT_PAGE_UP };
+    } else if (has_down) {
+      new_hitboxes[hb_count++] = (GcinWaylandHitbox){ ahx, ahy, ahw, ahh, GCIN_WAYLAND_HIT_PAGE_DOWN };
+    }
+
     pango_layout_set_text(layout, arrows, -1);
     cairo_set_source_rgb(cr, p->fg[0], p->fg[1], p->fg[2]);
-    if (p->vertical)
-      cairo_move_to(cr, POPUP_PAD_X, y);
-    else
-      cairo_move_to(cr, x, POPUP_PAD_Y + (max_h - arrow_h) / 2.0);
+    cairo_move_to(cr, ax, ay);
     pango_cairo_show_layout(cr, layout);
   }
 
@@ -562,7 +644,7 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
 
   free(p->hitboxes);
   p->hitboxes = new_hitboxes;
-  p->hitbox_count = n;
+  p->hitbox_count = hb_count;
   new_hitboxes = NULL;
 
 out_layout:

@@ -62,6 +62,8 @@ export GCIN_IM_CLIENT_NO_AUTO_EXEC=1
 GPID=$!
 sleep 1
 
+/tmp/prefix/bin/gcin-wayland --version | grep -q "^gcin-wayland " || { echo "ERROR: --version failed" >&2; exit 1; }
+
 /tmp/prefix/bin/gcin-wayland >/tmp/gcin-wl.log 2>&1 &
 GWPID=$!
 sleep 1
@@ -83,6 +85,7 @@ sleep 0.5
 
 # Trigger popup hot-reload and vertical layout while gcin-wayland is running
 printf "1\n" > "$HOME/.gcin/config/gtab-vertical-select"
+printf "Sans\n" > "$HOME/.gcin/config/gcin-font-name"
 printf "16\n" > "$HOME/.gcin/config/gcin-font-size-tsin-presel"
 printf "1\n" > "$HOME/.gcin/config/gcin-win-color-use"
 printf "#202020\n" > "$HOME/.gcin/config/gcin-win-color-bg"

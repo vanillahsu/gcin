@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <time.h>
 #if defined(__linux__)
 #include <linux/input-event-codes.h>
 #include <sys/timerfd.h>
@@ -29,11 +30,13 @@
 #include <unistd.h>
 
 #include <X11/Xlib.h>
+#include <X11/keysym.h>
 #include <wayland-client.h>
 #include <xkbcommon/xkbcommon.h>
 
 #include "fractional-scale-v1-client-protocol.h"
 #include "gcin-im-client.h"
+#include "gcin-version.h"
 #include "gcin-wayland-popup.h"
 #include "input-method-unstable-v2-client-protocol.h"
 #include "viewporter-client-protocol.h"
@@ -62,6 +65,8 @@ typedef struct {
   bool pointer_on_popup;
   double pointer_x;
   double pointer_y;
+  double axis_acc;
+  bool axis_discrete_seen;
   WaylandOutput outputs[MAX_WL_OUTPUTS];
   struct wl_output *active_output;
   int output_scale;
@@ -79,6 +84,8 @@ typedef struct {
   struct xkb_state *xkb_state;
 
   GCIN_client_handle *gcin;
+  time_t last_reconnect_attempt;
+  bool debug;
 
   uint32_t serial;
   bool active;
@@ -107,6 +114,33 @@ static void on_signal(int signo)
 {
   (void)signo;
   running = 0;
+}
+
+static bool ensure_gcin_connected(WaylandState *st)
+{
+  if (st->gcin && st->gcin->fd >= 0)
+    return true;
+  if (st->gcin) {
+    gcin_im_client_close(st->gcin);
+    st->gcin = NULL;
+  }
+  struct timespec now;
+  if (clock_gettime(CLOCK_MONOTONIC, &now) == 0 &&
+      st->last_reconnect_attempt > 0 &&
+      now.tv_sec - st->last_reconnect_attempt < 2)
+    return false;
+  st->last_reconnect_attempt = clock_gettime(CLOCK_MONOTONIC, &now) == 0 ? now.tv_sec : 0;
+  st->gcin = gcin_im_client_open(NULL);
+  if (st->gcin && st->debug)
+    fprintf(stderr, "gcin-wayland: connected to gcin daemon\n");
+  if (st->gcin && st->active) {
+    int ret = 0;
+    gcin_im_client_focus_in(st->gcin);
+    gcin_im_client_set_flags(st->gcin,
+                             FLAG_GCIN_client_handle_use_preedit | FLAG_GCIN_client_handle_no_popup,
+                             &ret);
+  }
+  return st->gcin != NULL;
 }
 
 static bool is_sensitive_field(const WaylandState *st)
@@ -161,7 +195,13 @@ static void sync_preedit(WaylandState *st)
 
   if (str && str[0]) {
     int32_t byte_cur = utf8_byte_offset(str, cursor);
-    zwp_input_method_v2_set_preedit_string(st->im, str, byte_cur, byte_cur);
+    int32_t byte_end = byte_cur;
+    if (sub_comp_len > 0) {
+      int32_t end = utf8_byte_offset(str, cursor + sub_comp_len);
+      if (end > byte_cur)
+        byte_end = end;
+    }
+    zwp_input_method_v2_set_preedit_string(st->im, str, byte_cur, byte_end);
     st->has_preedit = true;
   } else if (st->has_preedit) {
     zwp_input_method_v2_set_preedit_string(st->im, "", 0, 0);
@@ -301,7 +341,7 @@ static bool dispatch_key(WaylandState *st, uint32_t time, uint32_t key, uint32_t
   bool handled = false;
   char *rstr = NULL;
 
-  if (st->active && st->gcin && st->xkb_state && !is_sensitive_field(st)) {
+  if (st->active && st->xkb_state && !is_sensitive_field(st) && ensure_gcin_connected(st)) {
     xkb_keycode_t xkb_key = key + 8;
     xkb_keysym_t sym = xkb_state_key_get_one_sym(st->xkb_state, xkb_key);
     unsigned int mods = xkb_mods_to_x11(st->xkb_state);
@@ -368,16 +408,13 @@ static const struct zwp_input_method_keyboard_grab_v2_listener kb_listener = {
   .repeat_info = kb_repeat_info,
 };
 
-static void forward_selection_key(WaylandState *st, char sel_key)
+static void forward_special_key(WaylandState *st, KeySym sym)
 {
-  unsigned char uc = (unsigned char)sel_key;
-  if (uc < 0x20 || uc > 0x7e)
-    return;
-  if (!st->active || !st->gcin || !st->im || is_sensitive_field(st))
+  if (!st->active || !st->im || is_sensitive_field(st) || !ensure_gcin_connected(st))
     return;
 
   char *rstr = NULL;
-  bool handled = gcin_im_client_forward_key_press(st->gcin, (KeySym)uc, 0, &rstr) != 0;
+  bool handled = gcin_im_client_forward_key_press(st->gcin, sym, 0, &rstr) != 0;
   if (rstr && rstr[0]) {
     zwp_input_method_v2_commit_string(st->im, rstr);
     handled = true;
@@ -391,6 +428,14 @@ static void forward_selection_key(WaylandState *st, char sel_key)
   }
 }
 
+static void forward_selection_key(WaylandState *st, char sel_key)
+{
+  unsigned char uc = (unsigned char)sel_key;
+  if (uc < 0x20 || uc > 0x7e)
+    return;
+  forward_special_key(st, (KeySym)uc);
+}
+
 static void pointer_enter(void *data, struct wl_pointer *pointer, uint32_t serial,
                           struct wl_surface *surface, wl_fixed_t surface_x, wl_fixed_t surface_y)
 {
@@ -401,8 +446,10 @@ static void pointer_enter(void *data, struct wl_pointer *pointer, uint32_t seria
     st->pointer_on_popup = true;
     st->pointer_x = wl_fixed_to_double(surface_x);
     st->pointer_y = wl_fixed_to_double(surface_y);
+    gcin_wayland_popup_set_hover(&st->popup, (int)st->pointer_x, (int)st->pointer_y);
   } else {
     st->pointer_on_popup = false;
+    gcin_wayland_popup_clear_hover(&st->popup);
   }
 }
 
@@ -412,8 +459,12 @@ static void pointer_leave(void *data, struct wl_pointer *pointer, uint32_t seria
   WaylandState *st = data;
   (void)pointer;
   (void)serial;
-  if (!surface || surface == st->popup.surface)
+  if (!surface || surface == st->popup.surface) {
     st->pointer_on_popup = false;
+    st->axis_acc = 0.0;
+    st->axis_discrete_seen = false;
+    gcin_wayland_popup_clear_hover(&st->popup);
+  }
 }
 
 static void pointer_motion(void *data, struct wl_pointer *pointer, uint32_t time,
@@ -425,6 +476,7 @@ static void pointer_motion(void *data, struct wl_pointer *pointer, uint32_t time
   if (st->pointer_on_popup) {
     st->pointer_x = wl_fixed_to_double(surface_x);
     st->pointer_y = wl_fixed_to_double(surface_y);
+    gcin_wayland_popup_set_hover(&st->popup, (int)st->pointer_x, (int)st->pointer_y);
   }
 }
 
@@ -439,22 +491,43 @@ static void pointer_button(void *data, struct wl_pointer *pointer, uint32_t seri
     return;
   if (!st->pointer_on_popup || !st->popup.surface)
     return;
-  char sel_key = gcin_wayland_popup_hit_test(&st->popup,
-                                             (int)st->pointer_x,
-                                             (int)st->pointer_y);
-  if (sel_key)
-    forward_selection_key(st, sel_key);
+  int action = gcin_wayland_popup_hit_test(&st->popup,
+                                           (int)st->pointer_x,
+                                           (int)st->pointer_y);
+  if (action == GCIN_WAYLAND_HIT_PAGE_UP)
+    forward_special_key(st, XK_Page_Up);
+  else if (action == GCIN_WAYLAND_HIT_PAGE_DOWN)
+    forward_special_key(st, XK_Page_Down);
+  else if (action > 0)
+    forward_selection_key(st, (char)action);
 }
 
 static void pointer_axis(void *data, struct wl_pointer *pointer, uint32_t time,
                          uint32_t axis, wl_fixed_t value)
 {
-  (void)data; (void)pointer; (void)time; (void)axis; (void)value;
+  WaylandState *st = data;
+  (void)pointer;
+  (void)time;
+  if (!st->pointer_on_popup || axis != WL_POINTER_AXIS_VERTICAL_SCROLL)
+    return;
+  if (!st->axis_discrete_seen)
+    st->axis_acc += wl_fixed_to_double(value);
 }
 
 static void pointer_frame(void *data, struct wl_pointer *pointer)
 {
-  (void)data; (void)pointer;
+  WaylandState *st = data;
+  (void)pointer;
+  if (st->pointer_on_popup && !st->axis_discrete_seen) {
+    if (st->axis_acc <= -15.0) {
+      forward_special_key(st, XK_Page_Up);
+      st->axis_acc = 0.0;
+    } else if (st->axis_acc >= 15.0) {
+      forward_special_key(st, XK_Page_Down);
+      st->axis_acc = 0.0;
+    }
+  }
+  st->axis_discrete_seen = false;
 }
 
 static void pointer_axis_source(void *data, struct wl_pointer *pointer, uint32_t axis_source)
@@ -464,12 +537,21 @@ static void pointer_axis_source(void *data, struct wl_pointer *pointer, uint32_t
 
 static void pointer_axis_stop(void *data, struct wl_pointer *pointer, uint32_t time, uint32_t axis)
 {
-  (void)data; (void)pointer; (void)time; (void)axis;
+  WaylandState *st = data;
+  (void)pointer; (void)time;
+  if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL)
+    st->axis_acc = 0.0;
 }
 
 static void pointer_axis_discrete(void *data, struct wl_pointer *pointer, uint32_t axis, int32_t discrete)
 {
-  (void)data; (void)pointer; (void)axis; (void)discrete;
+  WaylandState *st = data;
+  (void)pointer;
+  if (!st->pointer_on_popup || axis != WL_POINTER_AXIS_VERTICAL_SCROLL || discrete == 0)
+    return;
+  st->axis_discrete_seen = true;
+  st->axis_acc = 0.0;
+  forward_special_key(st, discrete < 0 ? XK_Page_Up : XK_Page_Down);
 }
 
 static const struct wl_pointer_listener pointer_listener = {
@@ -589,7 +671,10 @@ static void im_done(void *data, struct zwp_input_method_v2 *im)
 
   if (st->pending_activate && !st->active) {
     st->active = true;
-    if (st->gcin) {
+    if (st->debug)
+      fprintf(stderr, "gcin-wayland: activate (hint=0x%x purpose=%u)\n",
+              st->content_hint, st->content_purpose);
+    if (ensure_gcin_connected(st)) {
       int ret = 0;
       gcin_im_client_focus_in(st->gcin);
       gcin_im_client_set_flags(st->gcin,
@@ -822,10 +907,25 @@ static void cleanup(WaylandState *st)
   gcin_im_client_close(st->gcin);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
   WaylandState st;
   memset(&st, 0, sizeof(st));
+  for (int i = 1; i < argc; i++) {
+    if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
+      printf("Usage: %s [-h|--help] [-v|--version] [-d|--debug]\n", argv[0]);
+      return 0;
+    } else if (!strcmp(argv[i], "-v") || !strcmp(argv[i], "--version")) {
+      printf("gcin-wayland %s\n", GCIN_VERSION);
+      return 0;
+    } else if (!strcmp(argv[i], "-d") || !strcmp(argv[i], "--debug")) {
+      st.debug = true;
+    } else {
+      fprintf(stderr, "gcin-wayland: unknown option: %s\n", argv[i]);
+      fprintf(stderr, "Usage: %s [-h|--help] [-v|--version] [-d|--debug]\n", argv[0]);
+      return 2;
+    }
+  }
 #if defined(__linux__)
   st.repeat_fd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
 #elif defined(__FreeBSD__)

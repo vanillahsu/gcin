@@ -1,0 +1,14 @@
+[Unit]
+Description=gcin native Wayland input-method-v2 bridge
+Documentation=man:gcin-wayland(1)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/gcin-wayland
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
