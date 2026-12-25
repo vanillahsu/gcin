@@ -1,4 +1,4 @@
-.TH GCIN-WAYLAND 1 "19 DEC 2026" "GCIN 2.9.4" "gcin input method platform"
+.TH GCIN-WAYLAND 1 "25 DEC 2026" "GCIN 2.9.4" "gcin input method platform"
 .SH NAME
 gcin-wayland \- native Wayland input-method-v2 bridge for gcin
 .SH SYNOPSIS
@@ -20,6 +20,15 @@ handles key repeat via
 .BR kqueue
 (FreeBSD),
 and renders the candidate popup window using Wayland shared memory buffers and PangoCairo.
+It supports selecting candidates by mouse click via
+.BR wl_pointer ,
+per-output HiDPI scaling via
+.BR wl_surface.enter ,
+and fractional scaling via
+.B wp_fractional_scale_v1
+and
+.B wp_viewporter
+(falling back to integer buffer scaling when unavailable).
 .PP
 This bridge requires a Wayland compositor that supports both
 .B zwp_input_method_v2
@@ -59,6 +68,30 @@ stop any conflicting input method or on-screen keyboard first (for example
 or
 .B squeekboard
 which is enabled by default on Raspberry Pi OS Bookworm).
+.SH CONFIGURATION
+The candidate popup reads the following files under
+.I ~/.gcin/config/
+and hot-reloads them automatically when their modification time changes:
+.TP
+.B gcin-font-name
+Pango font family name for candidates (default:
+.BR Sans ).
+.TP
+.BR gcin-font-size-tsin-presel ", " gcin-font-size
+Font size in points (8\(en72, default: 13).
+.TP
+.BR gcin-win-color-use ", " gcin-win-color-bg ", " gcin-win-color-fg
+Set
+.B gcin-win-color-use
+to non-zero to override the popup background and foreground colors using hex values
+(for example
+.BR #rrggbb ).
+.TP
+.B gcin-sel-key-color
+Hex color used to highlight selection keys.
+.TP
+.B gtab-vertical-select
+When non-zero, displays candidates vertically instead of horizontally.
 .SH ENVIRONMENT
 .TP
 .B WAYLAND_DISPLAY
