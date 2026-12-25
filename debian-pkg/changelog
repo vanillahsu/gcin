@@ -1,3 +1,15 @@
+gcin (2.9.4+patchkit-4) unstable; urgency=low
+
+  * Add wl_pointer click-to-select candidate support in gcin-wayland.
+  * Add wp_fractional_scale_v1 + wp_viewporter fractional scaling support
+    in gcin-wayland with integer buffer scale fallback.
+  * Support configurable gcin-font-name with hot-reload in gcin-wayland.
+  * Clean up GTK 3 deprecation warnings while preserving GTK 2 compatibility.
+  * Ensure release workflow creates GitHub Releases and builds arm64 debs;
+    update gcin-wayland(1) man page.
+
+ -- Vanilla Hsu <vanillahsu@gmail.com>  Fri, 25 Dec 2026 14:15:00 +0800
+
 gcin (2.9.4+patchkit-3) unstable; urgency=low
 
   * Track per-output HiDPI scale via wl_surface.enter in gcin-wayland.
