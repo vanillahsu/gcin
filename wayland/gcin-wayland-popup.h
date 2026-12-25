@@ -4,6 +4,10 @@
 #include <time.h>
 #include <wayland-client.h>
 
+struct wp_fractional_scale_manager_v1;
+struct wp_fractional_scale_v1;
+struct wp_viewporter;
+struct wp_viewport;
 struct zwp_input_method_v2;
 struct zwp_input_popup_surface_v2;
 
@@ -21,9 +25,14 @@ typedef struct {
   struct zwp_input_method_v2 *im;
   struct wl_surface *surface;
   struct zwp_input_popup_surface_v2 *popup;
+  struct wp_fractional_scale_manager_v1 *fractional_scale_manager;
+  struct wp_fractional_scale_v1 *fractional_scale;
+  struct wp_viewporter *viewporter;
+  struct wp_viewport *viewport;
   const struct wl_surface_listener *surface_listener;
   void *surface_listener_data;
   int scale;
+  int scale_120;
   int font_size;
   int use_custom_colors;
   int vertical;
@@ -38,6 +47,9 @@ typedef struct {
 void gcin_wayland_popup_init(GcinWaylandPopup *p, struct wl_compositor *compositor,
                              struct wl_shm *shm, struct zwp_input_method_v2 *im);
 void gcin_wayland_popup_set_scale(GcinWaylandPopup *p, int scale);
+void gcin_wayland_popup_set_fractional_scale(GcinWaylandPopup *p,
+                                             struct wp_fractional_scale_manager_v1 *fs_mgr,
+                                             struct wp_viewporter *viewporter);
 void gcin_wayland_popup_set_surface_listener(GcinWaylandPopup *p,
                                              const struct wl_surface_listener *listener,
                                              void *data);

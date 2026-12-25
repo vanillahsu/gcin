@@ -609,12 +609,12 @@ if(GCIN_USE_WAYLAND)
   pkg_check_modules(WAYLAND_DEPS REQUIRED IMPORTED_TARGET wayland-client xkbcommon pangocairo)
   find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
   set(GCIN_WAYLAND_PROTOCOLS_DIR "${CMAKE_SOURCE_DIR}/wayland/protocols" CACHE PATH
-    "Directory holding input-method-unstable-v2.xml and virtual-keyboard-unstable-v1.xml")
+    "Directory holding Wayland protocol XMLs (input-method-unstable-v2, virtual-keyboard-unstable-v1, fractional-scale-v1, viewporter)")
 
   set(WL_GEN_DIR "${CMAKE_BINARY_DIR}/wayland")
   file(MAKE_DIRECTORY "${WL_GEN_DIR}")
   set(WL_GEN_SOURCES "")
-  foreach(proto input-method-unstable-v2 virtual-keyboard-unstable-v1)
+  foreach(proto input-method-unstable-v2 virtual-keyboard-unstable-v1 fractional-scale-v1 viewporter)
     set(xml "${GCIN_WAYLAND_PROTOCOLS_DIR}/${proto}.xml")
     if(NOT EXISTS "${xml}")
       message(FATAL_ERROR "GCIN_USE_WAYLAND needs ${xml} (set GCIN_WAYLAND_PROTOCOLS_DIR)")
@@ -632,7 +632,7 @@ if(GCIN_USE_WAYLAND)
 
   add_executable(gcin-wayland wayland/gcin-wayland.c wayland/gcin-wayland-popup.c ${WL_GEN_SOURCES})
   target_include_directories(gcin-wayland PRIVATE "${WL_GEN_DIR}" wayland im-client ${CMAKE_SOURCE_DIR})
-  target_link_libraries(gcin-wayland PRIVATE gcin-im-client PkgConfig::WAYLAND_DEPS PkgConfig::X11)
+  target_link_libraries(gcin-wayland PRIVATE gcin-im-client PkgConfig::WAYLAND_DEPS PkgConfig::X11 m)
   gcin_uses_private_libs(gcin-wayland)
   install(TARGETS gcin-wayland RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT wayland)
   install(FILES man/gcin-wayland.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1

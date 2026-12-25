@@ -12,6 +12,9 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <math.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,7 +26,9 @@
 #include <cairo.h>
 #include <pango/pangocairo.h>
 
+#include "fractional-scale-v1-client-protocol.h"
 #include "input-method-unstable-v2-client-protocol.h"
+#include "viewporter-client-protocol.h"
 
 #define POPUP_PAD_X 10
 #define POPUP_PAD_Y 6
@@ -82,6 +87,25 @@ static void popup_text_input_rectangle(void *data, struct zwp_input_popup_surfac
 static const struct zwp_input_popup_surface_v2_listener popup_listener = {
   .text_input_rectangle = popup_text_input_rectangle,
 };
+
+static void fractional_scale_preferred_scale(void *data,
+                                             struct wp_fractional_scale_v1 *fs,
+                                             uint32_t scale)
+{
+  GcinWaylandPopup *p = data;
+  (void)fs;
+  if (scale > 0 && scale <= 12000)
+    p->scale_120 = (int)scale;
+}
+
+static const struct wp_fractional_scale_v1_listener fractional_scale_listener = {
+  .preferred_scale = fractional_scale_preferred_scale,
+};
+
+static bool use_fractional_scale(const GcinWaylandPopup *p)
+{
+  return p->fractional_scale_manager != NULL && p->viewporter != NULL;
+}
 
 static int read_conf_str(const char *name, char *buf, size_t len)
 {
@@ -188,6 +212,7 @@ void gcin_wayland_popup_init(GcinWaylandPopup *p, struct wl_compositor *composit
   p->shm = shm;
   p->im = im;
   p->scale = 1;
+  p->scale_120 = 120;
   load_popup_style(p);
 }
 
@@ -196,6 +221,14 @@ void gcin_wayland_popup_set_scale(GcinWaylandPopup *p, int scale)
   if (scale < 1)
     scale = 1;
   p->scale = scale;
+}
+
+void gcin_wayland_popup_set_fractional_scale(GcinWaylandPopup *p,
+                                             struct wp_fractional_scale_manager_v1 *fs_mgr,
+                                             struct wp_viewporter *viewporter)
+{
+  p->fractional_scale_manager = fs_mgr;
+  p->viewporter = viewporter;
 }
 
 void gcin_wayland_popup_set_surface_listener(GcinWaylandPopup *p,
@@ -211,6 +244,14 @@ void gcin_wayland_popup_hide(GcinWaylandPopup *p)
   free(p->hitboxes);
   p->hitboxes = NULL;
   p->hitbox_count = 0;
+  if (p->fractional_scale) {
+    wp_fractional_scale_v1_destroy(p->fractional_scale);
+    p->fractional_scale = NULL;
+  }
+  if (p->viewport) {
+    wp_viewport_destroy(p->viewport);
+    p->viewport = NULL;
+  }
   if (p->popup) {
     zwp_input_popup_surface_v2_destroy(p->popup);
     p->popup = NULL;
@@ -219,6 +260,7 @@ void gcin_wayland_popup_hide(GcinWaylandPopup *p)
     wl_surface_destroy(p->surface);
     p->surface = NULL;
   }
+  p->scale_120 = 120;
 }
 
 char gcin_wayland_popup_hit_test(const GcinWaylandPopup *p, int x, int y)
@@ -360,11 +402,36 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
     total_w += POPUP_PAD_X * 2;
     total_h = max_h + POPUP_PAD_Y * 2;
   }
+  if (total_w <= 0 || total_h <= 0)
+    goto out_layout;
+  bool frac = use_fractional_scale(p);
   int scale = p->scale > 0 ? p->scale : 1;
-  int buf_w = total_w * scale;
-  int buf_h = total_h * scale;
+  int buf_w, buf_h;
+  double scale_x, scale_y;
+  if (frac) {
+    int scale_120 = p->scale_120 > 0 ? p->scale_120 : 120;
+    long long bw = llround((double)total_w * (double)scale_120 / 120.0);
+    long long bh = llround((double)total_h * (double)scale_120 / 120.0);
+    if (bw < 1)
+      bw = 1;
+    if (bh < 1)
+      bh = 1;
+    if (bw > INT32_MAX || bh > INT32_MAX)
+      goto out_layout;
+    buf_w = (int)bw;
+    buf_h = (int)bh;
+    scale_x = (double)buf_w / (double)total_w;
+    scale_y = (double)buf_h / (double)total_h;
+  } else {
+    if (total_w > INT32_MAX / scale || total_h > INT32_MAX / scale)
+      goto out_layout;
+    buf_w = total_w * scale;
+    buf_h = total_h * scale;
+    scale_x = (double)scale;
+    scale_y = (double)scale;
+  }
   int stride = cairo_format_stride_for_width(CAIRO_FORMAT_ARGB32, buf_w);
-  if (total_w <= 0 || total_h <= 0 || buf_w <= 0 || buf_h <= 0 || stride <= 0 ||
+  if (buf_w <= 0 || buf_h <= 0 || stride <= 0 ||
       (size_t)buf_h > (size_t)INT32_MAX / (size_t)stride)
     goto out_layout;
   size_t shm_size = (size_t)stride * (size_t)buf_h;
@@ -383,7 +450,7 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   cairo_surface_t *surf = cairo_image_surface_create_for_data(
       (unsigned char *)data, CAIRO_FORMAT_ARGB32, buf_w, buf_h, stride);
   cairo_t *cr = cairo_create(surf);
-  cairo_scale(cr, (double)scale, (double)scale);
+  cairo_scale(cr, scale_x, scale_y);
 
   /* Background + border */
   cairo_set_source_rgb(cr, p->bg[0], p->bg[1], p->bg[2]);
@@ -459,6 +526,13 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
       wl_surface_add_listener(p->surface, p->surface_listener, p->surface_listener_data);
     p->popup = zwp_input_method_v2_get_input_popup_surface(p->im, p->surface);
     zwp_input_popup_surface_v2_add_listener(p->popup, &popup_listener, p);
+    if (frac) {
+      p->viewport = wp_viewporter_get_viewport(p->viewporter, p->surface);
+      p->fractional_scale = wp_fractional_scale_manager_v1_get_fractional_scale(
+          p->fractional_scale_manager, p->surface);
+      wp_fractional_scale_v1_add_listener(p->fractional_scale,
+                                          &fractional_scale_listener, p);
+    }
   }
 
   struct wl_shm_pool *pool = wl_shm_create_pool(p->shm, fd, (int32_t)shm_size);
@@ -470,8 +544,13 @@ void gcin_wayland_popup_update(GcinWaylandPopup *p, const char *candidates,
   munmap(data, shm_size);
   close(fd);
 
-  if (wl_surface_get_version(p->surface) >= 3)
+  if (p->viewport) {
+    if (wl_surface_get_version(p->surface) >= 3)
+      wl_surface_set_buffer_scale(p->surface, 1);
+    wp_viewport_set_destination(p->viewport, total_w, total_h);
+  } else if (wl_surface_get_version(p->surface) >= 3) {
     wl_surface_set_buffer_scale(p->surface, scale);
+  }
   wl_surface_attach(p->surface, buffer, 0, 0);
   wl_surface_damage_buffer(p->surface, 0, 0, buf_w, buf_h);
   wl_surface_commit(p->surface);

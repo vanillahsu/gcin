@@ -32,9 +32,11 @@
 #include <wayland-client.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "fractional-scale-v1-client-protocol.h"
 #include "gcin-im-client.h"
 #include "gcin-wayland-popup.h"
 #include "input-method-unstable-v2-client-protocol.h"
+#include "viewporter-client-protocol.h"
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 
 /* Values from text-input-unstable-v3.xml content_hint / content_purpose. */
@@ -68,6 +70,8 @@ typedef struct {
   struct zwp_input_method_keyboard_grab_v2 *grab;
   struct zwp_virtual_keyboard_manager_v1 *vkb_manager;
   struct zwp_virtual_keyboard_v1 *vkb;
+  struct wp_fractional_scale_manager_v1 *fractional_scale_manager;
+  struct wp_viewporter *viewporter;
   GcinWaylandPopup popup;
 
   struct xkb_context *xkb_ctx;
@@ -738,6 +742,12 @@ static void registry_global(void *data, struct wl_registry *registry,
   } else if (!strcmp(interface, zwp_virtual_keyboard_manager_v1_interface.name) && !st->vkb_manager) {
     uint32_t bind_ver = version < 1 ? version : 1;
     st->vkb_manager = wl_registry_bind(registry, name, &zwp_virtual_keyboard_manager_v1_interface, bind_ver);
+  } else if (!strcmp(interface, wp_fractional_scale_manager_v1_interface.name) &&
+             !st->fractional_scale_manager) {
+    st->fractional_scale_manager =
+        wl_registry_bind(registry, name, &wp_fractional_scale_manager_v1_interface, 1);
+  } else if (!strcmp(interface, wp_viewporter_interface.name) && !st->viewporter) {
+    st->viewporter = wl_registry_bind(registry, name, &wp_viewporter_interface, 1);
   }
 }
 
@@ -771,6 +781,10 @@ static void cleanup(WaylandState *st)
     st->repeat_fd = -1;
   }
   gcin_wayland_popup_destroy(&st->popup);
+  if (st->fractional_scale_manager)
+    wp_fractional_scale_manager_v1_destroy(st->fractional_scale_manager);
+  if (st->viewporter)
+    wp_viewporter_destroy(st->viewporter);
   if (st->vkb)
     zwp_virtual_keyboard_v1_destroy(st->vkb);
   if (st->vkb_manager)
@@ -859,6 +873,7 @@ int main(void)
   st.im = zwp_input_method_manager_v2_get_input_method(st.im_manager, st.seat);
   zwp_input_method_v2_add_listener(st.im, &im_listener, &st);
   gcin_wayland_popup_init(&st.popup, st.compositor, st.shm, st.im);
+  gcin_wayland_popup_set_fractional_scale(&st.popup, st.fractional_scale_manager, st.viewporter);
   gcin_wayland_popup_set_surface_listener(&st.popup, &surface_listener, &st);
   if (st.output_scale >= 1)
     gcin_wayland_popup_set_scale(&st.popup, st.output_scale);
