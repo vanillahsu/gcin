@@ -1,8 +1,13 @@
-.TH GCIN-WAYLAND 1 "25 DEC 2026" "GCIN 2.9.4" "gcin input method platform"
+.TH GCIN-WAYLAND 1 "2026-12-30" "GCIN 2.9.4" "gcin input method platform"
 .SH NAME
 gcin-wayland \- native Wayland input-method-v2 bridge for gcin
 .SH SYNOPSIS
 .B gcin-wayland
+.RB [ \-h | \-\-help ]
+.RB [ \-v | \-\-version ]
+.RB [ \-d | \-\-debug ]
+.RB [ \-s | \-\-socket
+.IR name ]
 .SH DESCRIPTION
 .B gcin-wayland
 bridges native Wayland clients speaking
@@ -20,7 +25,10 @@ handles key repeat via
 .BR kqueue
 (FreeBSD),
 and renders the candidate popup window using Wayland shared memory buffers and PangoCairo.
-It supports selecting candidates by mouse click via
+It supports selecting candidates by mouse click,
+mouse wheel paging,
+clickable up/down page arrows,
+and pointer hover highlight via
 .BR wl_pointer ,
 per-output HiDPI scaling via
 .BR wl_surface.enter ,
@@ -29,6 +37,12 @@ and fractional scaling via
 and
 .B wp_viewporter
 (falling back to integer buffer scaling when unavailable).
+If the connection to the
+.BR gcin (1)
+daemon is lost (for example when the daemon restarts),
+.B gcin-wayland
+automatically reconnects (rate-limited to one attempt every two seconds)
+and restores active input-method focus and flags.
 .PP
 This bridge requires a Wayland compositor that supports both
 .B zwp_input_method_v2
@@ -43,6 +57,25 @@ or
 .PP
 Password and sensitive input fields are bypassed automatically so that
 typed secrets are never intercepted or shown as preedit text.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Display a short usage message and exit.
+.TP
+.BR \-v ", " \-\-version
+Print the program version and exit.
+.TP
+.BR \-d ", " \-\-debug
+Enable diagnostic logging to standard error,
+including compositor protocol capabilities, activation state,
+and daemon reconnection events.
+.TP
+.BR \-s ", " \-\-socket " " \fIname\fR
+Connect to the specified Wayland compositor socket
+.I name
+instead of the default
+.B WAYLAND_DISPLAY
+value.
 .SH USAGE
 Start
 .BR gcin (1)
@@ -68,6 +101,22 @@ stop any conflicting input method or on-screen keyboard first (for example
 or
 .B squeekboard
 which is enabled by default on Raspberry Pi OS Bookworm).
+.PP
+A
+.B systemd
+user service template,
+.BR gcin-wayland.service ,
+is installed at
+.IR <datadir>/gcin/gcin-wayland.service
+(typically
+.IR /usr/share/gcin/gcin-wayland.service
+or
+.IR /usr/local/share/gcin/gcin-wayland.service ).
+Copy or link it into
+.I ~/.config/systemd/user/
+and enable it with
+.B "systemctl \-\-user enable \-\-now gcin-wayland.service"
+to start the bridge automatically with your Wayland session.
 .SH CONFIGURATION
 The candidate popup reads the following files under
 .I ~/.gcin/config/

@@ -46,7 +46,7 @@ jobs:
             label: trixie-arm64
             runner: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build Debian packages
         run: |
           ./scripts/build-deb.sh -b ${{ matrix.base }} -e -o "dist/${{ matrix.label }}"
@@ -54,7 +54,7 @@ jobs:
         run: |
           mv "dist/${{ matrix.label }}/SHA256SUMS" "dist/${{ matrix.label }}/SHA256SUMS-${{ matrix.label }}"
       - name: Upload workflow artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: debs-${{ matrix.label }}
           path: dist/${{ matrix.label }}/*

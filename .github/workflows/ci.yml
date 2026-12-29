@@ -14,7 +14,7 @@ jobs:
       matrix:
         base: ['debian:12', 'debian:13']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Run the test suite
         run: tests/docker-run.sh -b ${{ matrix.base }}
 
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build each optional feature turned off
         run: |
           docker build -q -t gcin-test -f tests/Dockerfile tests
