@@ -78,5 +78,5 @@ list(APPEND TABLES ${CMAKE_CURRENT_BINARY_DIR}/tsin-1.src)
 add_custom_target(data_tables ALL DEPENDS ${TABLES})
 
 install(FILES ${TABLES}
-  symbol-table gtab.list phrase.table phrase-ctrl.table hangul-phrase.txt
+  symbol-table gtab.list phrase.table phrase-ctrl.table hangul-phrase.txt emoji-phrase.txt
   DESTINATION ${GCIN_TABLE_DIR})

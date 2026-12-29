@@ -4,7 +4,7 @@ EN e !EN gcin_tray.png
 # ↓↓↓ ~/.gcin/symbol-table
 符號表 4 !SYMBOL_TABLE symbol_table.png
 符號小鍵盤 , symbols.gtab symbols.png
-Emoji / emoji.gtab symbols.png
+Emoji / emoji.gtab emoji.png
 
 #####注音/拼音類#########
 注音 3 !PHO juyin.png

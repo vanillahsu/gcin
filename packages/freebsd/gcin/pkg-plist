@@ -47,6 +47,7 @@ share/applications/gcin-tools.desktop
 %%DATADIR%%/table/colemak.kbm
 %%DATADIR%%/table/dayi3.gtab
 %%DATADIR%%/table/dvorak.kbm
+%%DATADIR%%/table/emoji-phrase.txt
 %%DATADIR%%/table/emoji.gtab
 %%DATADIR%%/table/en-american
 %%DATADIR%%/table/en-american.idx
@@ -101,6 +102,7 @@ share/icons/gcin/cj.png
 share/icons/gcin/cj5.png
 share/icons/gcin/cj543.png
 share/icons/gcin/dayi3.png
+share/icons/gcin/emoji.png
 share/icons/gcin/en-gcin-A.png
 share/icons/gcin/en-gcin.png
 share/icons/gcin/en-gtab-A.png
