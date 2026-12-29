@@ -71,6 +71,20 @@ class Typing(GcinTest):
             self.assertEqual(c.key('1'), '日')
             self.assertClean(d)
 
+    def test_emoji(self):
+        with Daemon() as d:
+            c = Client(d)
+            c.switch('/')
+            out = c.type('smile ')
+            if not out:
+                out = c.key('1')
+            self.assertEqual(out, '😀')
+            out = c.type('tw ')
+            if not out:
+                out = c.key('1')
+            self.assertEqual(out, '🇹🇼')
+            self.assertClean(d)
+
     def chewing(self, steps, conf=None):
         if not os.path.exists(ASAN_PREFIX + '/lib/gcin/chewing-module.so'):
             self.skipTest('built without libchewing')

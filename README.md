@@ -126,7 +126,8 @@ gcin &
 - **Qt 5 / Qt 6**：module 是 `platforminputcontexts` 的 plugin，`QT_IM_MODULE=gcin` 就會使用。
 - **原生 Wayland（`gcin-wayland`）**：在支援 `zwp_input_method_v2` 與 `zwp_virtual_keyboard_v1` 的 compositor（如 Sway、Hyprland、labwc、cage 等 wlroots 系列）下，可於啟動 `gcin` 後再執行 `gcin-wayland &`，讓純 `text-input-v3` 程式也能輸入並使用原生候選字視窗；Weston（使用 v1）與 GNOME Mutter 目前不支援此協議，仍需透過 `GTK_IM_MODULE=gcin` / `QT_IM_MODULE=gcin`。
   - 若出現 `another input method is already active`，代表已有其他程式佔住 `zwp_input_method_v2`（常見為 `fcitx5`、`ibus` 或虛擬鍵盤如 Raspberry Pi OS Bookworm 預設自動啟動的 `squeekboard`）；請先停止該程式（例如 `pkill -x squeekboard`），或於系統設定停用螢幕虛擬鍵盤後再啟動 `gcin-wayland`。
-  - 候選窗會自動從 `~/.gcin/config/` 讀取字型大小、配色與垂直選字窗設定（`gtab-vertical-select`），並支援檔案變更時熱重載。
+  - 候選窗會自動從 `~/.gcin/config/` 讀取字型家族（`gcin-font-name`）、字型大小、配色與垂直選字窗設定（`gtab-vertical-select`），並支援檔案變更時熱重載；另外支援滑鼠點擊選字、滾輪與點擊 `▲`/`▼` 箭頭翻頁、以及 `wp_fractional_scale_v1` + `wp_viewporter` 非整數縮放。
+  - 常用參數：`--help`、`--version`、`--debug`；亦附 systemd user unit 範本 `gcin-wayland.service`（安裝於 `<datadir>/gcin/`）。
 - **Raspberry Pi OS Bookworm / `labwc`（含 reTerminal）設定範例**：
   1. 在 **Preferences → Raspberry Pi Configuration → Display → On-screen keyboard** 關掉 `squeekboard`。
   2. 在 `~/.config/labwc/environment` 寫入（原生 Wayland 程式走 `gcin-wayland`，XWayland 程式走 XIM）：
@@ -152,6 +153,11 @@ gcin &
 
 按 Ctrl-Space 叫出 gcin 視窗。在視窗上輸入法名稱的按鈕按滑鼠右鍵，會打開設定程式
 gcin-tools；按左鍵會打開符號輸入視窗。
+
+### Emoji 輸入法
+
+在輸入法選單切換到 **Emoji**（`emoji.gtab`，共用切換鍵 `/`），即可在 X11 或 `gcin-wayland` 下直接輸入英文 shortcode 選取 emoji 上字（例如 `smile` → 😀、`heart` → ❤️、`thumbsup` → 👍、`tw` → 🇹🇼、`rocket` → 🚀）。
+Debian / Raspberry Pi OS 請確認已安裝 `fonts-noto-color-emoji` 以顯示彩色圖示。
 
 ### 3.2. 詞音輸入法
 
