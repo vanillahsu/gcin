@@ -1,6 +1,6 @@
 PORTNAME=	gcin
 DISTVERSION=	2.9.4
-PORTREVISION?=	2
+PORTREVISION?=	6
 CATEGORIES=	chinese textproc gnome
 
 MAINTAINER=	vanilla@FreeBSD.org
@@ -11,7 +11,7 @@ LICENSE?=	LGPL21
 
 USE_GITHUB=	yes
 GH_ACCOUNT=	vanillahsu
-GH_TAGNAME=	v2.9.4-patchkit.2
+GH_TAGNAME=	v2.9.4-patchkit.6
 
 BUILD_GCIN_LIST?=	base
 

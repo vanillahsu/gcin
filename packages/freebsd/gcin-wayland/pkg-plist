@@ -1,2 +1,3 @@
 bin/gcin-wayland
+share/gcin/gcin-wayland.service
 share/man/man1/gcin-wayland.1.gz

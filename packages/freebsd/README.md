@@ -4,7 +4,7 @@ Templates for updating `chinese/gcin` and all `chinese/gcin-*` slave ports (incl
 
 ## Layout
 
-- `gcin/Makefile` — master port (`chinese/gcin`) using `USE_GITHUB=yes` (`GH_TAGNAME=v2.9.4-patchkit.2`).
+- `gcin/Makefile` — master port (`chinese/gcin`) using `USE_GITHUB=yes` (`GH_TAGNAME=v2.9.4-patchkit.6`).
   - Drops `ftp/curl` (`ts-contribute` was removed).
   - Drops `shebangfix` (helper scripts now use `/bin/sh`).
   - Defaults `GCIN_USE_WAYLAND=OFF` and handles every `BUILD_GCIN_LIST` target.
