@@ -911,18 +911,26 @@ int main(int argc, char **argv)
 {
   WaylandState st;
   memset(&st, 0, sizeof(st));
+  const char *wl_socket = NULL;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
-      printf("Usage: %s [-h|--help] [-v|--version] [-d|--debug]\n", argv[0]);
+      printf("Usage: %s [-h|--help] [-v|--version] [-d|--debug] [-s|--socket <name>]\n", argv[0]);
       return 0;
     } else if (!strcmp(argv[i], "-v") || !strcmp(argv[i], "--version")) {
       printf("gcin-wayland %s\n", GCIN_VERSION);
       return 0;
     } else if (!strcmp(argv[i], "-d") || !strcmp(argv[i], "--debug")) {
       st.debug = true;
+    } else if (!strcmp(argv[i], "-s") || !strcmp(argv[i], "--socket")) {
+      if (i + 1 >= argc || !argv[i + 1][0]) {
+        fprintf(stderr, "gcin-wayland: missing argument for %s\n", argv[i]);
+        fprintf(stderr, "Usage: %s [-h|--help] [-v|--version] [-d|--debug] [-s|--socket <name>]\n", argv[0]);
+        return 2;
+      }
+      wl_socket = argv[++i];
     } else {
       fprintf(stderr, "gcin-wayland: unknown option: %s\n", argv[i]);
-      fprintf(stderr, "Usage: %s [-h|--help] [-v|--version] [-d|--debug]\n", argv[0]);
+      fprintf(stderr, "Usage: %s [-h|--help] [-v|--version] [-d|--debug] [-s|--socket <name>]\n", argv[0]);
       return 2;
     }
   }
@@ -943,9 +951,12 @@ int main(int argc, char **argv)
     return 1;
   }
 
-  st.display = wl_display_connect(NULL);
+  st.display = wl_display_connect(wl_socket);
   if (!st.display) {
-    fprintf(stderr, "gcin-wayland: cannot connect to Wayland display\n");
+    if (wl_socket)
+      fprintf(stderr, "gcin-wayland: cannot connect to Wayland display '%s'\n", wl_socket);
+    else
+      fprintf(stderr, "gcin-wayland: cannot connect to Wayland display\n");
     cleanup(&st);
     return 1;
   }
@@ -978,6 +989,17 @@ int main(int argc, char **argv)
   if (st.output_scale >= 1)
     gcin_wayland_popup_set_scale(&st.popup, st.output_scale);
   wl_display_roundtrip(st.display);
+
+  if (st.debug) {
+    fprintf(stderr,
+            "gcin-wayland: capabilities wl_seat=%d wl_pointer=%d "
+            "input_method_v2=%d virtual_keyboard_v1=%d "
+            "fractional_scale_v1=%d viewporter=%d output_scale=%d\n",
+            st.seat != NULL, st.pointer != NULL,
+            st.im_manager != NULL, st.vkb_manager != NULL,
+            st.fractional_scale_manager != NULL, st.viewporter != NULL,
+            st.output_scale >= 1 ? st.output_scale : 1);
+  }
 
   int wl_fd = wl_display_get_fd(st.display);
   while (running) {
