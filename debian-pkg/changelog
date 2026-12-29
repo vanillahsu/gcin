@@ -1,3 +1,12 @@
+gcin (2.9.4+patchkit-6) unstable; urgency=low
+
+  * Add emoji.cin shortcode gtab input method (367 entries, works on X11
+    and gcin-wayland) with automated typing test and README documentation.
+  * Remove same-line duplicate emoji entries from data/symbol-table.
+  * Document gcin-wayland CLI options, service unit, and new features.
+
+ -- Vanilla Hsu <vanillahsu@gmail.com>  Tue, 29 Dec 2026 20:32:00 +0800
+
 gcin (2.9.4+patchkit-5) unstable; urgency=low
 
   * Fix release workflow create-release job to pass --repo explicitly.
