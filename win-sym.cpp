@@ -6,8 +6,12 @@
 #include "gtab-buf.h"
 
 static GtkWidget *gwin_sym = NULL;
+static GtkWidget *sym_entry = NULL;
+static GtkWidget *sym_vbox = NULL;
 static int cur_in_method;
 gboolean win_sym_enabled=0;
+
+#define SYM_SEARCH_COLS 12
 
 typedef struct {
   char **sym;
@@ -332,12 +336,145 @@ static void destory_win()
   if (gwin_sym)
     gtk_widget_destroy(gwin_sym);
   gwin_sym = NULL;
+  sym_entry = NULL;
+  sym_vbox = NULL;
+}
+
+static void clear_container(GtkWidget *container)
+{
+  GList *children = gtk_container_get_children(GTK_CONTAINER(container));
+  GList *iter;
+
+  for (iter = children; iter != NULL; iter = iter->next)
+    gtk_widget_destroy(GTK_WIDGET(iter->data));
+  g_list_free(children);
+}
+
+static void add_sym_button(GtkWidget *hbox_row, const char *str)
+{
+  GtkWidget *button = gtk_button_new();
+  GtkWidget *label = gtk_label_new(str);
+
+  gtk_container_add(GTK_CONTAINER(button), label);
+  set_label_font_size(label, gcin_font_size_symbol);
+
+  gtk_container_set_border_width (GTK_CONTAINER (button), 0);
+  gtk_box_pack_start (GTK_BOX (hbox_row), button, FALSE, FALSE, 0);
+
+  if (utf8_str_N((char *)str) > 0) {
+    GString *phos = g_string_new(NULL);
+
+    sym_lookup_key((char *)str, phos);
+
+    if (phos->len) {
+#if GTK_CHECK_VERSION(2,12,0)
+      gtk_widget_set_tooltip_text (button, phos->str);
+#else
+      GtkTooltips *button_pho_tips = gtk_tooltips_new ();
+      gtk_tooltips_set_tip (GTK_TOOLTIPS (button_pho_tips), button, phos->str, NULL);
+#endif
+    }
+
+    g_string_free(phos, TRUE);
+  }
+
+  g_signal_connect (G_OBJECT (button), "clicked",  G_CALLBACK (cb_button_sym), label);
+}
+
+static gboolean sym_matches_query(const char *str, const char *folded_query, const char *raw_query)
+{
+  if (folded_query && g_utf8_validate(str, -1, NULL)) {
+    gchar *folded_str = g_utf8_casefold(str, -1);
+    gboolean matched = (strstr(folded_str, folded_query) != NULL);
+    g_free(folded_str);
+    return matched;
+  }
+
+  return strstr(str, raw_query) != NULL;
+}
+
+static void populate_sym_box(const char *query)
+{
+  if (!sym_vbox)
+    return;
+
+  clear_container(sym_vbox);
+
+  if (query && query[0]) {
+    gchar *folded_query = NULL;
+    if (g_utf8_validate(query, -1, NULL))
+      folded_query = g_utf8_casefold(query, -1);
+
+    GtkWidget *hbox_row = NULL;
+    int col = 0;
+    int pg;
+    for (pg = 0; pg < pagesN; pg++) {
+      int i;
+      for (i = 0; i < pages[pg].symsN; i++) {
+        SYM_ROW *psym = &pages[pg].syms[i];
+        int j;
+        for (j = 0; j < psym->symN; j++) {
+          char *str = psym->sym[j];
+          if (!str[0] || !sym_matches_query(str, folded_query, query))
+            continue;
+
+          if (!hbox_row || col >= SYM_SEARCH_COLS) {
+            hbox_row = gtk_hbox_new (FALSE, 0);
+            gtk_box_pack_start (GTK_BOX (sym_vbox), hbox_row, FALSE, FALSE, 0);
+            gtk_container_set_border_width (GTK_CONTAINER (hbox_row), 0);
+            col = 0;
+          }
+
+          add_sym_button(hbox_row, str);
+          col++;
+        }
+      }
+    }
+
+    g_free(folded_query);
+  } else if (pagesN && idx >= 0 && idx < pagesN) {
+    syms = pages[idx].syms;
+    symsN = pages[idx].symsN;
+
+    int i;
+    for (i = 0; i < symsN; i++) {
+      SYM_ROW *psym = &syms[i];
+      GtkWidget *hbox_row = gtk_hbox_new (FALSE, 0);
+      gtk_box_pack_start (GTK_BOX (sym_vbox), hbox_row, FALSE, FALSE, 0);
+      gtk_container_set_border_width (GTK_CONTAINER (hbox_row), 0);
+
+      int j;
+      for (j = 0; j < psym->symN; j++) {
+        char *str = psym->sym[j];
+        if (!str[0])
+          continue;
+
+        add_sym_button(hbox_row, str);
+      }
+    }
+  }
+
+  if (win_sym_enabled && gwin_sym && GTK_WIDGET_VISIBLE(gwin_sym)) {
+    gtk_widget_show_all(sym_vbox);
+    move_win_sym();
+  }
+}
+
+static void cb_search_changed(GtkEditable *editable, gpointer user_data)
+{
+  (void)user_data;
+  const gchar *text = gtk_entry_get_text(GTK_ENTRY(editable));
+  populate_sym_box(text);
 }
 
 static void disp_win_sym()
 {
   syms = pages[idx].syms;
   symsN = pages[idx].symsN;
+  if (gwin_sym && sym_vbox) {
+    populate_sym_box(sym_entry ? gtk_entry_get_text(GTK_ENTRY(sym_entry)) : NULL);
+    return;
+  }
   destory_win();
 //  win_sym_enabled = 0;
   create_win_sym();
@@ -369,6 +506,9 @@ static gboolean button_scroll_event(GtkWidget *widget,GdkEventScroll *event, gpo
 {
   dbg("button_scroll_event\n");
   if (pagesN < 2)
+    return TRUE;
+
+  if (sym_entry && gtk_entry_get_text(GTK_ENTRY(sym_entry))[0])
     return TRUE;
 
   switch (event->direction) {
@@ -428,57 +568,26 @@ void create_win_sym()
 
   cur_in_method = current_CS->in_method;
 
-  GtkWidget *hbox_top = gtk_hbox_new (FALSE, 0);
-  gtk_container_add (GTK_CONTAINER (gwin_sym), hbox_top);
+  GtkWidget *vbox_root = gtk_vbox_new (FALSE, 0);
+  gtk_container_add (GTK_CONTAINER (gwin_sym), vbox_root);
 
-  GtkWidget *vbox_top = gtk_vbox_new (FALSE, 0);
-  gtk_box_pack_start (GTK_BOX (hbox_top), vbox_top, TRUE, TRUE, 0);
-
-  gtk_container_set_border_width (GTK_CONTAINER (vbox_top), 0);
-
-  int i;
-  for(i=0; i < symsN; i++) {
-    SYM_ROW *psym = &syms[i];
-    GtkWidget *hbox_row = gtk_hbox_new (FALSE, 0);
-    gtk_box_pack_start (GTK_BOX (vbox_top), hbox_row, FALSE, FALSE, 0);
-    gtk_container_set_border_width (GTK_CONTAINER (hbox_row), 0);
-
-    int j;
-    for(j=0; j < psym->symN; j++) {
-      char *str = psym->sym[j];
-
-      if (!str[0])
-         continue;
-
-      GtkWidget *button = gtk_button_new();
-      GtkWidget *label = gtk_label_new(str);
-
-      gtk_container_add(GTK_CONTAINER(button), label);
-      set_label_font_size(label, gcin_font_size_symbol);
-
-      gtk_container_set_border_width (GTK_CONTAINER (button), 0);
-      gtk_box_pack_start (GTK_BOX (hbox_row), button, FALSE, FALSE, 0);
-
-      if (utf8_str_N(str) > 0) {
-        GString *phos = g_string_new(NULL);
-
-        sym_lookup_key(str, phos);
-
-        if (phos->len) {
-#if GTK_CHECK_VERSION(2,12,0)
-          gtk_widget_set_tooltip_text (button, phos->str);
-#else
-          GtkTooltips *button_pho_tips = gtk_tooltips_new ();
-          gtk_tooltips_set_tip (GTK_TOOLTIPS (button_pho_tips), button, phos->str, NULL);
+  sym_entry = gtk_entry_new();
+  gtk_entry_set_width_chars(GTK_ENTRY(sym_entry), 12);
+#if GTK_CHECK_VERSION(3,2,0)
+  gtk_entry_set_placeholder_text(GTK_ENTRY(sym_entry), "Search symbols...");
 #endif
-        }
+  g_signal_connect(G_OBJECT(sym_entry), "changed", G_CALLBACK(cb_search_changed), NULL);
+  gtk_box_pack_start (GTK_BOX (vbox_root), sym_entry, FALSE, FALSE, 0);
 
-        g_string_free(phos, TRUE);
-      }
+  GtkWidget *hbox_top = gtk_hbox_new (FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (vbox_root), hbox_top, TRUE, TRUE, 0);
 
-      g_signal_connect (G_OBJECT (button), "clicked",  G_CALLBACK (cb_button_sym), label);
-    }
-  }
+  sym_vbox = gtk_vbox_new (FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (hbox_top), sym_vbox, TRUE, TRUE, 0);
+
+  gtk_container_set_border_width (GTK_CONTAINER (sym_vbox), 0);
+
+  populate_sym_box(NULL);
 
   gtk_box_pack_start (GTK_BOX (hbox_top), gtk_vseparator_new(), FALSE, FALSE, 0);
 
