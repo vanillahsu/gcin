@@ -47,6 +47,7 @@ share/applications/gcin-tools.desktop
 %%DATADIR%%/table/colemak.kbm
 %%DATADIR%%/table/dayi3.gtab
 %%DATADIR%%/table/dvorak.kbm
+%%DATADIR%%/table/emoji.gtab
 %%DATADIR%%/table/en-american
 %%DATADIR%%/table/en-american.idx
 %%DATADIR%%/table/et.kbm

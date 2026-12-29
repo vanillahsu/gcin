@@ -45,7 +45,7 @@ foreach(name pho s-pho pho-huge s-pho-huge)
 endforeach()
 
 foreach(name NewCJ3 cj ar30 ar30-big dayi3 pinyin jyutping cj5 simplex symbols russian greek
-    cj-punc latin-letters cj543 simplex-punc hangul ar33 array-symbols vims german array10a pho-char)
+    cj-punc latin-letters cj543 simplex-punc hangul ar33 array-symbols vims german array10a pho-char emoji)
   table(gcin2tab ${name}.cin ${name}.gtab)
 endforeach()
 
