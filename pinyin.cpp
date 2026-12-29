@@ -132,8 +132,14 @@ void load_pin_juyin()
   if ((fr=fopen(pinfname,"rb"))==NULL)
      p_err("Cannot open %s", pinfname);
 
-  fread(&pin_juyinN, sizeof(short), 1, fr);
+  if (fread(&pin_juyinN, sizeof(short), 1, fr) != 1 || pin_juyinN < 0) {
+    fclose(fr);
+    p_err("corrupt pinyin table %s", pinfname);
+  }
   pin_juyin = tmalloc(PIN_JUYIN, pin_juyinN);
-  fread(pin_juyin, sizeof(PIN_JUYIN), pin_juyinN, fr);
+  if (fread(pin_juyin, sizeof(PIN_JUYIN), pin_juyinN, fr) != (size_t)pin_juyinN) {
+    fclose(fr);
+    p_err("corrupt pinyin table %s", pinfname);
+  }
   fclose(fr);
 }

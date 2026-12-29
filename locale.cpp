@@ -109,8 +109,6 @@ void utf8_putchar_fp(FILE *fp, char *s)
 
 void utf8_dbg(char *s)
 {
-  int i;
-  int len = utf8_sz(s);
   char tt[5];
   utf8cpy(tt, s);
   dbg("%s", tt);
@@ -209,9 +207,7 @@ void skip_utf8_sigature(FILE *fp)
 {
   char tt[3];
 
-  tt[0]=0;
-  fread(tt, 1, 3, fp);
-  if (memcmp(tt, utf8_sigature, 3)) {
+  if (fread(tt, 1, 3, fp) != 3 || memcmp(tt, utf8_sigature, 3)) {
     rewind(fp);
   }
 }

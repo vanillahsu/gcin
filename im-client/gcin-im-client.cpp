@@ -85,9 +85,7 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
   int dbg_msg = getenv("GCIN_CONNECT_MSG_ON") != NULL;
   int sockfd=0;
   int servlen;
-  char *addr=NULL;
   Server_IP_port srv_ip_port;
-  u_char *pp=NULL;
 
   int uid = getuid();
   if (uid > 0 && uid < 500) {
@@ -111,7 +109,10 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
     dbg("sock %s\n", sock_path);
     if (!sock_path[0])
       goto next;
-	snprintf(serv_addr.sun_path, sizeof(serv_addr.sun_path), "%s", sock_path);
+	size_t sock_path_len = strlen(sock_path);
+	if (sock_path_len >= sizeof(serv_addr.sun_path))
+      goto next;
+	memcpy(serv_addr.sun_path, sock_path, sock_path_len + 1);
 #ifdef SUN_LEN
 	servlen = SUN_LEN(&serv_addr);
 #else
@@ -242,8 +243,10 @@ static GCIN_client_handle *gcin_im_client_reopen(GCIN_client_handle *gcin_ch, Di
     get_gcin_im_srv_sock_path(sock_path, sizeof(sock_path));
   }
 
-  addr = sock_path;
-  snprintf(serv_addr.sun_path, sizeof(serv_addr.sun_path), "%s", sock_path);
+  size_t sock_path_len = strlen(sock_path);
+  if (sock_path_len >= sizeof(serv_addr.sun_path))
+    goto tcp;
+  memcpy(serv_addr.sun_path, sock_path, sock_path_len + 1);
 #ifdef SUN_LEN
   servlen = SUN_LEN(&serv_addr);
 #else
@@ -313,10 +316,11 @@ tcp:
     goto next;
   }
 
-  pp = (u_char *)&srv_ip_port.ip;
   if (dbg_msg)
     dbg("gcin client connected to server %d.%d.%d.%d:%d\n",
-        pp[0], pp[1], pp[2], pp[3], ntohs(srv_ip_port.port));
+        ((u_char *)&srv_ip_port.ip)[0], ((u_char *)&srv_ip_port.ip)[1],
+        ((u_char *)&srv_ip_port.ip)[2], ((u_char *)&srv_ip_port.ip)[3],
+        ntohs(srv_ip_port.port));
 
   tcp = TRUE;
 
@@ -389,6 +393,7 @@ void gcin_im_client_close(GCIN_client_handle *handle)
 
 static void send_req_msg(GCIN_client_handle *handle)
 {
+  (void)handle;
 }
 
 static int gen_req(GCIN_client_handle *handle, u_int req_no, GCIN_req *req)

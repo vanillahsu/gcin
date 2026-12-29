@@ -43,7 +43,7 @@ static gboolean pho_file_ok(char *fname)
 
   if (!idxN || itemN < 0 || areaN < 0)
     goto done;
-  if ((gint64)size < (gint64)head + (gint64)idxN * sizeof(PHO_IDX) + (gint64)itemN * sizeof(PHO_ITEM) + areaN)
+  if ((gint64)size < (gint64)head + (gint64)idxN * (gint64)sizeof(PHO_IDX) + (gint64)itemN * (gint64)sizeof(PHO_ITEM) + (gint64)areaN)
     goto done;
 
   {
@@ -125,15 +125,21 @@ void pho_load()
     p_err("err fopen %s:%s\n", phofname, sys_err_strA());
   }
 
-  fread(&idxnum_pho,sizeof(u_short),1,fr);
-  fread(&idxnum_pho,sizeof(u_short),1,fr);
-  fread(&ch_phoN,sizeof(int),1,fr);
-  fread(&pho_phrase_area_sz, sizeof(pho_phrase_area_sz), 1,fr);
+  if (fread(&idxnum_pho, sizeof(u_short), 1, fr) != 1 ||
+      fread(&idxnum_pho, sizeof(u_short), 1, fr) != 1 ||
+      fread(&ch_phoN, sizeof(int), 1, fr) != 1 ||
+      fread(&pho_phrase_area_sz, sizeof(pho_phrase_area_sz), 1, fr) != 1) {
+    fclose(fr);
+    p_err("corrupt phonetic table %s", phofname);
+  }
 
   if (idx_pho)
     free(idx_pho);
   idx_pho = tmalloc(PHO_IDX, idxnum_pho + 1);
-  fread(idx_pho, sizeof(PHO_IDX), idxnum_pho, fr);
+  if (fread(idx_pho, sizeof(PHO_IDX), idxnum_pho, fr) != (size_t)idxnum_pho) {
+    fclose(fr);
+    p_err("corrupt phonetic table %s", phofname);
+  }
   dbg("idxnum_pho:%d ch_phoN:%d pho_phrase_area_sz:%d\n", idxnum_pho, ch_phoN, pho_phrase_area_sz);
 
   ch_pho_ofs = ftell(fr);
@@ -144,7 +150,10 @@ void pho_load()
   if (!(ch_pho=tmalloc(PHO_ITEM, ch_phoN)))
     p_err("malloc error");
 
-  fread(ch_pho,sizeof(PHO_ITEM), ch_phoN, fr);
+  if (fread(ch_pho, sizeof(PHO_ITEM), ch_phoN, fr) != (size_t)ch_phoN) {
+    fclose(fr);
+    p_err("corrupt phonetic table %s", phofname);
+  }
 //  dbg("ch_phoN:%d  %d\n", ch_phoN, idxnum_pho);
   if (pho_phrase_area) {
     free(pho_phrase_area);
@@ -152,7 +161,10 @@ void pho_load()
   }
   if (pho_phrase_area_sz) {
     pho_phrase_area = tmalloc(char, pho_phrase_area_sz);
-    fread(pho_phrase_area, 1,pho_phrase_area_sz, fr);
+    if (fread(pho_phrase_area, 1, pho_phrase_area_sz, fr) != (size_t)pho_phrase_area_sz) {
+      fclose(fr);
+      p_err("corrupt phonetic table %s", phofname);
+    }
 #if 0
     dbg("pho_phrase loaded %d\n", pho_phrase_area_sz);
     int i;

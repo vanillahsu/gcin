@@ -319,13 +319,15 @@ void init_gtab(int inmdno)
   if (th.flag & FLAG_PHRASE_AUTO_SKIP_ENDKEY)
     dbg("PHRASE_AUTO_SKIP_ENDKEY\n");
 
-  fread(ttt, 1, th.KeyS, fp);
+  if (fread(ttt, 1, th.KeyS, fp) != (size_t)th.KeyS)
+    goto bad_table;
   dbg("KeyS %d\n", th.KeyS);
 
   if (inp->keyname)
     free(inp->keyname);
   inp->keyname = tmalloc(char, (th.KeyS + 3) * CH_SZ);
-  fread(inp->keyname, CH_SZ, th.KeyS, fp);
+  if (fread(inp->keyname, CH_SZ, th.KeyS, fp) != (size_t)th.KeyS)
+    goto bad_table;
 
   for(i=0; i < th.KeyS; i++)
     if (ttt[i] < 0 || !utf8_ch_ok((u_char *)&inp->keyname[i*CH_SZ]))
@@ -436,7 +438,8 @@ void init_gtab(int inmdno)
 
   free(inp->idx1);
   inp->idx1 = tmalloc(gtab_idx1_t, th.KeyS+1);
-  fread(inp->idx1, sizeof(gtab_idx1_t), th.KeyS+1, fp);
+  if (fread(inp->idx1, sizeof(gtab_idx1_t), th.KeyS+1, fp) != (size_t)(th.KeyS+1))
+    goto bad_table;
 #if NEED_SWAP
   for(i=0; i <= th.KeyS+1; i++)
     swap_byte_4(&inp->idx1[i]);
@@ -454,7 +457,8 @@ void init_gtab(int inmdno)
       p_err("malloc err");
     }
 
-    fread(inp->tbl64, sizeof(ITEM64), th.DefC, fp);
+    if (fread(inp->tbl64, sizeof(ITEM64), th.DefC, fp) != (size_t)th.DefC)
+      goto bad_table;
 #if NEED_SWAP
     for(i=0; i < th.DefC; i++) {
       swap_byte_8(&inp->tbl64[i].key);
@@ -470,7 +474,8 @@ void init_gtab(int inmdno)
       p_err("malloc err");
     }
 
-    fread(inp->tbl,sizeof(ITEM),th.DefC, fp);
+    if (fread(inp->tbl, sizeof(ITEM), th.DefC, fp) != (size_t)th.DefC)
+      goto bad_table;
 #if NEED_SWAP
     for(i=0; i < th.DefC; i++) {
       swap_byte_4(&inp->tbl[i].key);
@@ -502,7 +507,8 @@ void init_gtab(int inmdno)
   dbg("inp->phrnum: %d\n", inp->phrnum);
   free(inp->phridx);
   inp->phridx = tmalloc(int, inp->phrnum + 1);
-  fread(inp->phridx, sizeof(int), inp->phrnum, fp);
+  if (inp->phrnum && fread(inp->phridx, sizeof(int), inp->phrnum, fp) != (size_t)inp->phrnum)
+    goto bad_table;
 #if NEED_SWAP
     for(i=0; i < inp->phrnum; i++) {
       swap_byte_4(&inp->phridx[i]);
@@ -523,7 +529,8 @@ void init_gtab(int inmdno)
 
   free(inp->phrbuf);
   inp->phrbuf = (char *)malloc(nbuf + 1);
-  fread(inp->phrbuf, 1, nbuf, fp);
+  if (nbuf && fread(inp->phrbuf, 1, nbuf, fp) != (size_t)nbuf)
+    goto bad_table;
 
   if (!gtab_tables_ok(inp, &th))
     goto bad_table;

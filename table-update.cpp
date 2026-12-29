@@ -27,10 +27,10 @@ void update_table_file(char *name, int version)
   FILE *fp;
   if ((fp=fopen(fname_version, "r"))) {
     int ver=0;
-    fscanf(fp, "%d", &ver);
+    int scanned = fscanf(fp, "%d", &ver);
     fclose(fp);
 
-    if (ver >= version)
+    if (scanned == 1 && ver >= version)
       return;
   }
 

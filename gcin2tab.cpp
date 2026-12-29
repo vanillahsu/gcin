@@ -187,7 +187,8 @@ int main(int argc, char **argv)
 
   if (argc<=1) {
           printf("Enter table file name [.cin] : ");
-          scanf("%500s", fname);
+          if (scanf("%500s", fname) != 1)
+            p_err("No table file name given");
   } else
     fname[0]=0;
 
@@ -209,7 +210,7 @@ int main(int argc, char **argv)
 
 
   char *p;
-  if(p=strstr(fname, ".cin"))
+  if ((p = strstr(fname, ".cin")))
     *p = 0;
 
   strcpy(fname_cin,fname);
@@ -542,7 +543,7 @@ int main(int argc, char **argv)
 		  g_free(CH);
 
 		  if (ucs4>0x20000) {
-			printf("ucs4 %s wn:%d %x\n", arg, wn, ucs4);
+			printf("ucs4 %s wn:%" G_GSIZE_FORMAT " %x\n", arg, wn, ucs4);
 			continue;
 		  }
       }
