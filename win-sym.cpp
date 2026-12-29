@@ -188,8 +188,21 @@ void add_to_tsin_buf_str(char *str);
 
 extern int c_len;
 extern short gbufN;
+static void set_sym_win_accept_focus(gboolean accept)
+{
+  if (!gwin_sym)
+    return;
+  gtk_window_set_accept_focus(GTK_WINDOW(gwin_sym), accept);
+  if (accept) {
+    gtk_window_present(GTK_WINDOW(gwin_sym));
+    if (sym_entry)
+      gtk_widget_grab_focus(sym_entry);
+  }
+}
+
 static void cb_button_sym(GtkButton *button, GtkWidget *label)
 {
+  set_sym_win_accept_focus(FALSE);
 //  dbg("cb_button_sym\n");
   char *str = (char *) gtk_label_get_text(GTK_LABEL(label));
 
@@ -467,6 +480,39 @@ static void cb_search_changed(GtkEditable *editable, gpointer user_data)
   populate_sym_box(text);
 }
 
+static gboolean cb_search_button_press(GtkWidget *widget, GdkEventButton *event, gpointer user_data)
+{
+  (void)widget;
+  (void)event;
+  (void)user_data;
+  set_sym_win_accept_focus(TRUE);
+  return FALSE;
+}
+
+static gboolean cb_search_focus_out(GtkWidget *widget, GdkEventFocus *event, gpointer user_data)
+{
+  (void)widget;
+  (void)event;
+  (void)user_data;
+  set_sym_win_accept_focus(FALSE);
+  return FALSE;
+}
+
+static gboolean cb_search_key_press(GtkWidget *widget, GdkEventKey *event, gpointer user_data)
+{
+  (void)widget;
+  (void)user_data;
+#ifdef GDK_KEY_Escape
+  if (event->keyval == GDK_KEY_Escape) {
+#else
+  if (event->keyval == GDK_Escape) {
+#endif
+    set_sym_win_accept_focus(FALSE);
+    return TRUE;
+  }
+  return FALSE;
+}
+
 static void disp_win_sym()
 {
   syms = pages[idx].syms;
@@ -574,9 +620,13 @@ void create_win_sym()
   sym_entry = gtk_entry_new();
   gtk_entry_set_width_chars(GTK_ENTRY(sym_entry), 12);
 #if GTK_CHECK_VERSION(3,2,0)
-  gtk_entry_set_placeholder_text(GTK_ENTRY(sym_entry), "Search symbols...");
+  gtk_entry_set_placeholder_text(GTK_ENTRY(sym_entry), _("Search symbols..."));
 #endif
+  gtk_widget_add_events(sym_entry, GDK_BUTTON_PRESS_MASK | GDK_FOCUS_CHANGE_MASK | GDK_KEY_PRESS_MASK);
   g_signal_connect(G_OBJECT(sym_entry), "changed", G_CALLBACK(cb_search_changed), NULL);
+  g_signal_connect(G_OBJECT(sym_entry), "button-press-event", G_CALLBACK(cb_search_button_press), NULL);
+  g_signal_connect(G_OBJECT(sym_entry), "focus-out-event", G_CALLBACK(cb_search_focus_out), NULL);
+  g_signal_connect(G_OBJECT(sym_entry), "key-press-event", G_CALLBACK(cb_search_key_press), NULL);
   gtk_box_pack_start (GTK_BOX (vbox_root), sym_entry, FALSE, FALSE, 0);
 
   GtkWidget *hbox_top = gtk_hbox_new (FALSE, 0);
