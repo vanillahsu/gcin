@@ -137,6 +137,8 @@ void set_no_focus(GtkWidget *win)
 {
   gdk_window_set_override_redirect(gtk_widget_get_window(win), TRUE);
 
+  // wlroots compositors give the keyboard focus to override-redirect windows of the normal type
+  gtk_window_set_type_hint(GTK_WINDOW(win), GDK_WINDOW_TYPE_HINT_UTILITY);
   gtk_window_set_accept_focus(GTK_WINDOW(win), FALSE);
   gtk_window_set_focus_on_map (GTK_WINDOW(win), FALSE);
 }
