@@ -415,25 +415,15 @@ gtk_im_context_gcin_filter_keypress (GtkIMContext *context,
 
   char *rstr = NULL;
 
-#if (!FREEBSD || MAC_OS)
 #if DBG
   if (event->type == GDK_KEY_PRESS)
     printf("kval %x %x\n",event->keyval, keysym);
 #endif
 
-  int uni = gdk_keyval_to_unicode(event->keyval);
-  if (uni) {
-    gsize rn;
-    GError *err = NULL;
-    char *utf8 = g_convert((char *)&uni, 4, "UTF-8", "UTF-32", &rn, &num_bytes, &err);
-
-    if (utf8) {
-//      printf("conv %s\n", utf8);
-      strcpy(buffer, utf8);
-      g_free(utf8);
-    }
-  }
-#endif
+  // the text of the key, when gcin does not use it; GLib does this alike on all systems
+  gunichar uni = gdk_keyval_to_unicode(event->keyval);
+  if (uni)
+    num_bytes = g_unichar_to_utf8(uni, (char *)buffer);
 
   gboolean preedit_changed = FALSE;
   gboolean context_pe_started = context_xim->pe_started;
