@@ -101,6 +101,19 @@ static void commit_unhandled(GtkIMContextGCIN *self, guint keyval)
   g_signal_emit_by_name(self, "commit", buf);
 }
 
+static gboolean is_password(GtkIMContextGCIN *self)
+{
+  GtkInputPurpose purpose = GTK_INPUT_PURPOSE_FREE_FORM;
+
+  g_object_get(self, "input-purpose", &purpose, NULL);
+  if (purpose == GTK_INPUT_PURPOSE_PASSWORD || purpose == GTK_INPUT_PURPOSE_PIN)
+    return TRUE;
+
+  /* an entry with hidden text does not have to set the purpose */
+  return self->client_widget && GTK_IS_TEXT(self->client_widget) &&
+    !gtk_text_get_visibility(GTK_TEXT(self->client_widget));
+}
+
 static gboolean filter_keypress(GtkIMContext *context, GdkEvent *event)
 {
   GtkIMContextGCIN *self = GTK_IM_CONTEXT_GCIN(context);
@@ -116,6 +129,15 @@ static gboolean filter_keypress(GtkIMContext *context, GdkEvent *event)
   gboolean result = FALSE;
   gboolean preedit_changed = FALSE;
   gboolean had_str = self->pe_str && self->pe_str[0];
+
+  /* a password is typed as it is, and never shown as preedit */
+  if (is_password(self)) {
+    gunichar uni = gdk_keyval_to_unicode(keyval);
+    if (!press || (state & (GDK_CONTROL_MASK | GDK_ALT_MASK)) || uni < 0x20 || uni == 0x7f)
+      return FALSE;
+    commit_unhandled(self, keyval);
+    return TRUE;
+  }
 
   if (ensure_client(self)) {
     if (press)

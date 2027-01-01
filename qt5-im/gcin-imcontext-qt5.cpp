@@ -337,11 +337,12 @@ bool QGcinPlatformInputContext::send_key_press(quint32 keysym, quint32 state) {
 	return result;
 }	
 
+// a password field of Qt Quick only says that its text is sensitive
 static bool is_hidden_text(QObject *input)
 {
 	QInputMethodQueryEvent query(Qt::ImHints);
 	QCoreApplication::sendEvent(input, &query);
-	return Qt::InputMethodHints(query.value(Qt::ImHints).toInt()) & Qt::ImhHiddenText;
+	return Qt::InputMethodHints(query.value(Qt::ImHints).toInt()) & (Qt::ImhHiddenText | Qt::ImhSensitiveData);
 }
 
 bool QGcinPlatformInputContext::filterEvent(const QEvent* event) 
