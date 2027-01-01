@@ -43,9 +43,9 @@
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 
 /* Values from text-input-unstable-v3.xml content_hint / content_purpose. */
-#define TI_HINT_SENSITIVE_DATA 0x2
-#define TI_PURPOSE_PASSWORD 9
-#define TI_PURPOSE_PIN 10
+#define TI_HINT_SENSITIVE_DATA 0x80
+#define TI_PURPOSE_PASSWORD 8
+#define TI_PURPOSE_PIN 9
 
 #define MAX_WL_OUTPUTS 8
 
@@ -118,7 +118,8 @@ static void on_signal(int signo)
 
 static bool ensure_gcin_connected(WaylandState *st)
 {
-  if (st->gcin && st->gcin->fd >= 0)
+  /* The client library returns a handle with fd 0 while the daemon is not ready. */
+  if (st->gcin && st->gcin->fd > 0)
     return true;
   if (st->gcin) {
     gcin_im_client_close(st->gcin);
@@ -131,16 +132,18 @@ static bool ensure_gcin_connected(WaylandState *st)
     return false;
   st->last_reconnect_attempt = clock_gettime(CLOCK_MONOTONIC, &now) == 0 ? now.tv_sec : 0;
   st->gcin = gcin_im_client_open(NULL);
-  if (st->gcin && st->debug)
+  if (!st->gcin || st->gcin->fd <= 0)
+    return false;
+  if (st->debug)
     fprintf(stderr, "gcin-wayland: connected to gcin daemon\n");
-  if (st->gcin && st->active) {
+  if (st->active) {
     int ret = 0;
     gcin_im_client_focus_in(st->gcin);
     gcin_im_client_set_flags(st->gcin,
                              FLAG_GCIN_client_handle_use_preedit | FLAG_GCIN_client_handle_no_popup,
                              &ret);
   }
-  return st->gcin != NULL;
+  return true;
 }
 
 static bool is_sensitive_field(const WaylandState *st)
