@@ -2,6 +2,7 @@
 #include "gtab.h"
 #include "config.h"
 #include <signal.h>
+#include <sys/wait.h>
 #if GCIN_i18n_message
 #include <libintl.h>
 #endif
