@@ -21,6 +21,8 @@ for i in pho.tab2 pho-huge.tab2 s-pho.tab2 s-pho-huge.tab2 tsin* s-tsin* en-amer
 do
   if [ ! -f ~/.gcin/$i ]; then
      cp $i ~/.gcin
+     # gcin writes to its copy, also when that of the system is read-only
+     chmod u+w ~/.gcin/$i
   fi
 done
 
@@ -36,6 +38,7 @@ fi
 if [ ! -f tsin-1.src -o -n "$diff1" ]; then
   echo "merge tsin-1.src"
   cp "$1"/tsin-1.src .
+  chmod u+w tsin-1.src
   "$2"/tsd2a32 tsin32 > tmpfile
   cat tsin-1.src >> tmpfile
   "$2"/tsa2d32 tmpfile
